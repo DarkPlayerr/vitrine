@@ -22,6 +22,7 @@
 #import "ModSearchPage.h"
 #import "Native/Home/Home.h"
 #import "Redesigned/Home/Home.h"
+#import "Redesigned/Library/Library.h"
 #import "Shared/AdBlock/AdBlock.h"
 #import "Shared/Flags/Flags.h"
 #import "Shared/AudioEffects/AudioEffectsPage.h"
@@ -45,11 +46,13 @@ static char kRowKey, kInsetKey;
 
 // Each part of Spotify on a tile of its own color, as Settings lists its own, so a row is found by its color.
 static SGModRow *pageRow(NSString *title, NSString *symbol, UIColor *color, UIViewController *(^page)(void)) {
-    return SGWithTile(SGIndexedPageRow(title, page), symbol, color);
+    SGModRow *row = SGWithTile(SGIndexedPageRow(title, page), symbol, color);
+    row.isNew = ^BOOL { return SGSettingsPageIsNew(title); };
+    row.opened = ^{ SGSettingsPageOpened(title); };
+    return row;
 }
 
 static UIViewController *modSettingsPage(void) {
-    // Opening the page is the only thing that asks; the cache keeps it to once every six hours.
     SGCheckForUpdate(NO);
     NSMutableArray<SGModSection *> *sections = [NSMutableArray array];
     // A build the lock screen cannot open leads the page, above the tweaks: it is the one thing here
@@ -88,8 +91,18 @@ static UIViewController *modSettingsPage(void) {
     home.visible = native;
     SGModRow *redesignedHome = pageRow(@"Home", @"house.fill", UIColor.systemBrownColor, ^UIViewController *{ return SGRHomeSettingsPage(); });
     redesignedHome.visible = redesigned;
+    SGModRow *search = pageRow(@"Search", @"magnifyingglass", UIColor.systemBlueColor, ^UIViewController *{
+        return [[SGModPage alloc] initWithTitle:@"Search" intro:SGRestartNote sections:@[
+            SGSection(nil, @[SGRSearchCodesRow(), SGRSearchResultColorRow()]),
+        ] footer:nil];
+    });
+    search.visible = redesigned;
+    SGModRow *redesignedLibrary = pageRow(@"Library", @"books.vertical.fill", UIColor.systemIndigoColor, ^UIViewController *{ return SGRLibrarySettingsPage(); });
+    redesignedLibrary.visible = redesigned;
     [sections addObject:SGSection(nil, @[
         redesignedHome,
+        search,
+        redesignedLibrary,
         home,
         pageRow(@"Player", @"play.fill", UIColor.systemPinkColor, ^UIViewController *{ return SGPlayerSettingsPage(); }),
         pageRow(@"Lyrics", @"quote.bubble.fill", UIColor.systemOrangeColor, ^UIViewController *{ return SGLyricsSettingsPage(); }),
@@ -119,8 +132,11 @@ static UIViewController *modSettingsPage(void) {
     ]];
     [sections addObject:SGSection(nil, features)];
 
+    SGModRow *dj = pageRow(@"DJ", @"music.mic", SGColorRGB(0x4857D9), ^UIViewController *{ return SGDJSettingsPage(); });
     SGModRow *mod = pageRow(@"Mod", @"info.circle", SGColorRGB(0x7D7D81), ^UIViewController *{ return SGAboutPage(); });
     mod.value = ^NSString *{ return @(SG_VERSION); };
+    SGModRow *language = pageRow(@"App language", @"globe", SGColorRGB(0x5E5CE6), ^UIViewController *{ return SGLanguagePage(); });
+    language.value = ^NSString *{ return SGLanguageSummary(); };
     [sections addObjectsFromArray:@[
         SGSection(nil, @[
             pageRow(@"Lock screen", @"lock.iphone", SGColorRGB(0x32ADE6), ^UIViewController *{ return SGLockScreenWidgetPage(); }),
@@ -130,9 +146,10 @@ static UIViewController *modSettingsPage(void) {
         ]),
         SGSection(nil, @[
             pageRow(@"Labs", @"testtube.2", UIColor.systemGreenColor, ^UIViewController *{ return SGLabsPage(); }),
+            dj,
             pageRow(@"All flags", @"flag.fill", UIColor.systemOrangeColor, ^UIViewController *{ return SGAllFlagsPage(); }),
         ]),
-        SGSection(nil, @[mod]),
+        SGSection(nil, @[language, mod]),
     ]];
     // These pages own their own data model, rather than SGModPage rows. Index their named controls
     // without instantiating the editors, loading data or enumerating Spotify's full flag table.
@@ -149,7 +166,7 @@ static UIViewController *modSettingsPage(void) {
             row.searchChildren = NO;
             row.searchAliases = @[@"Flag overrides", @"Remote config"];
         } else if ([row.title isEqualToString:@"Player"] && SGRedesignedUIStored()) {
-            row.searchAliases = @[@"Background", @"Fluid", @"Animated", @"Visualizer", @"Still", @"Colors"];
+            row.searchAliases = @[@"Background", @"Fluid", @"Animated", @"Visualizer", @"Black", @"Still", @"Colors"];
         }
     }
     SGModPage *page = [[SGModSearchPage alloc] initWithTitle:@"Vitrine" intro:nil sections:sections footer:nil];
@@ -175,7 +192,7 @@ static UIViewController *modSettingsPage(void) {
     if (!(self = [super initWithFrame:frame])) return nil;
     _icon = SGSymbolView(@"slider.horizontal.3", 20, UIImageSymbolWeightRegular, 24);
     _title = [UILabel new];
-    _title.text = @"Mod Settings";
+    _title.text = SGL(@"Mod Settings");
     _title.textColor = UIColor.whiteColor;
     _chevron = SGSymbolView(@"chevron.right", 11, UIImageSymbolWeightSemibold, 12);
     for (UIView *v in @[_icon, _title, _chevron]) [self addSubview:v];
@@ -280,6 +297,9 @@ static BOOL isSettingsRoot(UIViewController *list) {
     return YES;
 }
 
+// The class of the list the settings row was put on, so other lists' layouts can pass it by.
+static Class sg_settingsList;
+
 %hook _TtC21Settings_PlatformImpl26SettingsListViewController
 - (void)viewDidLayoutSubviews {
     %orig;
@@ -295,6 +315,7 @@ static BOOL isSettingsRoot(UIViewController *list) {
             continue;
         }
         if (row) continue;
+        sg_settingsList = sub.class;
         row = [[SGModSettingsRow alloc] initWithFrame:CGRectZero];
         objc_setAssociatedObject(sub, &kRowKey, row, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         [sub addSubview:row];
@@ -325,7 +346,7 @@ static void attachDrawerRow(UICollectionView *list) {
 - (void)viewDidLayoutSubviews {
     %orig;
     SGForEachView(((UIViewController *)self).view, ^(UIView *v) {
-        if (![v isKindOfClass:UICollectionView.class] || ![NSStringFromClass(v.class) containsString:@"SideDrawerListCollectionView"]) return;
+        if (![v isKindOfClass:UICollectionView.class] || !SGClassNamed(v.class, @"SideDrawerListCollectionView")) return;
         sg_drawerList = v.class;
         attachDrawerRow((UICollectionView *)v);
     });
@@ -338,7 +359,9 @@ static void attachDrawerRow(UICollectionView *list) {
 %hook UICollectionView
 - (void)layoutSubviews {
     %orig;
-    if (sg_drawerList && [self isKindOfClass:sg_drawerList]) attachDrawerRow(self);
+    BOOL drawer = sg_drawerList && [self isKindOfClass:sg_drawerList];
+    if (!drawer && !(sg_settingsList && [self isKindOfClass:sg_settingsList])) return;
+    if (drawer) attachDrawerRow(self);
     SGModSettingsRow *row = objc_getAssociatedObject(self, &kRowKey);
     if (!row) return;
     if (row.superview != self) [self addSubview:row];

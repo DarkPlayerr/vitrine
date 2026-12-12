@@ -28,6 +28,11 @@ static UIWindow *sg_window;
 // Shut from the screen: turning the phone again does not reopen it until it has stood upright.
 static BOOL sg_shut;
 
+// Opaque once shown: the player under it holds its lines, field and visualizer still until it goes.
+static void coverWith(UIWindow *window) {
+    if (window && window == sg_window && window.alpha >= 1) SGRSetCoveringWindow(window);
+}
+
 #pragma mark - the screen
 
 @interface SGRLandscapeLyricsController : UIViewController <SGPlayerStateObserver>
@@ -93,7 +98,12 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     _field = [[SGRArtworkField alloc] initWithFrame:self.view.bounds];
     _field.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     _field.showsBackdrop = YES;
-    _field.fluid = YES;
+    // Black or Photo as the portrait player shows it, which can differ from the stored choice until the next launch.
+    SGRArtworkField *portrait = SGRPlayerField();
+    if (portrait.solidBlack) {
+        _field.photo = portrait.photo;
+        _field.solidBlack = YES;
+    } else _field.fluid = YES;
     NSString *identity = nil;
     UIImage *art = SGRNowPlayingArtwork(NULL, &identity);
     if (art) [_field setArtwork:art identity:identity animated:NO];
@@ -107,7 +117,6 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     _cover.image = art;
     [self.view addSubview:_cover];
 
-    // A title or artist too long for the column scrolls, as the player's own do.
     _title = [SGMarqueeLabel new];
     _title.textColor = UIColor.whiteColor;
     _artist = [SGMarqueeLabel new];
@@ -205,7 +214,9 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     if (!window || window != sg_window || size.width <= size.height) return;
     [coordinator animateAlongsideTransition:^(id<UIViewControllerTransitionCoordinatorContext> context) {
         window.alpha = 1;
-    } completion:nil];
+    } completion:^(id<UIViewControllerTransitionCoordinatorContext> context) {
+        coverWith(window);
+    }];
 }
 
 - (void)artworkChanged {
@@ -370,18 +381,17 @@ static void answerForOrientations(void) {
 
 // A landscape window still clear when no turn is coming to fade it in.
 static void reveal(UIWindow *window) {
-    if (window && window == sg_window && window.alpha < 1) SGRAnimate(SGRMotionFade, ^{ window.alpha = 1; }, nil);
+    if (!window || window != sg_window || window.alpha >= 1) return;
+    SGRAnimate(SGRMotionFade, ^{ window.alpha = 1; }, ^(BOOL finished) { coverWith(window); });
 }
 
 static void requestOrientations(UIWindowScene *scene, UIInterfaceOrientationMask mask) {
     __weak UIWindow *window = sg_window;
-    if (@available(iOS 16.0, *)) {
-        UIWindowSceneGeometryPreferencesIOS *preferences = [[UIWindowSceneGeometryPreferencesIOS alloc] initWithInterfaceOrientations:mask];
-        [scene requestGeometryUpdateWithPreferences:preferences errorHandler:^(NSError *error) {
-            SGLog(@"redesign player: the scene did not turn: %@", error.localizedDescription);
-            dispatch_async(dispatch_get_main_queue(), ^{ reveal(window); });
-        }];
-    }
+    UIWindowSceneGeometryPreferencesIOS *preferences = [[UIWindowSceneGeometryPreferencesIOS alloc] initWithInterfaceOrientations:mask];
+    [scene requestGeometryUpdateWithPreferences:preferences errorHandler:^(NSError *error) {
+        SGLog(@"redesign player: the scene did not turn: %@", error.localizedDescription);
+        dispatch_async(dispatch_get_main_queue(), ^{ reveal(window); });
+    }];
 }
 
 void SGRPlayerLandscapeLinesChanged(void) {
@@ -407,15 +417,18 @@ void SGRPlayerShowLandscape(BOOL show) {
     } else if (!show && sg_window) {
         UIWindow *window = sg_window;
         sg_window = nil;
+        SGRSetCoveringWindow(nil);
         window.userInteractionEnabled = NO;
         // A sheet up over the lines (a line's meanings) goes with them, or it would be left on a hidden window.
         [window.rootViewController dismissViewControllerAnimated:NO completion:nil];
-        if (@available(iOS 16.0, *)) [window.rootViewController setNeedsUpdateOfSupportedInterfaceOrientations];
+        [window.rootViewController setNeedsUpdateOfSupportedInterfaceOrientations];
         requestOrientations(scene, UIInterfaceOrientationMaskPortrait);
         // Faded out as the scene turns back; the player is key again once it is gone, unless the lines came
         // back meanwhile.
         SGRAnimate(SGRMotionFade, ^{ window.alpha = 0; }, ^(BOOL finished) {
             window.hidden = YES;
+            // The screen goes with the window, and its lines' display link with it.
+            window.rootViewController = nil;
             if (sg_window) return;
             for (UIWindow *other in scene.windows) {
                 if (other != window && !other.hidden && other.windowLevel == UIWindowLevelNormal) {

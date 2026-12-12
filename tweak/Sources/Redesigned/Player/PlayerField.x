@@ -8,9 +8,6 @@
 // The field goes on top of the plane's own subviews, so Spotify's gradients are covered rather than
 // fought over, and nothing depends on a repaint hook.
 //
-// With Moving background on (SGRKeyPlayerMotion, the default) the field is the Kit's moving field of the
-// artwork's colors (SGRFlow.h) rather than the still blurred artwork; a paused song holds it still.
-//
 // The picture comes from the Kit's now playing artwork, keyed on the picture the playing track names
 // (SGRBridges.h, issue #58): the Kit's own fetch of it, the now playing bar's 40pt cover, published by
 // the Kit, and the player's own 354pt cover, published here from the cell in the middle of the
@@ -44,11 +41,11 @@ SGRArtworkField *SGRPlayerField(void) {
 
 SGRPlayerBackgroundKind SGRPlayerBackground(void) {
     NSInteger kind = SGInt(SGRKeyPlayerBackground, SGEnabled(SGRKeyPlayerMotion) ? SGRPlayerBackgroundColours : SGRPlayerBackgroundStill);
-    return kind >= SGRPlayerBackgroundStill && kind <= SGRPlayerBackgroundVisualiser ? kind : SGRPlayerBackgroundColours;
+    return kind >= SGRPlayerBackgroundStill && kind <= SGRPlayerBackgroundPhoto ? kind : SGRPlayerBackgroundColours;
 }
 
 NSArray<NSString *> *SGRPlayerBackgroundNames(void) {
-    return @[@"Still", @"Colors", @"Fluid", @"Animated", @"Visualizer"];
+    return @[@"Still", @"Colors", @"Fluid", @"Animated", @"Visualizer", @"Black", @"Photo"];
 }
 
 // A paused song holds the colors still, the way it rests the cover (PlayerArtwork.x), and so does what lies over
@@ -91,14 +88,26 @@ static void showArtwork(SGRArtworkField *field, BOOL animated) {
     followCover(image, identity);
 }
 
+// Fluid, Animated and the Visualizer are all the Fluid field. Black is set last: leaving it reads the artwork again
+// for the flags set before it.
+void SGRPlayerFieldSetBackground(SGRArtworkField *field, SGRPlayerBackgroundKind background) {
+    field.flows = background == SGRPlayerBackgroundColours;
+    field.fluid = background >= SGRPlayerBackgroundFluid && background < SGRPlayerBackgroundBlack;
+    field.photo = background == SGRPlayerBackgroundPhoto ? SGRPlayerPhoto() : nil;
+    field.solidBlack = background >= SGRPlayerBackgroundBlack;
+}
+
+void SGRPlayerFieldApplyBackground(void) {
+    SGRPlayerFieldSetBackground(sg_field, SGRPlayerBackground());
+    SGRPlayerHoldField();
+}
+
 static SGRArtworkField *fieldIn(UIView *plane) {
     SGRArtworkField *field = objc_getAssociatedObject(plane, &kFieldKey);
     if (field) return field;
     field = [[SGRArtworkField alloc] initWithFrame:plane.bounds];
     field.showsBackdrop = YES;
-    SGRPlayerBackgroundKind background = SGRPlayerBackground();
-    field.flows = background == SGRPlayerBackgroundColours;
-    field.fluid = background >= SGRPlayerBackgroundFluid;
+    SGRPlayerFieldSetBackground(field, SGRPlayerBackground());
     field.motionHeld = fieldHeld();
     field.bleed = kBleed;
     objc_setAssociatedObject(plane, &kFieldKey, field, OBJC_ASSOCIATION_RETAIN_NONATOMIC);

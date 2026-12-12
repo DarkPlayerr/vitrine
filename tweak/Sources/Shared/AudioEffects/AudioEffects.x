@@ -363,6 +363,7 @@ static NSData *textFile(NSString *path) {
 static void applyOutput(SGDSPEngine *engine) {
     double gain = SGDSPNumber(SGKeyDSPPostGain), threshold = SGDSPNumber(SGKeyDSPLimiterThreshold), release = SGDSPNumber(SGKeyDSPLimiterRelease);
     SGDSPEngineSetOutput(engine, gain, threshold, release);
+    SGDSPEngineSetBalance(engine, SGAutoEqBalance() / 100.0);
     // Set again on every start of Spotify's output; logged when it changed.
     static NSString *logged;
     NSString *text = [NSString stringWithFormat:@"dsp: output gain %+.1f dB, limiter at %.1f dB releasing in %.1f ms", gain, threshold, release];
@@ -432,7 +433,8 @@ static void applyEffect(SGDSPEngine *engine, NSString *effect) {
         what = [NSString stringWithFormat:@"reverb %@, %@", onOff(on), choice(SGDSPReverbPresetNames(), SGKeyDSPReverbPreset)];
     } else if ([effect isEqualToString:SGKeyDSPStereoWide]) {
         double level = SGDSPNumber(SGKeyDSPStereoWideLevel);
-        SGDSPEngineSetStereoWide(engine, on, level);
+        // At 50 it hands the sound on as it is, so it is not run; crossing 50 crossfades as the switch does.
+        SGDSPEngineSetStereoWide(engine, on && level != 50, level);
         what = [NSString stringWithFormat:@"stereo widening %@, %.0f%%", onOff(on), level];
     } else if ([effect isEqualToString:SGKeyDSPCrossfeed]) {
         SGDSPEngineSetCrossfeed(engine, on, (int)SGDSPNumber(SGKeyDSPCrossfeedMode));
@@ -468,9 +470,14 @@ static void applyAll(SGDSPEngine *engine) {
 // over, and now and then a summary.
 static void tend(void) {
     SGDSPEngine *engine = atomic_load(&sg_engine);
-    SGDSPEngineCollect(engine);
     static uint64_t faults, blocks, skipped;
     static CFAbsoluteTime summarized, skipsLogged;
+    // Nothing rendered since the last tick leaves nothing to free, reset or log.
+    static uint64_t seenBefore;
+    uint64_t seen = SGDSPEngineReadStats(engine, false).blocks + atomic_load(&sg_skipped);
+    if (seen == seenBefore && atomic_load(&sg_skipped) == skipped) return;
+    seenBefore = seen;
+    SGDSPEngineCollect(engine);
     SGDSPEngineStats stats = SGDSPEngineReadStats(engine, true);
     if (stats.faults != faults) {
         faults = stats.faults;
@@ -569,7 +576,8 @@ static void drain(void) {
     // Without an engine nothing is set: it is set up with every effect when it is made.
     if (!engine) return;
     for (NSString *effect in effects) {
-        if (![effect isEqualToString:SGKeyDSP]) applyEffect(engine, effect);
+        if ([effect isEqualToString:SGKeyDSPBalance]) SGDSPEngineSetBalance(engine, SGAutoEqBalance() / 100.0);
+        else if (![effect isEqualToString:SGKeyDSP]) applyEffect(engine, effect);
     }
 }
 
@@ -589,14 +597,14 @@ void SGDSPApply(NSString *effect) {
 #pragma mark - what the page shows
 
 NSString *SGDSPStatus(void) {
-    if (!SGDSPSwitch(SGKeyDSP)) return @"Off";
-    if (atomic_load(&sg_outputState) == SGOutputUnsupported) return @"Spotify's output is in a format the engine does not take";
+    if (!SGDSPSwitch(SGKeyDSP)) return SGL(@"Off");
+    if (atomic_load(&sg_outputState) == SGOutputUnsupported) return SGL(@"Spotify's output is in a format the engine does not take");
     SGDSPEngine *engine = atomic_load(&sg_engine);
-    if (!sg_reachable) return @"Unavailable: Spotify's output could not be reached";
-    if (!engine || !atomic_load(&sg_running)) return @"Waiting for Spotify to play";
+    if (!sg_reachable) return SGL(@"Unavailable: Spotify's output could not be reached");
+    if (!engine || !atomic_load(&sg_running)) return SGL(@"Waiting for Spotify to play");
     double rate = SGDSPEngineSampleRate(engine);
     double load = SGDSPEngineReadStats(engine, false).load;
-    return [NSString stringWithFormat:@"Running at %@ kHz, %.1f%% load", [NSString stringWithFormat:@"%g", rate / 1000], load * 100];
+    return [NSString stringWithFormat:SGL(@"Running at %@ kHz, %.1f%% load"), [NSString stringWithFormat:@"%g", rate / 1000], load * 100];
 }
 
 void SGDSPEqualizerResponse(NSArray<NSNumber *> *gains, NSInteger count, double *frequencies, double *decibels) {

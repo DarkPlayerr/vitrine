@@ -6,9 +6,24 @@
 // +effectWithStyle: is the only initializer UIGlassEffect has; a bare -init leaves the material
 // unresolved and the pane renders as a plain blur, while the capsule shape, which is the view's
 // own property, still comes out right. Spotify's own Reprise glass builds its effect the same way.
+static NSInteger glassStyle;
+static UIColor *glassTint;
+static BOOL glassInteractive;
+
+void SGGlassSetLook(NSInteger style, UIColor *tint, BOOL interactive) {
+    glassStyle = style;
+    glassTint = tint;
+    glassInteractive = interactive;
+}
+
 UIVisualEffect *SGGlassEffect(void) {
     Class glass = NSClassFromString(@"UIGlassEffect");
-    if ([glass respondsToSelector:@selector(effectWithStyle:)]) return [glass effectWithStyle:0];
+    if ([glass respondsToSelector:@selector(effectWithStyle:)]) {
+        UIVisualEffect *effect = [glass effectWithStyle:glassStyle];
+        if (glassTint) [effect setValue:glassTint forKey:@"tintColor"];
+        if (glassInteractive) [effect setValue:@YES forKey:@"interactive"];
+        return effect;
+    }
     return [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemChromeMaterialDark];
 }
 
@@ -18,8 +33,7 @@ BOOL SGUseLegacyGlass(void) {
     static BOOL on;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        if (@available(iOS 26.0, *)) return;
-        on = SGRedesignedUI() && SGFlag(SGKeyLegacyGlass, NO) && SGLegacyGlassAvailable();
+        on = SGLegacyGlassAvailable() && SGRedesignedUI() && SGFlag(SGKeyLegacyGlass, NO);
     });
     return on;
 }

@@ -226,6 +226,7 @@ static UIBlurEffect *blurEffect(void) {
     [center addObserver:self selector:@selector(updateDim) name:UIAccessibilityDarkerSystemColorsStatusDidChangeNotification object:nil];
     [center addObserver:self selector:@selector(updateDim) name:UIAccessibilityReduceTransparencyStatusDidChangeNotification object:nil];
     SGRObservePlayerTransition(self, ^(id owner) { [owner updateMotion]; }, ^(id owner) { [owner updateMotion]; });
+    [center addObserver:self selector:@selector(updateMotion) name:SGRCoveringWindowDidChangeNotification object:nil];
     SGAddPlayerStateObserver(self);
     return self;
 }
@@ -351,7 +352,6 @@ static UIBlurEffect *blurEffect(void) {
     }
 }
 
-// The clip and the seam's blur fade out; `done` runs once they have.
 - (void)disappear:(void (^)(void))done {
     SGRAnimate(SGRMotionFade, ^{
         self->_picture.alpha = 0;
@@ -418,7 +418,7 @@ static UIBlurEffect *blurEffect(void) {
 - (void)updateMotion {
     BOOL front = UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
     BOOL may = self.window && front && !SGRPlayerIsTransitioning() && !SGRReduceMotion() && !NSProcessInfo.processInfo.lowPowerModeEnabled
-        && !SGPlayerState().isPaused;
+        && !SGPlayerState().isPaused && !SGRCoveredByWindow(self);
     if (may) [_player play];
     else [_player pause];
     // A paused player still draws the clip's first frame, so the count runs whenever it is on screen in front.
@@ -444,7 +444,7 @@ static UIBlurEffect *blurEffect(void) {
 @end
 
 static SGRPlayerMotionView *sg_motion;
-static NSString *sg_track;   // the track playing
+static NSString *sg_track;
 static NSString *sg_shown;   // the track sg_motion is the clip of
 static NSUInteger sg_begun;   // counts the walks begun, so a poster read for an earlier one is dropped
 // The clip sg_motion plays and its poster, for the Player page's showcase (SGRPlayerMotionPreview).
@@ -628,7 +628,6 @@ static BOOL motionAllowed(void) {
     return !SGRReduceMotion() && !NSProcessInfo.processInfo.lowPowerModeEnabled;
 }
 
-// The clip can be seen: in a window, with the app in front.
 static BOOL seen(UIView *view) {
     return view.window && UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
 }
@@ -716,25 +715,31 @@ static BOOL beginTrack(NSString *track) {
 
 #pragma mark - the ⋯ menu's switch (Shared/Player/SpeedPitch.h)
 
-// Fluid, Animated and the Visualizer share the field, so the menu moves between them without a restart. The
-// other backgrounds are a field of another kind, chosen on the Player page (PlayerSettings.m).
+// Fluid, Animated, the Visualizer and Black share the field, so the menu moves between them without a restart
+// when the player launched on one of them. The other backgrounds are a field of another kind, chosen on the
+// Player page (PlayerSettings.m).
 BOOL SGPlayerMenuOffersAnimatedArtwork(void) {
-    return sg_follower && SGRPlayerBackground() >= SGRPlayerBackgroundFluid;
+    SGRPlayerBackgroundKind kind = SGRPlayerBackground();
+    return sg_follower && kind >= SGRPlayerBackgroundFluid && kind <= SGRPlayerBackgroundBlack;
 }
 
 BOOL SGPlayerMenuAnimatedArtwork(void) {
     return SGRPlayerBackground() == SGRPlayerBackgroundAnimated;
 }
 
+void SGRPlayerMotionFollowBackground(void) {
+    clear(YES);
+    [sg_follower restart];
+}
+
 void SGPlayerMenuSetAnimatedArtwork(BOOL on) {
     if (!SGPlayerMenuOffersAnimatedArtwork() || on == SGPlayerMenuAnimatedArtwork()) return;
     SGSetInt(SGRKeyPlayerBackground, on ? SGRPlayerBackgroundAnimated : SGRPlayerBackgroundFluid);
     SGLog(@"redesign player: animated artwork switched %@ from the menu", on ? @"on" : @"off");
-    // The playing track is let go, and looked up again when switched on.
-    clear(YES);
-    [sg_follower restart];
-    // From the Visualizer, whose hills go.
+    SGRPlayerMotionFollowBackground();
+    // From the Visualizer, whose hills go, and from Black, whose field is Fluid again.
     SGRPlayerVisualiserUpdate();
+    SGRPlayerFieldApplyBackground();
 }
 
 %group SGRVideoSurfaces
@@ -774,8 +779,10 @@ void SGPlayerMenuSetAnimatedArtwork(BOOL on) {
 
 %ctor {
     if (!SGRedesignedUI()) return;
+    // Fluid, the Visualizer and Black launch with the follower idle (beginTrack wants Animated), so the menu
+    // can switch to Animated later. Still, Colors and Photo are a field of another kind: nothing to follow.
     SGRPlayerBackgroundKind background = SGRPlayerBackground();
-    if (background < SGRPlayerBackgroundFluid) return;
+    if (background < SGRPlayerBackgroundFluid || background > SGRPlayerBackgroundBlack) return;
     sg_videos = [NSHashTable weakObjectsHashTable];
     // Here rather than on the clip's view, which is gone while they hold it off: the track is walked again
     // as either changes. The power state is reported off the main thread, which must not wait for main

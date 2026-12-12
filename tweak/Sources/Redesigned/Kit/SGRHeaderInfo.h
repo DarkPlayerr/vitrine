@@ -1,6 +1,6 @@
 // The text and the controls of a redesigned page's header, under its full bleed picture, the way the Music
 // app (iOS 26.4) sets a playlist or an album: the title, the creator and the length centered, one row of
-// shuffle, a white Play capsule and one more round button, and the description under the row.
+// playback and library controls, and the description under the row.
 //
 // A page conceals what Spotify draws in its header and puts this in its place, so nothing of Spotify's lays
 // it out. It keeps no state of its own: the page hands it the text it read (from Spotify's model or from
@@ -26,6 +26,9 @@ extern const CGFloat SGRHeaderInfoTitleRise;  // 56, of the content over the pic
 #define SGRKeyFullBleedCovers @"spotifyglass.redesign.fullBleedCovers"
 BOOL SGRFullBleedCovers(void);
 
+// Download control supplied by the current Spotify header, if available.
+UIControl *SGRHeaderDownloadControl(UIView *header);
+
 @interface SGRHeaderInfo : UIView
 // YES when anything shown changed. nil or empty hides that line.
 - (BOOL)showTitle:(NSString *)title creator:(NSString *)creator length:(NSString *)length about:(NSString *)about;
@@ -45,14 +48,39 @@ BOOL SGRFullBleedCovers(void);
 @property (nonatomic, copy) NSString *trailingOffSymbol;
 @property (nonatomic, copy) NSString *trailingOnSymbol;
 - (void)trailingStateChanged;
+// Drawn when Spotify's leading control has no image to copy; nil, the default, keeps the shuffle glyph. The three
+// places are leading, centre and trailing whatever goes in them: a show's are settings, Follow and its bell.
+@property (nonatomic, strong) UIImage *leadingFallback;
 // Spotify's controls, each drawn from and fired; nil hides that button. Play stays in the middle of the
 // page whether the other two are there or not. `trailingFallback` is drawn when Spotify's trailing control
 // has no image to copy. `playColor` is the color of the capsule's glyph and word.
 - (void)showShuffle:(UIView *)shuffle play:(UIView *)play trailing:(UIView *)trailing
    trailingFallback:(UIImage *)trailingFallback playColor:(UIColor *)playColor;
+// The artist's row instead of the three above: a small glass "i" that runs `infoAction`, a round white play over
+// Spotify's `play` button, and `trailing` as before, centered as a group. No shuffle. Only a page that asks for
+// it gets the round play; the others keep -showShuffle:..., which draws as it always did. `playColor` is the
+// color of the play glyph. The glyph is play.fill or pause.fill by `playing`.
+- (void)showInfoPlay:(UIView *)play trailing:(UIView *)trailing
+    trailingFallback:(UIImage *)trailingFallback playColor:(UIColor *)playColor;
+// Artist controls with the optional Pixie release picker beside Follow.
+- (void)showArtistInfoPlay:(UIView *)play trailing:(UIView *)trailing
+           downloadAction:(void (^)(void))downloadAction playColor:(UIColor *)playColor;
+// What the "i" does. Set once, before -showInfoPlay:..., which runs on every pass of the header.
+@property (nonatomic, copy) void (^infoAction)(void);
+// Whether the round play's context is the one playing and not paused. Set before -showInfoPlay:...;
+// -playingStateChanged draws it again when the player reports.
+@property (nonatomic, copy) BOOL (^playing)(void);
+- (void)playingStateChanged;
+// A separate download control beside Add, with Play on the right. The leading controls scroll
+// horizontally when they do not fit.
+- (void)showShuffle:(UIView *)shuffle play:(UIView *)play add:(UIView *)add
+           download:(UIControl *)download playColor:(UIColor *)playColor;
 // A picture drawn in the title's place, such as an artist's logo; the title stays its spoken name. nil
 // draws the title again.
 - (void)showTitleImage:(UIImage *)image;
+// A long press of the name, or of the picture in its place, shows this menu; nil from the block, or no block, leaves
+// the touch to the page. Set once, before the first touch.
+@property (nonatomic, copy) UIMenu *(^titleMenu)(void);
 // The height the content wants at `width`, from the top of the title to the bottom of the description.
 - (CGFloat)contentHeightForWidth:(CGFloat)width;
 // Where the content starts, from the top; 0 keeps it on the bottom edge. Content that would then run past the

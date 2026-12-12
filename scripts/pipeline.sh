@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the spotifyglass tweak and injects it (plus FLEX) into a decrypted Spotify IPA.
 #
-#   scripts/pipeline.sh <decrypted.ipa> [-o out.ipa] [--no-flex] [--install] [--name N] [--icon P.png] [--keep-watch]
+#   scripts/pipeline.sh <decrypted.ipa> [-o out.ipa] [--no-flex] [--install] [--name N] [--icon P.png] [--keep-watch] [--pixie]
 #   (or: make build / make install)
 #
 # --keep-watch keeps Spotify's Apple Watch app, untested. Only its arm64 build is decrypted in an IPA dumped on an
@@ -33,7 +33,7 @@ FLEX_DEB="$ROOT/vendor/com.hopeless.autoflex_0.0.1_iphoneos-arm.deb"
 BUNDLE_ID="${BUNDLE_ID:-}"
 mkdir -p "$ROOT/out"
 
-IN="" OUT="" WITH_FLEX=1 INSTALL=0 NAME="" ICON="" KEEP_WATCH=""
+IN="" OUT="" WITH_FLEX=1 INSTALL=0 NAME="" ICON="" KEEP_WATCH="" PIXIE=0
 while [ $# -gt 0 ]; do
   case "$1" in
     -o) OUT="$2"; shift 2 ;;
@@ -41,6 +41,7 @@ while [ $# -gt 0 ]; do
     --icon) ICON="$2"; shift 2 ;;
     --no-flex) WITH_FLEX=0; shift ;;
     --install) INSTALL=1; shift ;;
+    --pixie) PIXIE=1; shift ;;
     --keep-watch) KEEP_WATCH=1; shift ;;
     -h|--help) sed -n '2,11p' "$0"; exit 0 ;;
     *) IN="$1"; shift ;;
@@ -75,6 +76,12 @@ MOD_VERSION="$(cat "$ROOT/version.txt" 2>/dev/null || true)"
 : "${MOD_VERSION:=0.0.0}"
 OUT="${OUT:-$ROOT/out/vitrine-$MOD_VERSION.ipa}"
 echo "==> Vitrine $MOD_VERSION on Spotify $SPOTIFY_VERSION -> $OUT"
+if [ "$PIXIE" = 1 ]; then
+  # Checked before the long build; the injected IPA keeps this executable's UUID, so the build reuses the profile.
+  PIXIE_TOOLS="$ROOT/vendor/vitrine-pixie/NativeDownloads/tools"
+  PIXIE_PROFILE="$ROOT/out/.pixie-target.json"
+  python3 "$PIXIE_TOOLS/select_target.py" "$IN" --profile-out "$PIXIE_PROFILE" >/dev/null
+fi
 
 # The flag table is generated rather than committed, so it always matches the IPA being built: again whenever
 # the Spotify it was read from (its first line) is not this one.
@@ -184,28 +191,10 @@ if [ ${#EXT_BINS[@]} -gt 0 ]; then
 fi
 rm -rf "$PATCH"
 
-shopt -s nullglob
-ICONS=("$ROOT"/icons/*.png)
-shopt -u nullglob
-if [ ${#ICONS[@]} -gt 0 ]; then
-  echo "==> adding ${#ICONS[@]} alternate icons from icons/"
+if ls "$ROOT"/icons/*.png >/dev/null 2>&1; then
   PATCH="$(mktemp -d)"
   unzip -q "$OUT" "${APP_DIR}Info.plist" -d "$PATCH"
-  PLIST="$PATCH/${APP_DIR}Info.plist"
-  for png in "${ICONS[@]}"; do
-    name="$(basename "$png" .png)"
-    [[ "$name" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "icon names are letters, digits, _ and - only: $png" >&2; exit 1; }
-    sips -s format png -z 120 120 "$png" --out "$PATCH/$APP_DIR$name@2x.png" >/dev/null
-    sips -s format png -z 180 180 "$png" --out "$PATCH/$APP_DIR$name@3x.png" >/dev/null
-    sips -s format png -z 152 152 "$png" --out "$PATCH/$APP_DIR$name@2x~ipad.png" >/dev/null
-    for key in CFBundleIcons 'CFBundleIcons~ipad'; do
-      /usr/libexec/PlistBuddy -c "Print :$key" "$PLIST" >/dev/null 2>&1 || continue
-      /usr/libexec/PlistBuddy -c "Add :$key:CFBundleAlternateIcons dict" "$PLIST" 2>/dev/null || true
-      /usr/libexec/PlistBuddy -c "Delete :$key:CFBundleAlternateIcons:$name" "$PLIST" 2>/dev/null || true
-      /usr/libexec/PlistBuddy -c "Add :$key:CFBundleAlternateIcons:$name:CFBundleIconFiles array" \
-        -c "Add :$key:CFBundleAlternateIcons:$name:CFBundleIconFiles:0 string $name" "$PLIST"
-    done
-  done
+  "$ROOT/scripts/add-icons.sh" "$PATCH/$APP_DIR"
   OUT_ABS="$(cd "$(dirname "$OUT")" && pwd)/$(basename "$OUT")"
   (cd "$PATCH" && zip -q -r "$OUT_ABS" "$APP_DIR")
   rm -rf "$PATCH"
@@ -230,6 +219,19 @@ if [ -n "${EXT_DIR:-}" ]; then
   "$ROOT/scripts/merge-appintents.py" "$OUT" "$APP_DIR" "$EXT_DIR/app/Metadata.appintents"
 fi
 
+if [ "$PIXIE" = 1 ]; then
+  echo "==> applying Pixie to Spotify $SPOTIFY_VERSION"
+  PIXIE_OUT="$(mktemp "${OUT}.pixie.XXXXXXXX")"
+  rm -f "$PIXIE_OUT"
+  if ! PIXIE_TARGET_PROFILE="$PIXIE_PROFILE" python3 "$PIXIE_TOOLS/build_vitrine_9190.py" "$OUT" --output "$PIXIE_OUT"; then
+    # The IPA without Pixie would carry the name asked for one with it.
+    rm -f "$PIXIE_OUT" "$OUT" "$PIXIE_PROFILE"
+    echo "Pixie could not be applied; no IPA was written" >&2
+    exit 1
+  fi
+  mv -f "$PIXIE_OUT" "$OUT"
+  rm -f "$PIXIE_PROFILE"
+fi
 echo "==> done: $OUT"
 [ "$INSTALL" = 1 ] && exec "$ROOT/scripts/install.sh" "$OUT"
 exit 0

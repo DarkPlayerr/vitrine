@@ -6,6 +6,9 @@
 #import "Settings/SGModPage.h"
 #import "Settings/SGPageStyle.h"
 #import "Pages.h"
+#import "Native/Home/Home.h"
+#import "Redesigned/Home/Home.h"
+#import "Shared/Flags/Flags.h"
 #import "Shared/ArtistBlock/ArtistBlock.h"
 #import "Shared/Gestures/Gestures.h"
 #import "Shared/Lyrics/Lyrics.h"
@@ -24,7 +27,32 @@
 #import "Redesigned/Navbar/Navbar.h"
 #import "Redesigned/NowPlayingBar/NowPlayingBar.h"
 #import "Redesigned/Kit/SGRAccent.h"
+#import "Redesigned/Kit/SGRGlassLook.h"
 
+// Edited at each release: the main page's rows that wear "New", and the release this list ships in. That is
+// the version after the one in version.txt at the time of editing, since Release Please bumps version.txt
+// only when its release PR merges. A list for another version marks nothing.
+#define SGSettingsNewVersion @"1.0.0-beta.20"
+#define SGSettingsNewPages @[@"Player", @"Lyrics"]
+static NSString *const kNewSeenKey = @"spotifyglass.settingsNewSeen";
+static NSString *const kNewSeenVersionKey = @"spotifyglass.settingsNewSeenVersion";
+BOOL SGSettingsPageIsNew(NSString *title) {
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    return [SGSettingsNewVersion isEqualToString:@(SG_VERSION)]
+        && [[defaults stringForKey:kNewSeenVersionKey] isEqualToString:SGSettingsNewVersion]
+        && [SGSettingsNewPages containsObject:title] && ![[defaults arrayForKey:kNewSeenKey] containsObject:title];
+}
+void SGSettingsPageOpened(NSString *title) {
+    if (!SGSettingsPageIsNew(title)) return;
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    [defaults setObject:[([defaults arrayForKey:kNewSeenKey] ?: @[]) arrayByAddingObject:title] forKey:kNewSeenKey];
+}
+void SGSettingsNewVersionStarted(BOOL updated) {
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    if ([[defaults stringForKey:kNewSeenVersionKey] isEqualToString:SGSettingsNewVersion]) return;
+    [defaults setObject:SGSettingsNewVersion forKey:kNewSeenVersionKey];
+    [defaults setObject:updated ? @[] : SGSettingsNewPages forKey:kNewSeenKey];
+}
 NSString *const SGRedesignedUIInfo = @"The newest version of Vitrine, leaning toward Apple Music's style. It is not compatible with the legacy look's settings.\n\nThe legacy look gives you more freedom, yet still looks like Spotify.";
 
 // Below iOS 26 the redesign also needs SGKeyRedesignUntested (Core/SGUIMode.h): whoever calls this has
@@ -35,7 +63,7 @@ void SGSetRedesignedUI(BOOL on) {
 }
 
 NSString *SGRedesignUntestedWarning(void) {
-    return [NSString stringWithFormat:@"The redesign is built on iOS 26's Liquid Glass. iOS %@ draws a blur in its place, and nobody has tested the redesign there: pages can be laid out wrongly, and Spotify can freeze as it starts. If Spotify does not start with it, the next launch goes back to Legacy.",
+    return [NSString stringWithFormat:SGL(@"The redesign is built on iOS 26's Liquid Glass. iOS %@ draws a blur in its place, and nobody has tested the redesign there: pages can be laid out wrongly, and Spotify can freeze as it starts. If Spotify does not start with it, the next launch goes back to Legacy."),
             UIDevice.currentDevice.systemVersion];
 }
 
@@ -49,7 +77,7 @@ static void offerRestart(BOOL on) {
 // Below iOS 26 the switch stores the warning's key, not the look's: it is on only once the warning has
 // been accepted, which restarts Spotify at once, so the switch never reads on for a look that is not coming.
 static SGModRow *untestedRow(void) {
-    SGModRow *row = SGOptionRow(@"Redesigned UI", [NSString stringWithFormat:@"Untested on iOS %@", UIDevice.currentDevice.systemVersion], SGKeyRedesignUntested);
+    SGModRow *row = SGOptionRow(@"Redesigned UI", [NSString stringWithFormat:SGL(@"Untested on iOS %@"), UIDevice.currentDevice.systemVersion], SGKeyRedesignUntested);
     row.glows = YES;
     row.info = SGRedesignedUIInfo;
     row.changed = ^(BOOL on) {
@@ -59,11 +87,11 @@ static SGModRow *untestedRow(void) {
             return;
         }
         SGSetEnabled(SGKeyRedesignUntested, NO);   // the page reloads to off; the warning's button turns it on
-        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Turn on the redesign?"
-            message:[SGRedesignUntestedWarning() stringByAppendingString:@"\n\nSpotify restarts to turn it on."]
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:SGL(@"Turn on the redesign?")
+            message:[NSString stringWithFormat:SGL(@"%@\n\nSpotify restarts to turn it on."), SGRedesignUntestedWarning()]
             preferredStyle:UIAlertControllerStyleAlert];
-        [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
-        [alert addAction:[UIAlertAction actionWithTitle:@"Turn On and Restart" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
+        [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Turn On and Restart") style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
             SGSetRedesignedUI(YES);
             SGRestartSpotify();
         }]];
@@ -90,10 +118,13 @@ UIViewController *SGAppearancePage(void) {
     NSMutableArray<SGModRow *> *everywhere = [NSMutableArray arrayWithArray:SGAppFontRows()];
     SGModRow *icon = SGAppIconRow();
     if (icon) [everywhere addObject:icon];
-    return [[SGModPage alloc] initWithTitle:@"Appearance" intro:SGRestartNote sections:@[
+    NSMutableArray<SGModSection *> *sections = [@[
         SGSection(nil, SGRedesignedUIStored() ? SGRAppearanceRows() : SGNativeAppearanceRows()),
-        SGSection(nil, everywhere),
-    ] footer:nil];
+    ] mutableCopy];
+    SGModSection *glass = SGRedesignedUIStored() ? SGRGlassSection() : nil;
+    if (glass) [sections addObject:glass];
+    [sections addObject:SGSection(nil, everywhere)];
+    return [[SGModPage alloc] initWithTitle:@"Appearance" intro:SGRestartNote sections:sections footer:nil];
 }
 
 UIViewController *SGNavbarPage(void) {
@@ -115,7 +146,9 @@ static UIViewController *lyricsPage(void) {
         [sections addObjectsFromArray:@[
             SGSection(@"Display", @[SGRLyricsTextSizesRow(), SGLyricsWordTimingRow(), SGLyricsRomanisedRow(), SGLyricsRomanisedReplaceRow(),
                 SGRLyricsHideRow(),
-                SGSwitchRow(@"Landscape lyrics", @"Turn the phone with the lyrics open", SGRKeyLyricsLandscape)]),
+                SGOptionRow(@"Show backing vocals on cue", @"Backing vocals come in as they are sung, then go", SGRKeyLyricsBackingOnCue),
+                SGSwitchRow(@"Landscape lyrics", @"Turn the phone with the lyrics open", SGRKeyLyricsLandscape),
+                SGSwitchRow(@"Keep screen on", @"While the lyrics are open and a song plays", SGRKeyLyricsKeepAwake)]),
             timing,
             SGSection(@"Translation", [[[@[SGLyricsTranslationLanguageRow(), SGTranslateEverySongRow()] arrayByAddingObjectsFromArray:SGOnDeviceTranslatorRows()]
                                           arrayByAddingObjectsFromArray:SGAITranslatorRows()] arrayByAddingObject:SGSavedTranslationsRow()]),
@@ -130,7 +163,6 @@ static UIViewController *lyricsPage(void) {
     return [[SGModPage alloc] initWithTitle:@"Lyrics" intro:SGRestartNote sections:sections footer:nil];
 }
 
-// Lyrics has its own row on Mod Settings' main page, beside Sing.
 UIViewController *SGLyricsSettingsPage(void) {
     return lyricsPage();
 }
@@ -175,10 +207,23 @@ UIViewController *SGPlayerSettingsPage(void) {
        @"streams its own copy, at its lowest quality while the next song has a file. Karaoke and speeds other than "
        @"1x keep Spotify's sound. Applies after you restart Spotify.")];
 
-    [sections addObject:SGDJSettingsSection()];
-
     // The redesign's page leads with a card of its player and the background's control, the background's
     // rows and the Mini player section under it.
     if (!native) return SGRPlayerSettingsPage(sections);
     return [[SGModPage alloc] initWithTitle:@"Player" intro:SGRestartNote sections:sections footer:nil];
+}
+
+// Keep each existing preference key and default; this only moves its editor.
+UIViewController *SGDJSettingsPage(void) {
+    NSMutableArray *home = [NSMutableArray array];
+    if (SGRedesignedUIStored()) [home addObject:SGShownRow(@"DJ card", nil, SGRKeyHomeHideDJ)];
+    else [home addObjectsFromArray:@[
+        SGHideRow(@"DJ card", nil, SGHideHomeDJ),
+        SGKillRow(@"DJ button", @"ios-home-evopage-impl.idj_show_dj_button"),
+        SGKillRow(@"DJ beta badge", @"ios-home-evopage-impl.dj_mdc_beta_badge_enabled"),
+    ]];
+    NSMutableArray *sections = [NSMutableArray arrayWithArray:@[SGDJSettingsSection(), SGSection(@"On Home", home)]];
+    SGModSection *labs = SGDJLabsSection();
+    if (labs) [sections addObject:labs];
+    return [[SGModPage alloc] initWithTitle:@"DJ" intro:SGRestartNote sections:sections footer:nil];
 }
