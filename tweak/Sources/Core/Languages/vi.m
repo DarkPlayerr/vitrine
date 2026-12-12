@@ -2,6 +2,8 @@
 // Machine translated and not yet checked by a speaker. scripts/check-languages.py reads this file.
 const char *const SGLanguage_vi[] = {
     "48 pt circles and scaled glyphs when minimized", "Hình tròn 48 pt và biểu tượng thu phóng khi thu gọn",
+    "Artist in the title", "Nghệ sĩ trong tiêu đề",
+    "The title reads Song · Artist, and the row under it holds only lyrics", "Tiêu đề hiện Bài hát · Nghệ sĩ, dòng bên dưới chỉ có lời bài hát",
     "\n\nKaraoke is tested on the iPhone 15 Pro. On iPhones older than the iPhone 12 it may not keep up, even with the light model.", "\n\nKaraoke được thử trên iPhone 15 Pro. Trên iPhone cũ hơn iPhone 12, nó có thể không theo kịp, kể cả với mô hình nhẹ.",
     "\n\nKaraoke is tested on the iPhone 15 Pro. On iPhones older than the iPhone 12 it may not keep up; the light model has a better chance.", "\n\nKaraoke được thử trên iPhone 15 Pro. Trên iPhone cũ hơn iPhone 12, nó có thể không theo kịp; mô hình nhẹ có nhiều cơ hội hơn.",
     "\"3 of 214\" is 3 stopped of 214 checked. 0 of 0 means Spotify never asked, so that part does nothing on this version.", "“3 of 214” nghĩa là đã chặn 3 trong 214 lượt kiểm tra. “0 of 0” nghĩa là Spotify chưa từng hỏi, nên phần này không có tác dụng trên phiên bản này.",

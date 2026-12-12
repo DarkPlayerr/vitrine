@@ -2,6 +2,8 @@
 // Machine translated and not yet checked by a speaker. scripts/check-languages.py reads this file.
 const char *const SGLanguage_fr[] = {
     "48 pt circles and scaled glyphs when minimized", "Cercles de 48 pt et glyphes mis à l'échelle une fois minimisée",
+    "Artist in the title", "Artiste dans le titre",
+    "The title reads Song · Artist, and the row under it holds only lyrics", "Le titre affiche Morceau · Artiste, et la ligne en dessous ne contient que les paroles",
     "\n\nKaraoke is tested on the iPhone 15 Pro. On iPhones older than the iPhone 12 it may not keep up, even with the light model.", "\n\nKaraoke est testé sur l'iPhone 15 Pro. Sur les iPhone antérieurs à l'iPhone 12, il peut ne pas suivre, même avec le modèle léger.",
     "\n\nKaraoke is tested on the iPhone 15 Pro. On iPhones older than the iPhone 12 it may not keep up; the light model has a better chance.", "\n\nKaraoke est testé sur l'iPhone 15 Pro. Sur les iPhone antérieurs à l'iPhone 12, il peut ne pas suivre ; le modèle léger a plus de chances.",
     "\"3 of 214\" is 3 stopped of 214 checked. 0 of 0 means Spotify never asked, so that part does nothing on this version.", "« 3 sur 214 » signifie 3 arrêtés sur 214 vérifiés. 0 sur 0 signifie que Spotify n'a jamais demandé, donc cette partie ne fait rien sur cette version.",

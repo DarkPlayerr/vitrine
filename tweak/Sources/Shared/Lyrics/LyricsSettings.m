@@ -43,6 +43,12 @@ SGModRow *SGLockScreenLyricsRow(void) {
     return SGOptionRow(@"Lock screen lyrics", @"Current line in place of the artist", SGKeyLockScreenLyrics);
 }
 
+SGModRow *SGLockScreenArtistInTitleRow(void) {
+    SGModRow *row = SGOptionRow(@"Artist in the title", @"The title reads Song · Artist, and the row under it holds only lyrics", SGKeyLockScreenArtistInTitle);
+    row.waitsOn = SGKeyLockScreenLyrics;
+    return row;
+}
+
 SGModRow *SGLockScreenTranslationRow(void) {
     SGModRow *row = SGOptionRow(@"Lock screen translation", @"The line's translation in its place, when the lyrics have one", SGKeyLockScreenTranslation);
     row.waitsOn = SGKeyLockScreenLyrics;
