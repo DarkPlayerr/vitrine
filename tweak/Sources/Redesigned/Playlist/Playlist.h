@@ -10,6 +10,8 @@
 //     PlaylistHeader.x  the header: the cover full bleed at the top dissolving into the field, the title,
 //                       the creator and the length centered under it, and one row of glass controls --
 //                       shuffle, a prominent Play capsule, add, and more where Spotify still has it
+//     PlaylistLiked.x   Liked Songs' cover, which Spotify's header has none of: its picture, and the header's
+//                       height made room for it
 //     PlaylistRows.x    the track rows on the field with no surface of their own, rounded artwork, a
 //                       hairline between them, and the curation pills collapsed
 //     PlaylistMenu.x    Sort and Mix, the two of the curation pills the ⋯ menu does not already offer,
@@ -49,3 +51,13 @@ void SGRPlaylistSetArtwork(UIView *view, UIImage *image);
 void SGRPlaylistShowPage(UIView *view);
 
 CGFloat SGRPlaylistRestingOffset(UIScrollView *list);
+
+// PlaylistLiked.x. Whether the header's view model is Liked Songs', and Spotify's picture for it: nil until it
+// has been read or downloaded, when `arrived` is called once on the main thread.
+BOOL SGRPlaylistModelIsLiked(id model);
+UIImage *SGRLikedArtwork(void (^arrived)(void));
+// The rest of the room made for it, from the header's pass: `bar` is the holder of the find bar, which is then
+// shown only while `list` is pulled down. -Scrolled is the list's own pass; -Pull is how far it is pulled down.
+void SGRPlaylistLikedFit(UIView *layout, UIScrollView *list, UIView *bar);
+void SGRPlaylistLikedScrolled(UIScrollView *list);
+CGFloat SGRPlaylistLikedPull(UIScrollView *list, CGFloat bar);
