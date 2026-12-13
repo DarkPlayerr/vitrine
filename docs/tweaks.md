@@ -663,10 +663,12 @@ Redesigned:
                   cached rows until the sheet has loaded. Entity menus open after Spotify supplies their sheet.
                   Close dismisses the hidden sheet, and picks that open a Spotify sheet keep that presentation.
     Player/       the redesigned full screen player (Player.h lists its files); its more button opens the system
-                  menu (ContextMenu/), Spotify's rows and then Speed, Pitch & Reverb, which opens the sliders and
+                  menu (ContextMenu/): Share, Add to playlist, Add to queue and Speed in a row, then the player's
+                  items (Background, a submenu of what shows behind the player, and Lyrics Source), Spotify's Go to
+                  radio, album and artist, and More with Lyrics timing and the other rows, without Go to queue and Go
+                  to artist concerts (iOS 26 and later). Speed is Speed, Pitch & Reverb, which opens the sliders and
                   Pitch follows speed in a popover from the ⋯ (SpeedPitchMenu.x; below iOS 26 its background is the ⋯ menu's
-                  glass, PlayerPanelGlass.m), and the backgrounds it can switch
-                  to (PlayerMenu.m), and a hold on either side of the
+                  glass, PlayerPanelGlass.m) (PlayerMenu.m), and a hold on either side of the
                   cover plays at 2x until the finger lifts (PlayerArtwork.x), an octave higher while Pitch follows
                   speed is on. For a podcast episode the footer's lyrics button opens the episode's transcript:
                   Spotify's Read Along page (Transcript_ReadAlongImpl.ReadAlongViewController) at

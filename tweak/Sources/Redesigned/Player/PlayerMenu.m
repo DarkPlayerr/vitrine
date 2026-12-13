@@ -1,8 +1,10 @@
-// Player redesign: the ⋯ opens the system menu (Redesigned/ContextMenu): Share, Add to playlist and Add to
-// queue in a row at its top, then the player's own items here, then More with the rest of Spotify's rows. The
-// player's items take over what Speed and pitch's block is on Spotify's sheet:
+// Player redesign: the ⋯ opens the system menu (Redesigned/ContextMenu): Share, Add to playlist, Add to queue
+// and Speed in a row at its top, then the player's own items here, then Spotify's Go to radio, album and artist,
+// then More with Lyrics timing and the rest of Spotify's rows. The player's items take over what Speed and
+// pitch's block is on Spotify's sheet:
 //
-//     Speed, Pitch & Reverb   opens the sliders in a popover from the ⋯ (SGPlayerShowSpeedPitchPanel): speed,
+//     Background              a submenu of Fluid artwork, Animated artwork, Visualizer and Black
+//     Speed, Pitch & Reverb   in the top row as Speed; opens the sliders in a popover from the ⋯ (SGPlayerShowSpeedPitchPanel): speed,
 //                             pitch, reverb and Pitch follows speed, as on Spotify's sheet (issue #14)
 //     Lyrics Source           a song's lyrics from another source than the one the order chose (issue #67), in a
 //                             popover from the ⋯ that asks every source and lists each as it answers
@@ -316,8 +318,6 @@ static NSString *offsetText(NSInteger ms) {
     return ms ? [NSString stringWithFormat:@"%+.1f s", ms / 1000.0] : @"No offset";
 }
 
-static UIMenuIdentifier const kTimingMenu = @"spotifyglass.lyricsTiming";
-
 // `hold` is the lyrics button's hold the menu opened from, nil for the ⋯'s.
 static UIMenu *lyricsTimingItem(UIContextMenuInteraction *hold) {
     NSString *track = SGKaraokePlayingTrack();
@@ -332,7 +332,7 @@ static UIMenu *lyricsTimingItem(UIContextMenuInteraction *hold) {
         SGLyricsSetTrackOffsetMs(track, ms);
         UIContextMenuInteraction *shown = held ? weakHold : SGRSystemMenuFront(sg_moreButton).contextMenuInteraction;
         [shown updateVisibleMenuWithBlock:^UIMenu *(UIMenu *visible) {
-            return [visible.identifier isEqualToString:kTimingMenu] ? lyricsTimingItem(weakHold) ?: visible : visible;
+            return [visible.identifier isEqualToString:SGRPlayerTimingMenu] ? lyricsTimingItem(weakHold) ?: visible : visible;
         }];
     };
     NSMutableArray<UIAction *> *actions = [NSMutableArray array];
@@ -348,7 +348,7 @@ static UIMenu *lyricsTimingItem(UIContextMenuInteraction *hold) {
                                         handler:^(__unused UIAction *selected) { change(0); }];
     reset.attributes = UIMenuElementAttributesKeepsMenuPresented | (SGLyricsTrackOffsetMs(track) ? 0 : UIMenuElementAttributesDisabled);
     [actions addObject:reset];
-    UIMenu *menu = [UIMenu menuWithTitle:@"Lyrics timing" image:symbol(@"timer") identifier:kTimingMenu options:0 children:actions];
+    UIMenu *menu = [UIMenu menuWithTitle:@"Lyrics timing" image:symbol(@"timer") identifier:SGRPlayerTimingMenu options:0 children:actions];
     menu.subtitle = offsetText(SGLyricsTrackOffsetMs(track));
     return menu;
 }
@@ -376,24 +376,36 @@ static UIMenuElement *downloadItem(void) {
     }];
 }
 
+// One submenu for what shows behind the player, the current one checked.
+static UIMenu *backgroundItem(void) {
+    NSArray<NSArray *> *backgrounds = @[
+        @[@(SGRPlayerBackgroundFluid), @"Fluid Artwork", @"drop"],
+        @[@(SGRPlayerBackgroundAnimated), @"Animated Artwork", @"play.rectangle.on.rectangle"],
+        @[@(SGRPlayerBackgroundVisualiser), @"Visualizer", @"waveform"],
+        @[@(SGRPlayerBackgroundBlack), @"Black", @"circle.fill"],
+    ];
+    SGRPlayerBackgroundKind current = SGRPlayerBackground();
+    NSMutableArray<UIAction *> *choices = [NSMutableArray array];
+    NSString *chosen = nil;
+    for (NSArray *background in backgrounds) {
+        SGRPlayerBackgroundKind kind = [background[0] integerValue];
+        UIAction *choice = [UIAction actionWithTitle:background[1] image:symbol(background[2]) identifier:nil handler:^(UIAction *action) {
+            if (kind != SGRPlayerBackground()) SGRPlayerMenuSetBackground(kind);
+        }];
+        if (kind == current) {
+            choice.state = UIMenuElementStateOn;
+            chosen = background[1];
+        }
+        [choices addObject:choice];
+    }
+    UIMenu *menu = [UIMenu menuWithTitle:@"Background" image:symbol(@"photo") identifier:nil options:0 children:choices];
+    menu.subtitle = chosen;
+    return menu;
+}
+
 static NSArray<UIMenuElement *> *playerItems(void) {
     NSMutableArray<UIMenuElement *> *items = [NSMutableArray arrayWithObject:soundMenu()];
-    if (SGPlayerMenuOffersAnimatedArtwork()) {
-        // Buttons named for what they do, not checkmarks: the HIG's changeable label for a toggled item.
-        NSArray<NSArray *> *backgrounds = @[
-            @[@(SGRPlayerBackgroundFluid), @"Show Fluid Artwork", @"drop"],
-            @[@(SGRPlayerBackgroundAnimated), @"Show Animated Artwork", @"play.rectangle.on.rectangle"],
-            @[@(SGRPlayerBackgroundVisualiser), @"Show Visualizer", @"waveform"],
-            @[@(SGRPlayerBackgroundBlack), @"Show Black", @"circle.fill"],
-        ];
-        SGRPlayerBackgroundKind current = SGRPlayerBackground();
-        for (NSArray *background in backgrounds) {
-            SGRPlayerBackgroundKind kind = [background[0] integerValue];
-            if (kind == current) continue;
-            [items addObject:[UIAction actionWithTitle:background[1] image:symbol(background[2]) identifier:nil
-                                               handler:^(UIAction *action) { SGRPlayerMenuSetBackground(kind); }]];
-        }
-    }
+    if (SGPlayerMenuOffersAnimatedArtwork()) [items addObject:backgroundItem()];
     UIAction *lyrics = lyricsSourceItem(sg_moreButton);
     if (lyrics) [items addObject:lyrics];
     UIMenu *timing = lyricsTimingItem(nil);
