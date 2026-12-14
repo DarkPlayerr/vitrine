@@ -10,6 +10,7 @@
 //     PlaylistHeader.x  the header: the cover full bleed at the top dissolving into the field, the title,
 //                       the creator and the length centered under it, and one row of glass controls --
 //                       shuffle, a prominent Play capsule, add, and more where Spotify still has it
+//     PlaylistChipsGlass.x  the chip rows over the first track on Liquid Glass from iOS 26 (PlaylistChips.x before)
 //     PlaylistLiked.x   Liked Songs' cover, which Spotify's header has none of: its picture, and the header's
 //                       height made room for it
 //     PlaylistRows.x    the track rows on the field with no surface of their own, rounded artwork, a
