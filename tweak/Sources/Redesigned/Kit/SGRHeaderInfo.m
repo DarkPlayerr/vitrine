@@ -612,9 +612,11 @@ static char kInfoGlassKey, kInfoDimKey;
     if (_leadingControls && !_leadingControls.hidden) {
         [self sgr_layoutSeparateControlsAtY:y width:width];
     } else {
-        // Center Play while there is only one action besides Shuffle.
+        // Play is centered between Shuffle and the third button; with no third, Shuffle and Play are centered
+        // as a pair, so the row does not hang to the left.
+        CGFloat shift = _trailing.hidden && !_shuffle.hidden ? round((side + kRowSpacing) / 2) : 0;
         CGFloat playWidth = MIN(MAX(kPlayWidth, [_play sgr_width]), MAX(0, width - 2 * (kSide + side + kRowSpacing)));
-        CGRect play = CGRectMake(round((width - playWidth) / 2), y, playWidth, side);
+        CGRect play = CGRectMake(round((width - playWidth) / 2) + shift, y, playWidth, side);
         _play.frame = play;
         _shuffle.frame = CGRectMake(CGRectGetMinX(play) - kRowSpacing - side, y, side, side);
         _trailing.frame = CGRectMake(CGRectGetMaxX(play) + kRowSpacing, y, side, side);

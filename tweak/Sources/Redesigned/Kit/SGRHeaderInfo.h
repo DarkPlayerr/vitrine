@@ -52,8 +52,9 @@ UIControl *SGRHeaderDownloadControl(UIView *header);
 // places are leading, centre and trailing whatever goes in them: a show's are settings, Follow and its bell.
 @property (nonatomic, strong) UIImage *leadingFallback;
 // Spotify's controls, each drawn from and fired; nil hides that button. Play stays in the middle of the
-// page whether the other two are there or not. `trailingFallback` is drawn when Spotify's trailing control
-// has no image to copy. `playColor` is the color of the capsule's glyph and word.
+// page, except with no trailing button: then the leading one and Play are centered as a pair.
+// `trailingFallback` is drawn when Spotify's trailing control has no image to copy. `playColor` is the color
+// of the capsule's glyph and word.
 - (void)showShuffle:(UIView *)shuffle play:(UIView *)play trailing:(UIView *)trailing
    trailingFallback:(UIImage *)trailingFallback playColor:(UIColor *)playColor;
 // The artist's row instead of the three above: a small glass "i" that runs `infoAction`, a round white play over
