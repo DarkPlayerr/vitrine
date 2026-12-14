@@ -44,7 +44,7 @@ SGModRow *SGLockScreenLyricsRow(void) {
 }
 
 SGModRow *SGLockScreenArtistInTitleRow(void) {
-    SGModRow *row = SGOptionRow(@"Artist in the title", @"The title reads Song · Artist, and the row under it holds only lyrics", SGKeyLockScreenArtistInTitle);
+    SGModRow *row = SGOptionRow(@"Artist in the title", @"While a line is sung, the title reads Song · Artist and the row under it holds the line", SGKeyLockScreenArtistInTitle);
     row.waitsOn = SGKeyLockScreenLyrics;
     return row;
 }

@@ -3,7 +3,7 @@
 const char *const SGLanguage_vi[] = {
     "48 pt circles and scaled glyphs when minimized", "Hình tròn 48 pt và biểu tượng thu phóng khi thu gọn",
     "Artist in the title", "Nghệ sĩ trong tiêu đề",
-    "The title reads Song · Artist, and the row under it holds only lyrics", "Tiêu đề hiện Bài hát · Nghệ sĩ, dòng bên dưới chỉ có lời bài hát",
+    "While a line is sung, the title reads Song · Artist and the row under it holds the line", "Khi một câu đang được hát, tiêu đề hiện Bài hát · Nghệ sĩ và câu đó nằm ở dòng dưới",
     "48 pt pill with 32 pt artwork; shrinks the minimized tab bar to 48 pt circles", "Thanh 48 pt với ảnh bìa 32 pt; thu nhỏ thanh tab thu gọn thành các vòng tròn 48 pt",
     "\n\nKaraoke is tested on the iPhone 15 Pro. On iPhones older than the iPhone 12 it may not keep up, even with the light model.", "\n\nKaraoke được thử trên iPhone 15 Pro. Trên iPhone cũ hơn iPhone 12, nó có thể không theo kịp, kể cả với mô hình nhẹ.",
     "\n\nKaraoke is tested on the iPhone 15 Pro. On iPhones older than the iPhone 12 it may not keep up; the light model has a better chance.", "\n\nKaraoke được thử trên iPhone 15 Pro. Trên iPhone cũ hơn iPhone 12, nó có thể không theo kịp; mô hình nhẹ có nhiều cơ hội hơn.",

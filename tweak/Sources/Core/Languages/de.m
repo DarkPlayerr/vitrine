@@ -3,7 +3,7 @@
 const char *const SGLanguage_de[] = {
     "48 pt circles and scaled glyphs when minimized", "48-pt-Kreise und skalierte Symbole im minimierten Zustand",
     "Artist in the title", "Interpret im Titel",
-    "The title reads Song · Artist, and the row under it holds only lyrics", "Der Titel lautet Song · Interpret, und die Zeile darunter zeigt nur den Songtext",
+    "While a line is sung, the title reads Song · Artist and the row under it holds the line", "Während eine Zeile gesungen wird, lautet der Titel Song · Interpret, und darunter steht die Zeile",
     "48 pt pill with 32 pt artwork; shrinks the minimized tab bar to 48 pt circles", "48-pt-Leiste mit 32-pt-Cover; verkleinert die minimierte Tableiste auf 48-pt-Kreise",
     "\n\nKaraoke is tested on the iPhone 15 Pro. On iPhones older than the iPhone 12 it may not keep up, even with the light model.", "\n\nKaraoke ist auf dem iPhone 15 Pro getestet. Auf iPhones, die älter sind als das iPhone 12, hält es womöglich nicht mit, auch mit dem leichten Modell.",
     "\n\nKaraoke is tested on the iPhone 15 Pro. On iPhones older than the iPhone 12 it may not keep up; the light model has a better chance.", "\n\nKaraoke ist auf dem iPhone 15 Pro getestet. Auf iPhones, die älter sind als das iPhone 12, hält es womöglich nicht mit; mit dem leichten Modell stehen die Chancen besser.",

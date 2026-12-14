@@ -1,6 +1,6 @@
 // Spotify's now playing info passes through with the artist swapped for the current line, and a timer
 // sends it again each time the line changes. Spotify itself only ever sees its own dictionary back. With Artist in the
-// title on, the title reads "Song · Artist" and the artist's row holds the line, or nothing while there is none.
+// title on, while there is a line the title reads "Song · Artist"; with none, the song and artist are as Spotify has them.
 //
 // The timer runs only while the sound moves, and wakes once for the next time the line can change: the
 // next start or end of a line or word the line shown hangs on. While the player's track is not in yet it
@@ -154,8 +154,8 @@ static NSString *lineFor(NSDictionary *info, double elapsed, NSTimeInterval *wai
     return shown;
 }
 
-// With sg_artistInTitle, Spotify's info with the artist put after the song's title and taken out of its own row, so
-// it is not there twice; otherwise the info as it is.
+// For a line in the artist's row: with sg_artistInTitle, Spotify's info with the artist put after the song's title and
+// taken out of its own row, so it is not there twice; otherwise the info as it is.
 static NSDictionary *withArtistInTitle(NSDictionary *info) {
     NSString *artist = info[MPMediaItemPropertyArtist], *title = info[MPMediaItemPropertyTitle];
     if (!sg_artistInTitle || !artist.length || !title.length) return info;
@@ -165,11 +165,11 @@ static NSDictionary *withArtistInTitle(NSDictionary *info) {
     return shown;
 }
 
-// Spotify's info with the line in the artist's place, or with no line what withArtistInTitle leaves there. The clock always moves
+// Spotify's info with the line in the artist's place, or as it is with no line. The clock always moves
 // on to `elapsed`: the system takes the elapsed time as now's, so the one Spotify reported a while ago
 // would pull the progress bar back.
 static NSDictionary *withLine(NSDictionary *info, NSString *line, double elapsed) {
-    NSMutableDictionary *shown = [withArtistInTitle(info) mutableCopy];
+    NSMutableDictionary *shown = [(line ? withArtistInTitle(info) : info) mutableCopy];
     if (line) shown[MPMediaItemPropertyArtist] = line;
     shown[MPNowPlayingInfoPropertyElapsedPlaybackTime] = @(elapsed);
     return shown;
@@ -264,7 +264,7 @@ static void lookNow(void) {
             sg_shownLine = nil;
             lookIn(playing ? 0 : -1, info);
         });
-        %orig(withArtistInTitle(info));
+        %orig;
         return;
     }
     double elapsed = elapsedAt(info, now, now);

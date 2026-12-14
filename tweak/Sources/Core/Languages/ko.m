@@ -3,7 +3,7 @@
 const char *const SGLanguage_ko[] = {
     "48 pt circles and scaled glyphs when minimized", "최소화 시 48pt 원형 버튼 및 글리프 크기 조정",
     "Artist in the title", "제목에 아티스트 표시",
-    "The title reads Song · Artist, and the row under it holds only lyrics", "제목은 곡 · 아티스트로 표시되고, 아래 줄에는 가사만 표시됩니다",
+    "While a line is sung, the title reads Song · Artist and the row under it holds the line", "가사가 불리는 동안 제목은 곡 · 아티스트로 표시되고, 아래 줄에 그 가사가 나옵니다",
     "48 pt pill with 32 pt artwork; shrinks the minimized tab bar to 48 pt circles", "32pt 아트워크가 적용된 48pt 캡슐; 최소화된 탭 막대도 48pt 원형으로 줄입니다",
     "\n\nKaraoke is tested on the iPhone 15 Pro. On iPhones older than the iPhone 12 it may not keep up, even with the light model.", "\n\nKaraoke는 iPhone 15 Pro에서 테스트했어요. iPhone 12보다 오래된 iPhone에서는 경량 모델을 써도 따라가지 못할 수 있어요.",
     "\n\nKaraoke is tested on the iPhone 15 Pro. On iPhones older than the iPhone 12 it may not keep up; the light model has a better chance.", "\n\nKaraoke는 iPhone 15 Pro에서 테스트했어요. iPhone 12보다 오래된 iPhone에서는 따라가지 못할 수 있어요. 경량 모델이 더 나을 거예요.",
