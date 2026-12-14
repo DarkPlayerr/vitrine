@@ -788,6 +788,7 @@ Redesigned:
                   between them (Playlist.h lists its files). Below iOS 26 the curation row retains Spotify's layout
                   and uses Legacy Glass. Sort and Mix, the two of those pills the ⋯ menu does not already offer,
                   are put on that menu's own sheet instead, above Spotify's rows, and fire Spotify's own buttons.
+                  Local Files is treated the same way, with a cover drawn here (its Library tile, a folder on navy).
                   Liked Songs has no cover in Spotify's header: its header is given the height a cover takes
                   (`-headerHeight` of its own header controller class) and Spotify's Liked Songs picture, downloaded once from
                   misc.scdn.co and cached, is drawn as a playlist's cover is.
