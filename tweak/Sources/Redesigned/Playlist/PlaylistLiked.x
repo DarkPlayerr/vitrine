@@ -1,6 +1,7 @@
-// Playlist redesign: Liked Songs' cover. Spotify's header for it has no artwork, so it is short and the page
-// stood black under a bare title. Here the header is given the room a playlist's cover takes, and the picture
-// Spotify shows for Liked Songs elsewhere, so PlaylistHeader.x can draw it as it draws any playlist's.
+// Playlist redesign: the covers of Liked Songs and Local Files. Spotify's headers for them have no artwork, so
+// they are short and the pages stood black under a bare title. Here each header is given the room a playlist's
+// cover takes, and the picture Spotify shows for the page elsewhere, so PlaylistHeader.x can draw it as it draws
+// any playlist's.
 //
 // The height is added where Spotify counts it. The header controller's -headerHeight is what
 // SPTFreeTierPlaylistEncoreHeaderViewController's -update builds fullHeaderHeight and the header's constraints
@@ -8,6 +9,7 @@
 // binary, 2026-12-13).
 #import "Core/SGCore.h"
 #import "Redesigned/Kit/SGRKit.h"
+#import "Shared/Navigation/TabIcons.h"
 #import "Playlist.h"
 #import <objc/message.h>
 #import <objc/runtime.h>
@@ -17,11 +19,23 @@
 // 2026-12-13: 344pt and 129pt). The cover's square grows with the screen's width, and this with it.
 static const CGFloat kCoverRoom = 215, kCoverRoomWidth = 402, kMaxCoverRoom = 260;
 
-BOOL SGRPlaylistModelIsLiked(id model) {
+static BOOL modelIsOfType(id model, NSString *wanted) {
     SEL sel = NSSelectorFromString(@"formatListType");
     if (![model respondsToSelector:sel]) return NO;
     id type = ((id (*)(id, SEL))objc_msgSend)(model, sel);
-    return [type isKindOfClass:NSString.class] && [type isEqualToString:@"liked-songs"];
+    return [type isKindOfClass:NSString.class] && [type isEqualToString:wanted];
+}
+
+BOOL SGRPlaylistModelIsLiked(id model) {
+    return modelIsOfType(model, @"liked-songs");
+}
+
+static BOOL modelIsLocalFiles(id model) {
+    return modelIsOfType(model, @"local-list");
+}
+
+BOOL SGRPlaylistModelHasDrawnCover(id model) {
+    return SGRPlaylistModelIsLiked(model) || modelIsLocalFiles(model);
 }
 
 #pragma mark - the artwork
@@ -38,7 +52,7 @@ static NSString *artworkPath(void) {
         stringByAppendingPathComponent:@"SGR-liked-songs-640.png"];
 }
 
-UIImage *SGRLikedArtwork(void (^arrived)(void)) {
+static UIImage *SGRLikedArtwork(void (^arrived)(void)) {
     if (sArtwork) return sArtwork;
     // The file is read once, before the first download: it is written only after sArtwork is set.
     if (!sAsked) sArtwork = [UIImage imageWithContentsOfFile:artworkPath()];
@@ -68,6 +82,35 @@ UIImage *SGRLikedArtwork(void (^arrived)(void)) {
     return nil;
 }
 
+// Local Files has no picture to download. Its Library tile is Spotify's filled folder glyph on navy, drawn here the
+// same way at the cover's size: the colors and the glyph's share of the square are the tile's own (its image read
+// in the Simulator, 2026-12-14: #202F72, #1ED760, the folder 66 of 192px wide and centered).
+static UIImage *localFilesArtwork(void) {
+    static UIImage *art;
+    if (art) return art;
+    // The folder is 22 of Encore's 24pt canvas, scaled so it takes its share of the square; laid out at that size, so the
+    // glyph is drawn sharp rather than stretched.
+    static const CGFloat kSide = 640, kCanvas = 640 * 66.0 / 192 * 24 / 22;
+    UIView *folder = SGTabIconView(@"folderActive", NO, [UIColor colorWithRed:0x1E / 255.0 green:0xD7 / 255.0 blue:0x60 / 255.0 alpha:1]);
+    folder.frame = CGRectMake(0, 0, kCanvas, kCanvas);
+    [folder layoutIfNeeded];
+    [folder.layer displayIfNeeded];
+    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
+    format.scale = 1;
+    format.opaque = YES;
+    art = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(kSide, kSide) format:format] imageWithActions:^(UIGraphicsImageRendererContext *context) {
+        [[UIColor colorWithRed:0x20 / 255.0 green:0x2F / 255.0 blue:0x72 / 255.0 alpha:1] setFill];
+        [context fillRect:CGRectMake(0, 0, kSide, kSide)];
+        CGContextTranslateCTM(context.CGContext, (kSide - kCanvas) / 2, (kSide - kCanvas) / 2);
+        [folder.layer renderInContext:context.CGContext];
+    }];
+    return art;
+}
+
+UIImage *SGRPlaylistDrawnCover(id model, void (^arrived)(void)) {
+    return modelIsLocalFiles(model) ? localFilesArtwork() : SGRLikedArtwork(arrived);
+}
+
 #pragma mark - the header's height
 
 // Liked Songs' header controller is PlaylistHeaderController<CollectionSongs_PlaylistImpl.CSHeaderProviderConfig>,
@@ -75,29 +118,41 @@ UIImage *SGRLikedArtwork(void (^arrived)(void)) {
 // so a hook on the base class never ran (device, 2026-12-13). A generic's class is only certain to exist once an
 // instance does, so it is hooked as the first one is made: before Spotify builds the header's fixed heights from
 // it, which it does before the page's model says "liked-songs". So the class alone says it is Liked Songs.
-static CGFloat (*sOrigHeaderHeight)(id, SEL);
+// Local Files' is the same generic over LocalFiles_LocalFilesHeaderImpl.LocalFilesHeader (simulator, 2026-12-14),
+// with a method of its own, so each is hooked with its own original.
+static CGFloat (*sOrigLikedHeight)(id, SEL), (*sOrigLocalHeight)(id, SEL);
 // What Spotify made the header's content, and what is added to it.
 static CGFloat sBaseHeight, sRoom;
 
-static BOOL isCollectionSongs(Class cls) {
-    return strstr(class_getName(cls), "CollectionSongs_PlaylistImpl") != NULL;
+static const char *const kLikedImpl = "CollectionSongs_PlaylistImpl", *const kLocalImpl = "LocalFiles_LocalFilesHeaderImpl";
+
+static BOOL isImpl(Class cls, const char *impl) {
+    return strstr(class_getName(cls), impl) != NULL;
 }
 
-static CGFloat likedHeaderHeight(id self, SEL _cmd) {
-    CGFloat height = sOrigHeaderHeight(self, _cmd);
-    // The hook reaches every playlist's controller, not only the class it was put on (device, 2026-12-13: a
-    // playlist of the user's own grew by the room too).
-    if (!isCollectionSongs(object_getClass(self))) return height;
+static CGFloat roomierHeight(CGFloat height) {
     CGSize screen = UIScreen.mainScreen.bounds.size;
     CGFloat room = MIN(kMaxCoverRoom, kCoverRoom + MIN(screen.width, screen.height) - kCoverRoomWidth);
     static BOOL logged;
     if (!logged) {
         logged = YES;
-        SGLog(@"redesign playlist: Liked Songs header %.0f -> %.0f for its cover", height, height + room);
+        SGLog(@"redesign playlist: a header with no cover %.0f -> %.0f for one", height, height + room);
     }
     sBaseHeight = height;
     sRoom = room;
     return height + room;
+}
+
+// A hook reaches every playlist's controller, not only the class it was put on (device, 2026-12-13: a playlist of
+// the user's own grew by the room too), so each asks whose controller it is.
+static CGFloat likedHeaderHeight(id self, SEL _cmd) {
+    CGFloat height = sOrigLikedHeight(self, _cmd);
+    return isImpl(object_getClass(self), kLikedImpl) ? roomierHeight(height) : height;
+}
+
+static CGFloat localHeaderHeight(id self, SEL _cmd) {
+    CGFloat height = sOrigLocalHeight(self, _cmd);
+    return isImpl(object_getClass(self), kLocalImpl) ? roomierHeight(height) : height;
 }
 
 #pragma mark - what Spotify counts without asking
@@ -157,8 +212,10 @@ void SGRPlaylistLikedFit(UIView *layout, UIScrollView *list, UIView *bar) {
                hasCreatorRow:(BOOL)creator shouldSnapToGrid:(BOOL)snap useEditIconPlaceholder:(BOOL)placeholder {
     Class cls = [(id)self class];
     SEL sel = NSSelectorFromString(@"headerHeight");
-    if (!sOrigHeaderHeight && isCollectionSongs(cls) && class_getInstanceMethod(cls, sel))
-        MSHookMessageEx(cls, sel, (IMP)likedHeaderHeight, (IMP *)&sOrigHeaderHeight);
+    if (!sOrigLikedHeight && isImpl(cls, kLikedImpl) && class_getInstanceMethod(cls, sel))
+        MSHookMessageEx(cls, sel, (IMP)likedHeaderHeight, (IMP *)&sOrigLikedHeight);
+    if (!sOrigLocalHeight && isImpl(cls, kLocalImpl) && class_getInstanceMethod(cls, sel))
+        MSHookMessageEx(cls, sel, (IMP)localHeaderHeight, (IMP *)&sOrigLocalHeight);
     return %orig;
 }
 %end

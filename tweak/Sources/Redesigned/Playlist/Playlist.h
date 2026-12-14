@@ -11,8 +11,8 @@
 //                       the creator and the length centered under it, and one row of glass controls --
 //                       shuffle, a prominent Play capsule, add, and more where Spotify still has it
 //     PlaylistChipsGlass.x  the chip rows over the first track on Liquid Glass from iOS 26 (PlaylistChips.x before)
-//     PlaylistLiked.x   Liked Songs' cover, which Spotify's header has none of: its picture, and the header's
-//                       height made room for it
+//     PlaylistLiked.x   the covers of Liked Songs and Local Files, which Spotify's headers have none of: their
+//                       pictures, and each header's height made room for one
 //     PlaylistRows.x    the track rows on the field with no surface of their own, rounded artwork, a
 //                       hairline between them, and the curation pills collapsed
 //     PlaylistMenu.x    Sort and Mix, the two of the curation pills the ⋯ menu does not already offer,
@@ -53,10 +53,12 @@ void SGRPlaylistShowPage(UIView *view);
 
 CGFloat SGRPlaylistRestingOffset(UIScrollView *list);
 
-// PlaylistLiked.x. Whether the header's view model is Liked Songs', and Spotify's picture for it: nil until it
-// has been read or downloaded, when `arrived` is called once on the main thread.
+// PlaylistLiked.x. Whether the header's view model is Liked Songs'; whether it is one of the pages given a cover
+// (Liked Songs, Local Files); and that cover: Liked Songs' is nil until it has been read or downloaded, when
+// `arrived` is called once on the main thread.
 BOOL SGRPlaylistModelIsLiked(id model);
-UIImage *SGRLikedArtwork(void (^arrived)(void));
+BOOL SGRPlaylistModelHasDrawnCover(id model);
+UIImage *SGRPlaylistDrawnCover(id model, void (^arrived)(void));
 // The rest of the room made for it, from the header's pass: `bar` is the holder of the find bar, which is then
 // shown only while `list` is pulled down. -Scrolled is the list's own pass; -Pull is how far it is pulled down.
 void SGRPlaylistLikedFit(UIView *layout, UIScrollView *list, UIView *bar);

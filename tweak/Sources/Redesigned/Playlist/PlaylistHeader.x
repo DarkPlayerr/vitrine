@@ -110,7 +110,7 @@ static UIView *firstOfClass(UIView *root, Class wanted) {
 // The cover in Spotify's artwork view, and every cover it puts there afterward: the hero keeps itself
 // right, rather than being handed a picture on each of the header's passes and staying empty between them.
 - (void)followCover:(UIImageView *)source;
-// A picture that is in no view of Spotify's: Liked Songs'.
+// A picture that is in no view of Spotify's: Liked Songs' or Local Files'.
 - (void)takeImage:(UIImage *)image;
 // Full bleed covers off: the picture as the centered square a playlist has then, rather than across the page.
 @property (nonatomic) BOOL square;
@@ -657,7 +657,7 @@ static void applyHeader(UIView *layout) {
     CGFloat stretch = MAX(0, planeHeight - restPlane);
 
     id model = viewModelOf(headerVC);
-    if (!cover && SGRPlaylistModelIsLiked(model)) {
+    if (!cover && SGRPlaylistModelHasDrawnCover(model)) {
         UIView *page = SGRPlaylistPageOf(headerRoot);
         UIScrollView *list = (UIScrollView *)SGRFindByIdentifier(page, SGRPlaylistListIdentifier, &kListKey);
         UIView *bar = SGRFindByIdentifier(page, @"_topAccessoryViewContainer", &kAccessoryKey);
@@ -676,10 +676,10 @@ static void applyHeader(UIView *layout) {
     CGFloat reach = rest - SGRHeaderInfoBottom - [info contentHeightForWidth:info.bounds.size.width] + SGRHeaderInfoTitleRise;
     if (cover) {
         applyHero(layout, cover, nil, plane, block, reach, stretch);
-    } else if (SGRPlaylistModelIsLiked(model)) {
-        // Spotify has no cover for Liked Songs; its own picture for it is drawn here (PlaylistLiked.x).
+    } else if (SGRPlaylistModelHasDrawnCover(model)) {
+        // Spotify has no cover for Liked Songs or Local Files; one is drawn here (PlaylistLiked.x).
         __weak UIView *weakLayout = layout;
-        UIImage *art = SGRLikedArtwork(^{ if (weakLayout) applyHeader(weakLayout); });
+        UIImage *art = SGRPlaylistDrawnCover(model, ^{ if (weakLayout) applyHeader(weakLayout); });
         if (art) applyHero(layout, nil, art, plane, block, reach, stretch);
     } else if (info.window && modelString(model, @"playlistName")) {
         // No cover at all, so there is nothing for the page to wait for once it has its title.
