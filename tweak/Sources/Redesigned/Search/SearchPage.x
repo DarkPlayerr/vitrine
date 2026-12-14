@@ -24,7 +24,10 @@
 // Layout passes without the header before that is logged.
 static const NSUInteger kMissesLogged = 60;
 
-static char kTitleKey, kFaceGlassKey, kFollowerKey, kHeaderGroupKey;
+static char kTitleKey, kFaceGlassKey, kFollowerKey, kHeaderGroupKey, kFieldKey;
+
+// Spotify's field stands 12pt under the header row, 4pt lower than the Library's chips and Home's first tile.
+static const CGFloat kFieldLift = 4;
 
 static __weak UICollectionView *sg_list;
 static __weak UIStackView *sg_row;
@@ -260,12 +263,20 @@ static void layoutHeader(UIStackView *row) {
     }
 }
 
+// The field's wrapper is moved rather than its frame, which its stack sets again on every pass.
+static void liftField(UIStackView *row) {
+    if (SGBelowiOS26()) return;
+    UIView *wrapper = SGFindIdentifier(row.superview.superview, @"SearchHeaderFind.SearchBar", &kFieldKey).superview;
+    if (wrapper && wrapper.transform.ty != -kFieldLift) wrapper.transform = CGAffineTransformMakeTranslation(0, -kFieldLift);
+}
+
 %hook _TtC21Browse_BrowsePageImpl24BrowsePageViewController
 - (void)viewDidLayoutSubviews {
     %orig;
     UIView *view = ((UIViewController *)self).viewIfLoaded;
     if (!view || !findParts(view)) return;
     layoutHeader(sg_row);
+    liftField(sg_row);
     if (SGBelowiOS26()) {
         clearHeaderBlock(sg_row, view);
         clearStatusPlate(view);
