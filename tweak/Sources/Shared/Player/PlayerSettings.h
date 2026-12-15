@@ -10,5 +10,9 @@ UIViewController *SGLockScreenWidgetPage(void);
 // handleTap hook on CoverArtTiltView (PlayerGestures.x) returns before Spotify's. Off until switched on.
 #define SGKeyHideFullScreenCover @"spotifyglass.hide.fullScreenCover"
 
+// The lock screen widget's "Video available" under a music video or a video podcast taken away, under either
+// look: Spotify's two flags for it forced off (LockScreenVideoLabel.m). Off until switched on.
+#define SGKeyHideLockScreenVideoLabel @"spotifyglass.hide.lockScreenVideoLabel"
+
 @class SGModSection;
 SGModSection *SGDJSettingsSection(void);
