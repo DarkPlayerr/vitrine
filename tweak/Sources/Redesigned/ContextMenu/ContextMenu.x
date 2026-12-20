@@ -820,9 +820,12 @@ static void raiseHost(UIWindow *window) {
     NSMutableArray<UIMenuElement *> *children = [NSMutableArray array];
     UIMenu *quick = [self quickRow];
     if (quick) [children addObject:quick];
-    NSArray<UIMenuElement *> *ours = self.items();
+    BOOL inlineRows = NO;
+    NSArray<UIMenuElement *> *ours = self.items(&inlineRows);
     if (ours.count) [children addObject:inlineGroup(ours)];
-    if (rows.count) {
+    if (inlineRows) {
+        [children addObjectsFromArray:rows];
+    } else if (rows.count) {
         UIMenu *more = [UIMenu menuWithTitle:@"More" image:[UIImage systemImageNamed:@"ellipsis.circle"]
                               identifier:kMoreMenu options:0 children:rows];
         [children addObject:inlineGroup(@[more])];

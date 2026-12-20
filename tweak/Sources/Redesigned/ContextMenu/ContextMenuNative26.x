@@ -707,18 +707,26 @@ static void openAnchorMenu(SGR26MenuAnchor *anchor, BOOL (^up)(void)) {
 
 // A page's ⋯: Spotify's rows, waited for. The player's: the quick row, the player's items and More, none of
 // them waited for; More's rows are, when More is opened before the sheet has them.
-- (UIMenu *)menu {
-    if (!self.items) return [UIMenu menuWithTitle:@"" image:nil identifier:kTopMenu options:0 children:@[[self deferredRows]]];
+- (UIMenu *)playerMenuWithRows:(NSArray<UIMenuElement *> *)rows {
     NSMutableArray<UIMenuElement *> *children = [NSMutableArray array];
     UIMenu *quick = [self quickRow];
     if (quick) [children addObject:quick];
-    NSArray<UIMenuElement *> *ours = self.items();
+    BOOL inlineRows = NO;
+    NSArray<UIMenuElement *> *ours = self.items(&inlineRows);
     if (ours.count) [children addObject:inlineGroup(ours)];
-    // More opens Spotify's rows as a submenu over the menu: as a section of the menu itself they made a long menu that
-    // scrolled badly.
-    UIMenu *more = [UIMenu menuWithTitle:@"More" image:[UIImage systemImageNamed:@"ellipsis.circle"] identifier:kMoreMenu options:0 children:@[[self deferredRows]]];
-    [children addObject:inlineGroup(@[more])];
+    if (inlineRows) {
+        [children addObjectsFromArray:rows];
+    } else {
+        UIMenu *more = [UIMenu menuWithTitle:@"More" image:[UIImage systemImageNamed:@"ellipsis.circle"]
+                                  identifier:kMoreMenu options:0 children:rows];
+        [children addObject:inlineGroup(@[more])];
+    }
     return [UIMenu menuWithTitle:@"" image:nil identifier:kTopMenu options:0 children:children];
+}
+
+- (UIMenu *)menu {
+    NSArray<UIMenuElement *> *rows = @[[self deferredRows]];
+    return self.items ? [self playerMenuWithRows:rows] : [UIMenu menuWithTitle:@"" image:nil identifier:kTopMenu options:0 children:rows];
 }
 
 // The sheet's rows as menu items, but for the quick ones. Uncached: every menu reads the sheet it was opened with.
@@ -1386,13 +1394,7 @@ static void rememberPage(NSString *kind) {
     [self.anchor.contextMenuInteraction updateVisibleMenuWithBlock:^UIMenu *(UIMenu *visible) {
         if ([visible.identifier isEqualToString:kMoreMenu]) return [visible menuByReplacingChildren:live];
         if (![visible.identifier isEqualToString:kTopMenu]) return visible;
-        NSMutableArray<UIMenuElement *> *children = [visible.children mutableCopy];
-        NSUInteger at = [children indexOfObjectPassingTest:^BOOL(UIMenuElement *child, NSUInteger index, BOOL *stop) {
-            return [child isKindOfClass:UIMenu.class] && [((UIMenu *)child).identifier isEqualToString:kMoreMenu];
-        }];
-        if (at == NSNotFound) return visible;
-        children[at] = [(UIMenu *)children[at] menuByReplacingChildren:live];
-        return [visible menuByReplacingChildren:children];
+        return [self playerMenuWithRows:live];
     }];
 }
 

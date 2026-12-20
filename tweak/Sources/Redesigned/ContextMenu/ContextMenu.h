@@ -6,8 +6,8 @@
 // Main-thread only.
 #import <UIKit/UIKit.h>
 
-// Items of the mod's own for the menu `button` opens, built afresh every time it opens.
-typedef NSArray<UIMenuElement *> *(^SGRMenuItems)(void);
+// Player items built for each presentation. Set inlineRows to put Spotify's actions on the same level.
+typedef NSArray<UIMenuElement *> *(^SGRMenuItems)(BOOL *inlineRows);
 // What the sheet the ⋯ opens now is for ("track", "episode"...). The menu remembers which quick items the last
 // sheet of each kind had, so the quick row is right before this sheet has its rows.
 typedef NSString *(^SGRMenuKind)(void);

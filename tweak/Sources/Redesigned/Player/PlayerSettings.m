@@ -382,6 +382,13 @@ UIViewController *SGRPlayerSettingsPage(NSArray *more) {
                        @"Follow the cover paints the like, shuffle, repeat, device and queue buttons, and the mini player's device and like, in the color of the song playing. "
                        @"Color the device button lights it in the accent instead of keeping it with the rest of the row, as Spotify does. "
                        @"Spotify's icons keeps Spotify's own glyphs in the row under the controls instead of the Music app's."),
+        SGSection(@"Hide in player menu", @[
+            SGHideRow(@"Speed", nil, SGRKeyHidePlayerMenuSpeed),
+            SGHideRow(@"Pitch", nil, SGRKeyHidePlayerMenuPitch),
+            SGHideRow(@"Player Background", nil, SGRKeyHidePlayerMenuBackground),
+            SGHideRow(@"Lyrics timing", nil, SGRKeyHidePlayerMenuLyricsOffset),
+            SGHideRow(@"Lyrics Source", nil, SGRKeyHidePlayerMenuLyricsSource),
+        ]),
         SGNotedSection(@"Mini player", SGRNowPlayingBarRows(),
                        @"Apple Music style moves the now playing bar in between two tabs as you scroll down."), nil];
     [sections addObjectsFromArray:more];

@@ -280,6 +280,11 @@ CGFloat SGRSeekShareAt(UISlider *slider, CGPoint point);
 
 // The more button's menu opens as the system menu with the player's own items (PlayerMenu.m). Called from
 // PlayerHeader.x with Spotify's more button on every pass; watching it again changes nothing.
+#define SGRKeyHidePlayerMenuSpeed @"spotifyglass.redesign.player.menu.hideSpeed"
+#define SGRKeyHidePlayerMenuPitch @"spotifyglass.redesign.player.menu.hidePitch"
+#define SGRKeyHidePlayerMenuBackground @"spotifyglass.redesign.player.menu.hideBackground"
+#define SGRKeyHidePlayerMenuLyricsOffset @"spotifyglass.redesign.player.menu.hideLyricsOffset"
+#define SGRKeyHidePlayerMenuLyricsSource @"spotifyglass.redesign.player.menu.hideLyricsSource"
 void SGRPlayerMenuWatch(UIView *button);
 // A hold on the footer's lyrics button brings up the song's Lyrics Source and Lyrics timing (PlayerMenu.m).
 void SGRPlayerLyricsMenuWatch(UIView *button);

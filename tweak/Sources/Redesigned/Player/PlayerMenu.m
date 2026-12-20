@@ -1,6 +1,6 @@
 // Player redesign: the ⋯ opens the system menu (Redesigned/ContextMenu): Share, Add to playlist and Add to
-// queue in a row at its top, then the player's own items here, then More with the rest of Spotify's rows. The
-// player's items take over what Speed and pitch's block is on Spotify's sheet:
+// queue in a row at its top, followed by the player's own items and Spotify's other actions. The player
+// normally puts those actions in More. The player's items take over the Speed and pitch block on Spotify's sheet:
 //
 //     Speed, Pitch & Reverb   opens the sliders in a popover from the ⋯ (SGPlayerShowSpeedPitchPanel): speed,
 //                             pitch, reverb and Pitch follows speed, as on Spotify's sheet (issue #14)
@@ -47,18 +47,20 @@ static BOOL pitchFollowing(void) {
 }
 
 // One item for the three, which says what is not as Spotify plays it, or Normal.
-static UIAction *soundMenu(void) {
+static UIAction *soundMenu(BOOL showSpeed, BOOL showPitch) {
     NSMutableArray<NSString *> *changed = [NSMutableArray array];
-    if (SGPlayerSpeedAllowed() && fabs(SGPlayerSpeed() - 1) >= 0.01) [changed addObject:speedText(SGPlayerSpeed())];
-    if (SGPlayerPitchAvailable() && !pitchFollowing() && SGPlayerPitch() != 0) [changed addObject:semitonesText(SGPlayerPitch())];
+    if (showSpeed && SGPlayerSpeedAllowed() && fabs(SGPlayerSpeed() - 1) >= 0.01) [changed addObject:speedText(SGPlayerSpeed())];
+    if (showPitch && SGPlayerPitchAvailable() && !pitchFollowing() && SGPlayerPitch() != 0) [changed addObject:semitonesText(SGPlayerPitch())];
     if (SGPlayerReverb() > 0) [changed addObject:[NSString stringWithFormat:@"Reverb %.0f%%", SGPlayerReverb()]];
-    UIAction *open = [UIAction actionWithTitle:@"Speed, Pitch & Reverb" image:symbol(@"slider.horizontal.3") identifier:SGRDropdownSpeedAction
+    NSString *title = SGL(@"Reverb");
+    if (showSpeed && showPitch) title = @"Speed, Pitch & Reverb";
+    else if (showSpeed) title = SGL(@"Speed & Reverb");
+    else if (showPitch) title = SGL(@"Pitch & Reverb");
+    UIAction *open = [UIAction actionWithTitle:title image:symbol(@"slider.horizontal.3") identifier:SGRDropdownSpeedAction
                                        handler:^(UIAction *action) {
-        if (SGBelowiOS26()) {
-            UIViewController *panel = SGPlayerSpeedPitchPanelController();
-            if (SGRDropdownPresentContent(sg_moreButton, panel, panel.preferredContentSize)) return;
-        }
-        SGPlayerShowSpeedPitchPanel(sg_moreButton);
+        UIViewController *panel = SGPlayerSpeedPitchPanelController(showSpeed, showPitch);
+        if (SGBelowiOS26() && SGRDropdownPresentContent(sg_moreButton, panel, panel.preferredContentSize)) return;
+        SGPresentPopover(panel, sg_moreButton);
     }];
     open.subtitle = changed.count ? [changed componentsJoinedByString:@", "] : @"Normal";
     return open;
@@ -431,12 +433,16 @@ static UIMenu *playerBackgroundMenu(void) {
     return menu;
 }
 
-static NSArray<UIMenuElement *> *playerItems(void) {
-    NSMutableArray<UIMenuElement *> *items = [NSMutableArray arrayWithObject:soundMenu()];
-    [items addObject:playerBackgroundMenu()];
-    UIAction *lyrics = lyricsSourceItem(sg_moreButton);
+static NSArray<UIMenuElement *> *playerItems(BOOL *inlineRows) {
+    BOOL showSpeed = !SGHidden(SGRKeyHidePlayerMenuSpeed), showPitch = !SGHidden(SGRKeyHidePlayerMenuPitch);
+    BOOL showBackground = !SGHidden(SGRKeyHidePlayerMenuBackground);
+    BOOL showSource = !SGHidden(SGRKeyHidePlayerMenuLyricsSource), showOffset = !SGHidden(SGRKeyHidePlayerMenuLyricsOffset);
+    *inlineRows = !showSpeed && !showPitch && !showBackground && !showSource && !showOffset;
+    NSMutableArray<UIMenuElement *> *items = [NSMutableArray arrayWithObject:soundMenu(showSpeed, showPitch)];
+    if (showBackground) [items addObject:playerBackgroundMenu()];
+    UIAction *lyrics = showSource ? lyricsSourceItem(sg_moreButton) : nil;
     if (lyrics) [items addObject:lyrics];
-    UIMenu *timing = lyricsTimingItem(nil);
+    UIMenu *timing = showOffset ? lyricsTimingItem(nil) : nil;
     if (timing) [items addObject:timing];
     UIMenuElement *download = downloadItem();
     if (download) [items addObject:download];
@@ -483,11 +489,11 @@ static NSString *sheetKind(void) {
 
 void SGRPlayerMenuWatch(UIView *button) {
     sg_moreButton = button;
-    SGRSystemMenuWatch(button, ^NSArray<UIMenuElement *> *{ return playerItems(); }, ^NSString *{ return sheetKind(); });
+    SGRSystemMenuWatch(button, ^NSArray<UIMenuElement *> *(BOOL *inlineRows) { return playerItems(inlineRows); }, ^NSString *{ return sheetKind(); });
 }
 
 // The AI DJ's sheet has rows of its own (feedback, language, voice), so it is kept apart from a song's.
 void SGRDJPlayerMenuWatch(UIView *button) {
     sg_moreButton = button;
-    SGRSystemMenuWatch(button, ^NSArray<UIMenuElement *> *{ return playerItems(); }, ^NSString *{ return @"dj"; });
+    SGRSystemMenuWatch(button, ^NSArray<UIMenuElement *> *(BOOL *inlineRows) { return playerItems(inlineRows); }, ^NSString *{ return @"dj"; });
 }

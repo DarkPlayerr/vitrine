@@ -47,6 +47,9 @@ static const CGFloat kSideMargin = 16, kGrid = 8;
 static CGFloat panelTop(void) {
     return SGBelowiOS26() ? 3 * kGrid : kGrid;
 }
+static CGFloat panelHeight(BOOL showSpeed, BOOL showPitch) {
+    return (1 + showSpeed + showPitch) * kSliderBlockHeight + (showPitch ? kSwitchRowHeight : 0) + kPanelBottom;
+}
 static const NSTimeInterval kOpenDuration = 0.45;
 
 static UIColor *primary(void) {
@@ -99,8 +102,9 @@ static char kBlockKey, kDecidedKey, kWatchedKey, kShownAtKey, kRowsInKey;
 @interface SGSpeedPitchView : UIView
 @property (nonatomic, weak) UITableView *table;
 @property (nonatomic) BOOL inFooter;
-// The sliders alone, always open, for the redesign's panel under the ⋯ (SGPlayerShowSpeedPitchPanel).
+// The sliders alone, always open, for the redesign's panel under the ⋯.
 @property (nonatomic) BOOL panelOnly;
+@property (nonatomic) BOOL hideSpeed, hidePitch;
 @end
 
 @implementation SGSpeedPitchView {
@@ -269,7 +273,7 @@ static void placeTick(UISlider *slider) {
 }
 
 + (CGFloat)heightOpen:(BOOL)open {
-    return kRowHeight + (open ? 3 * kSliderBlockHeight + kSwitchRowHeight + kPanelBottom : 0)
+    return kRowHeight + (open ? panelHeight(YES, YES) : 0)
          + (SGPlayerMenuOffersAnimatedArtwork() ? kRowHeight : 0);
 }
 
@@ -294,10 +298,15 @@ static void placeTick(UISlider *slider) {
 
     _row.hidden = self.panelOnly;
     _animatedRow.hidden = self.panelOnly;
-    _panel.frame = CGRectMake(0, self.panelOnly ? panelTop() : kRowHeight, width, 3 * kSliderBlockHeight + kSwitchRowHeight + kPanelBottom);
+    BOOL showSpeed = !self.hideSpeed, showPitch = !self.hidePitch;
+    _speedName.hidden = _speedValue.hidden = _speed.hidden = !showSpeed;
+    _pitchName.hidden = _pitchValue.hidden = _pitch.hidden = !showPitch;
+    _followsName.hidden = _follows.hidden = !showPitch;
+    _panel.frame = CGRectMake(0, self.panelOnly ? panelTop() : kRowHeight, width, panelHeight(showSpeed, showPitch));
     CGFloat y = 0;
     for (NSArray<UIView *> *line in @[@[_speedName, _speedValue, _speed], @[_pitchName, _pitchValue, _pitch],
                                        @[_reverbName, _reverbValue, _reverb]]) {
+        if (line[2].hidden) continue;
         line[0].frame = CGRectMake(side, y + 4, width / 2 - side, 24);
         line[1].frame = CGRectMake(width / 2, y + 4, width / 2 - side, 24);
         line[2].frame = CGRectMake(side, y + 30, width - 2 * side, 36);
@@ -533,11 +542,14 @@ static NSString *pitchText(float pitch) {
 // A popover, so it takes the system's glass and closes on a tap outside it. On iPhone a popover becomes a
 // sheet unless its delegate says otherwise.
 @interface SGSpeedPitchPanel : UIViewController
+@property (nonatomic) BOOL showSpeed, showPitch;
 @end
 
 @implementation SGSpeedPitchPanel
 - (void)loadView {
     SGSpeedPitchView *block = [SGSpeedPitchView new];
+    block.hideSpeed = !self.showSpeed;
+    block.hidePitch = !self.showPitch;
     block.panelOnly = YES;
     self.view = block;
 }
@@ -555,14 +567,12 @@ static NSString *pitchText(float pitch) {
 }
 @end
 
-UIViewController *SGPlayerSpeedPitchPanelController(void) {
+UIViewController *SGPlayerSpeedPitchPanelController(BOOL showSpeed, BOOL showPitch) {
     SGSpeedPitchPanel *panel = [SGSpeedPitchPanel new];
-    panel.preferredContentSize = CGSizeMake(320, panelTop() + 3 * kSliderBlockHeight + kSwitchRowHeight + kPanelBottom);
+    panel.showSpeed = showSpeed;
+    panel.showPitch = showPitch;
+    panel.preferredContentSize = CGSizeMake(320, panelTop() + panelHeight(showSpeed, showPitch));
     return panel;
-}
-
-void SGPlayerShowSpeedPitchPanel(UIView *from) {
-    SGPresentPopover(SGPlayerSpeedPitchPanelController(), from);
 }
 
 #pragma mark - the player's more button
