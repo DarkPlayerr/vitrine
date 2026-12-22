@@ -63,7 +63,12 @@ static void setFrame(UIView *view, CGRect frame) {
 
 - (CGFloat)pull {
     UIScrollView *list = _list;
-    return list ? MAX(0, -(list.contentOffset.y + list.adjustedContentInset.top)) : 0;
+    if (!list) return 0;
+    // An album's and an artist's list rests at offset 0, under the bars, though the system counts the 116pt safe area
+    // into its adjusted inset: taken off the pull, it left the picture sliding down unstretched for that long (9.2.10,
+    // 2026-12-22). A page with a find row over its header (a podcast) has an inset of its own, and that one is real.
+    CGFloat top = list.contentInset.top > 0 ? list.adjustedContentInset.top : 0;
+    return MAX(0, -(list.contentOffset.y + top));
 }
 
 - (CGFloat)stretch {
