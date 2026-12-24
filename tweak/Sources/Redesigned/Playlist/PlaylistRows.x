@@ -48,6 +48,7 @@ static BOOL sCollapsesActions;
 @interface SGRMeasuredRow : NSObject
 @property (nonatomic, weak) UIView *row;
 @property (nonatomic) CGFloat width;
+@property (nonatomic, copy) UIContentSizeCategory textSize;
 @end
 
 @implementation SGRMeasuredRow
@@ -156,17 +157,20 @@ static BOOL applyRow(UIView *cell) {
     UIView *row = SGRListRowIn((UIView *)self);
     BOOL padded = row && SGRSetRowPadding(row, kRowPadding);
     // Each time Spotify applies its track list again, which it does over and over while a long one scrolls, every row on
-    // screen is asked for its height. One that has said kRowHeight at this width says so without a layout pass.
-    BOOL offered = !padded && fabs(attributes.size.height - kRowHeight) < 0.5
-        && !UIContentSizeCategoryIsAccessibilityCategory(((UIView *)self).traitCollection.preferredContentSizeCategory);
+    // screen is asked for its height. One that has said kRowHeight at this width and text size says so without a layout
+    // pass.
+    UIContentSizeCategory textSize = ((UIView *)self).traitCollection.preferredContentSizeCategory;
+    BOOL offered = !padded && fabs(attributes.size.height - kRowHeight) < 0.5 && !UIContentSizeCategoryIsAccessibilityCategory(textSize);
     SGRMeasuredRow *measured = objc_getAssociatedObject(self, &kMeasuredKey);
-    if (offered && row && measured.row == row && fabs(measured.width - attributes.size.width) < 0.5) return attributes;
+    if (offered && row && measured.row == row && fabs(measured.width - attributes.size.width) < 0.5
+        && [measured.textSize isEqualToString:textSize]) return attributes;
     UICollectionViewLayoutAttributes *result = %orig;
     SGRMeasuredRow *now = nil;
     if (row && rowIn((UIView *)self) && fabs(result.size.height - kRowHeight) < 0.5) {
         now = [SGRMeasuredRow new];
         now.row = row;
         now.width = result.size.width;
+        now.textSize = textSize;
     }
     objc_setAssociatedObject(self, &kMeasuredKey, now, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     // A track row, remembered on its cell, is not searched for the action row.
