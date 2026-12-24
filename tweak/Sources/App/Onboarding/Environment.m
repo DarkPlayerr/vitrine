@@ -171,6 +171,7 @@ NSArray<SGModRow *> *SGEnvironmentWarningRows(void) {
     if (chromaLeftovers().count) {
         SGModRow *row = SGWarningRow(@"Chroma left files behind", [NSString stringWithFormat:SGL(@"%@ Vitrine never uses. Tap to delete"), sizeOf(chromaLeftovers())], ^{ offerCleanup(); });
         row.subtitleTranslated = YES;
+        row.visible = ^BOOL { return chromaLeftovers().count > 0; };   // the open page drops the row once they are deleted
         [rows addObject:row];
     }
     return rows;
