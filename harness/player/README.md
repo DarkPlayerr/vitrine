@@ -103,6 +103,9 @@ come late, out of order, or not at all.
   it without asking the server again. Fluid and then Animated again bring it back at once. The clip's address is
   the run's own, so the store never has it from a run before. The log ends with
   `preview checks: n of 7 right -- PASS` or `FAIL`; on the sources before the fix it read 5 of 7.
+- `next` begins songs whose lines are kept already, while the player itself still names the song before, and looks at
+  the lines of a player style (`Theme/SkinView.m`), the player's own line (`SGRLyricLine.m`) and at whether there are lyrics to open. The log ends with
+  `next checks: n of 4 right -- PASS` or `FAIL`.
 - `styled` opens and closes the lyrics as if a player style (`Theme/PlayerSkin.x`, a stub here) were on, and looks 60
   times a second: the thumbnail and the lines fade at one size and the title is never between its two places. The log
   ends with `styled checks: n of 2 right -- PASS` or `FAIL`; `HARNESS_STYLED=0` is the Standard player, which fails both.
@@ -128,6 +131,13 @@ come late, out of order, or not at all.
   button, that a faded header takes no touch, and that both keep their places when Spotify puts the header back on top
   and lays the title row out at another width. The log ends with `header checks: n of 16 right -- PASS` or `FAIL`.
   The menu's own button over the ⋯ is `harness/system-menu`'s.
+- `dj`, with `HARNESS_DJ=1` and a `HARNESS_REASON`, is the DJ's name in the header (`Shared/VitrineDJ/DJLabels.x`, moved by `PlayerHeader.x`). It checks one line,
+  level with the ordinary name and in the middle with its mark, the mark before the name in a right to left launch, the reason for
+  VoiceOver, where a finger reaches it and that a tap at its lower edge opens the menu. The log ends with
+  `dj checks: n of 9 right -- PASS` or `FAIL`, 8 in the native look (`-spotifyglass.redesign 0` after the bundle's name).
+- `still` does nothing to the player, for a picture of it. `HARNESS_TOP` is where the header begins (59 on an iPhone 15 Pro, 62 if unset),
+  `HARNESS_SONG`, `HARNESS_BY` and `HARNESS_NAME` the title, the artist and what plays (Spotify writes "Queue" or nothing over the DJ's songs), `HARNESS_REASON` why the DJ picked the set,
+  `HARNESS_COVER=light` a light cover and `HARNESS_LYRICS=0` a song without lyrics. They work in every scenario.
 - `title` is the title's and the artist's type (`PlayerTitle.x`) over a mock of Encore's marquee label, which writes a new
   text in a font of its own only when it is asked for its height or laid out. It checks SF 20 semibold and regular with
   the labels as wide as that type, again after a new song, a higher

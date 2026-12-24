@@ -300,6 +300,10 @@ int main(int argc, const char **argv) {
         SGDJSource *bestOf = source(@"best", SGDJKindYear);
         bestOf.name = @"RapCaviar Presents: Best Hip-Hop Songs of 2026";
         NSMutableDictionary *said_ = [NSMutableDictionary dictionary];
+        SGDJSource *over = [SGDJSource source:SGDJStation(@"spotify:album:a") kind:SGDJKindRadio];
+        over.seed = @"spotify:album:a"; over.seedName = @"The Album"; over.cause = SGDJCauseEnded;
+        NSMutableDictionary *ended = [NSMutableDictionary dictionary];
+        CHECK(SGDJFactsOf(over, NO, @"spotify:track:a", nil, 2026, ended) == SGDJFactEnded && [SGDJFilled(SGDJReason(over, NO, ended), ended) isEqual:@"More like The Album"], "a set after an album that is over says which one that was");
         CHECK(SGDJFactsOf(bestOf, NO, @"spotify:track:a", nil, 2026, said_) == SGDJFactBest && [SGDJFilled(SGDJReason(bestOf, NO, said_), said_) isEqual:@"The best Hip-Hop songs of 2026"], "a set of them says what it is");
         NSUInteger bests = 0, both_ = 0;
         previous = nil;
@@ -556,6 +560,9 @@ int main(int argc, const char **argv) {
         BOOL kept = YES;
         for (NSString *line in setLines) kept &= ![line containsString:@"{song}"] && ![line containsString:@"{artist}"] && [@".?" containsString:[line substringFromIndex:line.length - 1]];
         for (NSString *line in firstLines) kept &= [line containsString:@"{song}"] && [line containsString:@"{artist}"] && [line hasSuffix:@"."];
+        BOOL find = YES;
+        for (int i = 0; i < 200; i++) find &= [@[@"I played you", @"One from an earlier", @"You heard this", @"Let's start with one"] indexOfObjectPassingTest:^BOOL(NSString *start, NSUInteger at, BOOL *stop) { return [SGDJIntroduction(SGDJFactFind, nil, ^{ return i / 200.0; })[0] hasPrefix:start]; }] != NSNotFound;
+        CHECK(find, "a set that starts with a good find says so");
         CHECK(kept, "%lu lines say what a set is and %lu name its first song, and each ends as a sentence", (unsigned long)setLines.count, (unsigned long)firstLines.count);
         // Another set of what was asked for.
         SGDJSource *newer = made(@"n", SGDJKindNew, SGDJAboutNothing, @"Discover Weekly"), *nameless = [SGDJSource source:@"vitrine:request" kind:SGDJKindNow];

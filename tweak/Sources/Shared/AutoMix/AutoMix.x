@@ -28,6 +28,13 @@ BOOL SGTransitionSettingsRead(SGTransitionSettings *settings) {
     return YES;
 }
 
+BOOL SGTransitionSettingsKept(SGTransitionSettings *settings) {
+    SGSpotifyReadBlends();
+    SGSpotifyBlends kept = SGSpotifyKeptBlends();
+    *settings = (SGTransitionSettings){kept.automix, kept.crossfade, kept.milliseconds};
+    return kept.known;
+}
+
 BOOL SGTransitionSettingsWrite(SGTransitionSettings settings) {
     SPTPreferences *preferences = SGSpotifyPreferences();
     if (!preferences) return NO;
@@ -95,7 +102,7 @@ void SGAutoMixReconcile(void) {
 
 SGAutoMixStyle SGAutoMixCurrentStyle(void) {
     SGTransitionSettings s;
-    if (SGFlag(SGKeyAutoMix, NO) && SGTransitionSettingsRead(&s)) return s.automix ? SGAutoMixBeatMatched : SGAutoMixCrossfade;
+    if (SGFlag(SGKeyAutoMix, NO) && SGTransitionSettingsKept(&s)) return s.automix ? SGAutoMixBeatMatched : SGAutoMixCrossfade;
     return storedStyle();
 }
 
@@ -146,8 +153,8 @@ static NSString *trackLine(id track) {
     if (![track isKindOfClass:NSClassFromString(@"SPTPlayerTrack")]) return @"none";
     SPTPlayerTrack *t = track;
     NSDictionary *metadata = t.metadata;
-    return [NSString stringWithFormat:@"%@ \"%@\" album \"%@\" provider %@, %@", SGURIString(t.URI), t.trackTitle ?: metadata[@"title"],
-            metadata[@"album_title"], t.provider, automixKeys(t)];
+    return [NSString stringWithFormat:@"%@ \"%@\" album \"%@\" provider %@, %@", SGURIString(t.URI), SGLogName(SGURIString(t.URI), t.trackTitle ?: metadata[@"title"]),
+            SGLogName(SGURIString(t.URI), metadata[@"album_title"]), t.provider, automixKeys(t)];
 }
 
 // The previous state, kept from every report so the line can say how much of the old track was left at the change:
@@ -174,8 +181,8 @@ static NSUInteger metadataCount(id track) {
     // Counted rather than formatted, since this runs on every report; a new count is metadata that came after its track.
     NSUInteger count = metadataCount(state.track) + metadataCount(next);
     if (uri && ![uri isEqualToString:_uri]) {
-        SGTransitionSettings s;
-        NSString *settings = SGTransitionSettingsRead(&s) ? describe(s) : @"not read yet";
+        SGSpotifyBlends blends = SGSpotifyKeptBlends();
+        NSString *settings = blends.known ? [NSString stringWithFormat:@"automix %d, crossfade %d", blends.automix, blends.crossfade] : @"not read yet";
         double left = 0;
         if (_last) {
             // Where the old track stood at this report's time, not at now, which comes later.
