@@ -28,6 +28,7 @@ NSData *SGDJResampled(NSData *samples, double from, double to);
 @property (nonatomic) BOOL asked;                 // the listener asked for what is in it
 @property (nonatomic) BOOL goesOn;                // with what they asked for before
 @property (nonatomic) BOOL tasters;               // songs unlike each other, while the listener searches
+@property (nonatomic) BOOL find;                  // its first song is a good find (SGDJTaste.h)
 @property (nonatomic) BOOL plain;                 // without an introduction: an album goes on
 @property (nonatomic, copy) NSString *made;       // what songs were picked by then, for SGDJStudio's -stands:
 @property (nonatomic, copy) NSString *account;    // and its `account`
@@ -101,6 +102,11 @@ typedef NS_ENUM(NSInteger, SGDJTalks) {
 - (instancetype)initWithStudio:(id<SGDJStudio>)studio sets:(NSArray<SGDJSet *> *)sets;
 // The listener asked for a set. `fresh`: what was picked before is not what they want now, as after a request.
 - (void)start:(BOOL)fresh;
+// Other music plays, and the DJ is to go on when its last song is over: picks a set and records its introduction. The next change of the song forgets
+// it, unless -takeOver: plays it before that -now:left:. That says whether it does: not without a set that is ready with its introduction, as what plays would be cut off later.
+- (void)prepare;
+- (BOOL)takeOver:(NSString *)song;   // `song` is the one Spotify goes on with
+@property (nonatomic, readonly) BOOL starts;  // a set is to play at once, and has not begun
 @property (nonatomic, readonly) BOOL ready;   // a set is ready for that
 @property (nonatomic, readonly) SGDJSet *next;   // the one that was picked and has not begun
 // What a set is picked by has changed: the one that is ready is picked anew when it no longer fits.
