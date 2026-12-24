@@ -5,7 +5,7 @@
 UIViewController *SGNowPlayingBarSettingsPage(void) {
     return [[SGModPage alloc] initWithTitle:@"Now playing bar" intro:SGRestartNote sections:@[
         SGSection(nil, @[
-            SGHideRow(@"Hide the device button", nil, SGHideBarConnect),
+            SGFormerly(SGShownRow(@"Device button", nil, SGHideBarConnect), @"Hide the device button"),
         ]),
         SGSection(@"Spotify's flags", @[
             SGFlagRow(@"Two lines of track info", @"ios-feature-nowplayingbar.two_lines_information_unit"),

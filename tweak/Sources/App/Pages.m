@@ -218,19 +218,17 @@ UIViewController *SGPlayerSettingsPage(void) {
             SGWithTile(SGIndexedPageRow(@"Now playing bar", ^UIViewController *{ return SGNowPlayingBarSettingsPage(); }), @"rectangle.bottomthird.inset.filled", UIColor.systemPinkColor),
             SGWithTile(SGIndexedPageRow(@"Queue & devices", ^UIViewController *{ return SGQueueSettingsPage(); }), @"text.line.first.and.arrowtriangle.forward", UIColor.systemIndigoColor),
         ])];
-        [sections addObjectsFromArray:SGNativePlayerScreenSections()];
     }
     [sections addObject:SGSection(nil, @[
         SGWithTile(SGAppliesAtOnce(SGSwitchRow(@"Picture in Picture", @"A video keeps playing in a small window when you leave Spotify", SGKeyPictureInPicture)), @"pip", UIColor.systemTealColor),
     ])];
     // Switch to video is the same chip of Spotify's player under either look.
-    SGModRow *video = SGNeedsRestart(SGHideRow(@"Switch to video", @"The chip over the title of a song with a music video", SGKeyHideVideoSwitch));
+    SGModRow *video = SGNeedsRestart(SGShownRow(@"Switch to video", @"The chip over the title of a song with a music video", SGKeyHideVideoSwitch));
     // Spotify's own, under either look: a tap on the cover opens it full screen, where it turns a little with the phone.
-    SGModRow *tilt = SGAppliesAtOnce(SGHideRow(@"Full screen cover", @"What a tap on the cover opens", SGKeyHideFullScreenCover));
-    // The native look's Shuffle and Repeat rows are in its Hide on the player section, with their own keys.
-    NSArray<SGModRow *> *hidden = native ? @[video, tilt]
-        : @[SGNeedsRestart(SGHideRow(@"Shuffle", nil, SGRKeyPlayerHideShuffle)), SGNeedsRestart(SGHideRow(@"Repeat", nil, SGRKeyPlayerHideRepeat)), video, tilt];
-    [sections addObject:SGSection(native ? nil : @"Hide on the player", hidden)];
+    SGModRow *tilt = SGAppliesAtOnce(SGFormerly(SGShownRow(@"Tap the cover for full screen", @"Not while Double tap the player is on", SGKeyHideFullScreenCover), @"Full screen cover"));
+    // The native look's own parts, Shuffle and Repeat among them, have their own keys and come before the shared two.
+    if (native) [sections addObjectsFromArray:SGNativePlayerScreenSections(@[video, tilt])];
+    else [sections addObject:SGSection(@"On the player", @[SGNeedsRestart(SGShownRow(@"Shuffle", nil, SGRKeyPlayerHideShuffle)), SGNeedsRestart(SGShownRow(@"Repeat", nil, SGRKeyPlayerHideRepeat)), video, tilt])];
 
     [sections addObject:SGNotedSection(@"Lossless", @[
         SGNeedsRestart(SGOptionRow(@"Lossless files", @"Your own FLACs in place of Spotify's stream", SGKeyLossless)),
@@ -250,14 +248,13 @@ UIViewController *SGDJSettingsPage(void) {
     NSMutableArray *home = [NSMutableArray array];
     if (SGRedesignedUIStored()) [home addObject:SGShownRow(@"DJ card", nil, SGRKeyHomeHideDJ)];
     else [home addObjectsFromArray:@[
-        SGHideRow(@"DJ card", nil, SGHideHomeDJ),
-        SGKillRow(@"DJ button", @"ios-home-evopage-impl.idj_show_dj_button"),
-        SGKillRow(@"DJ beta badge", @"ios-home-evopage-impl.dj_mdc_beta_badge_enabled"),
+        SGShownRow(@"DJ card", nil, SGHideHomeDJ),
+        SGShownFlagRow(@"DJ button", @"ios-home-evopage-impl.idj_show_dj_button"),
+        SGShownFlagRow(@"DJ beta badge", @"ios-home-evopage-impl.dj_mdc_beta_badge_enabled"),
     ]];
-    NSString *heading = SGRedesignedUIStored() ? @"On Home" : @"Hide on Home";   // the native switches are on to hide
     NSMutableArray *sections = [NSMutableArray arrayWithObject:SGVitrineDJSettingsSection()];
     [sections addObjectsFromArray:SGDJMatchSettingsSections()];
-    [sections addObjectsFromArray:@[SGDJSettingsSection(), SGSection(heading, home)]];
+    [sections addObjectsFromArray:@[SGDJSettingsSection(), SGSection(@"On Home", home)]];
     SGModSection *labs = SGDJLabsSection();
     if (labs) [sections addObject:labs];
     return [[SGModPage alloc] initWithTitle:@"DJ" intro:SGRestartNote sections:sections footer:nil];

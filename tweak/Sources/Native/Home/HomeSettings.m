@@ -58,11 +58,11 @@ UIViewController *SGHomeSettingsPage(void) {
             SGFlagRow(@"Pull to refresh", @"ios-home-evopage-impl.pull_to_refresh_enabled"),
         ]),
         // Home stays loaded, so its sections and pills hide or come back only at the next launch.
-        SGNotedSection(@"Hide on Home", @[
-            SGHideRow(@"Filter pills", nil, SGHideHomePills),
-            SGHideRow(@"Shortcuts grid", nil, SGHideHomeShortcuts),
-            SGHideRow(@"Promo cards", nil, SGHideHomePromo),
-            SGHideRow(@"Preview cards", nil, SGHideHomePreviews),
+        SGNotedSection(@"On Home", @[
+            SGShownRow(@"Filter pills", nil, SGHideHomePills),
+            SGShownRow(@"Shortcuts grid", nil, SGHideHomeShortcuts),
+            SGShownRow(@"Promo cards", nil, SGHideHomePromo),
+            SGShownRow(@"Preview cards", nil, SGHideHomePreviews),
         ], SGRestartNote),
     ];
     return [[SGModPage alloc] initWithTitle:@"Home & Library" intro:nil sections:sections footer:nil];

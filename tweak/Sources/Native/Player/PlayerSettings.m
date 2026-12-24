@@ -5,36 +5,36 @@
 #import "NowPlaying.h"
 #import "Shared/Flags/Flags.h"
 
-NSArray<SGModSection *> *SGNativePlayerScreenSections(void) {
+NSArray<SGModSection *> *SGNativePlayerScreenSections(NSArray<SGModRow *> *shared) {
     return @[
         SGSection(@"Player screen", @[
             SGOptionRow(@"Artwork background", nil, SGKeyPlayerBackdrop),
             SGOptionRow(@"Glass header buttons", nil, SGKeyPlayer),
-            SGKillRow(@"Disable Canvas", @"ios-feature-canvas.canvas_enabled"),
+            SGFormerly(SGShownFlagRow(@"Canvas", @"ios-feature-canvas.canvas_enabled"), @"Disable Canvas"),
             SGFlagRow(@"Sheet style player", @"ios-feature-nowplaying.sheet_style_npv"),
             SGFlagRow(@"Redesigned header", @"ios-feature-nowplaying.new_redesign_header_with_context_menu_enabled"),
             SGFlagRow(@"New progress slider", @"ios-feature-encoreexperiments.new_npv_slider_enabled"),
             SGFlagRow(@"Expand the sticky header on tap", @"ios-feature-nowplaying.expand_sticky_header_on_tap"),
         ]),
-        SGSection(@"Hide cards below the player", @[
-            SGHideRow(@"Lyrics", nil, SGHideLyricsCard),
-            SGHideRow(@"About the artist", nil, SGHideAboutArtist),
-            SGHideRow(@"Related videos", nil, SGHideRelatedVideos),
-            SGHideRow(@"SongDNA", nil, SGHideSongDNA),
-            SGHideRow(@"Live events", nil, SGHideLiveEvents),
-            SGHideRow(@"Explore the artist", nil, SGHideExploreArtist),
-            SGHideRow(@"Credits", nil, SGHideCredits),
-            SGHideRow(@"Merch", nil, SGHideMerch),
-            SGHideRow(@"Recommendations", nil, SGHideRecommendations),
-        ]),
-        SGSection(@"Hide on the player", @[
-            SGHideRow(@"Lyrics preview", nil, SGHideLyricsInline),
-            SGHideRow(@"Shuffle", nil, SGHideShuffle),
-            SGHideRow(@"Repeat", nil, SGHideRepeat),
-            SGHideRow(@"Add to playlist", nil, SGHideAddTo),
-            SGHideRow(@"Queue", nil, SGHideQueue),
-            SGHideRow(@"Share", nil, SGHideShare),
-            SGHideRow(@"Connect to a device", nil, SGHideConnect),
+        SGSection(@"On the player", [@[
+            SGShownRow(@"Lyrics preview", nil, SGHideLyricsInline),
+            SGShownRow(@"Shuffle", nil, SGHideShuffle),
+            SGShownRow(@"Repeat", nil, SGHideRepeat),
+            SGShownRow(@"Add to playlist", nil, SGHideAddTo),
+            SGShownRow(@"Queue", nil, SGHideQueue),
+            SGShownRow(@"Share", nil, SGHideShare),
+            SGShownRow(@"Connect to a device", nil, SGHideConnect),
+        ] arrayByAddingObjectsFromArray:shared]),
+        SGSection(@"Cards below the player", @[
+            SGShownRow(@"Lyrics", nil, SGHideLyricsCard),
+            SGShownRow(@"About the artist", nil, SGHideAboutArtist),
+            SGShownRow(@"Related videos", nil, SGHideRelatedVideos),
+            SGShownRow(@"SongDNA", nil, SGHideSongDNA),
+            SGShownRow(@"Live events", nil, SGHideLiveEvents),
+            SGShownRow(@"Explore the artist", nil, SGHideExploreArtist),
+            SGShownRow(@"Credits", nil, SGHideCredits),
+            SGShownRow(@"Merch", nil, SGHideMerch),
+            SGShownRow(@"Recommendations", nil, SGHideRecommendations),
         ]),
     ];
 }

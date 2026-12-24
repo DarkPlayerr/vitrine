@@ -54,13 +54,13 @@ NSArray<SGModRow *> *SGRNowPlayingBarRows(void) {
     };
     SGModRow *keepMinimized = !SGRLegacyTabBarOn() ? SGSwitchRow(@"Stay minimized in player", @"Keep the bar minimized when opening the player", SGRKeyNavbarKeepMinimized) : nil;
     keepMinimized.waitsOn = SGRKeyNavbarMinimize;
-    SGModRow *inlineConnect = SGOptionRow(@"Device button", @"Kept on the bar between the tabs", SGRKeyBarInlineConnect);
+    SGModRow *inlineConnect = SGOptionRow(@"Device button when minimized", @"On the bar between the tabs", SGRKeyBarInlineConnect);
     inlineConnect.waitsOn = SGRKeyNavbarMinimize;
     inlineConnect.changed = ^(BOOL on) {
         SGRRefreshNowPlayingBar();
     };
-    SGModRow *hideConnect = SGHideRow(@"Hide the device button", @"On the full now playing bar", SGRHideBarConnect);
-    hideConnect.changed = ^(BOOL on) {
+    SGModRow *connect = SGFormerly(SGShownRow(@"Device button", @"On the full mini player", SGRHideBarConnect), @"Hide the device button");
+    connect.changed = ^(BOOL on) {
         SGRRefreshNowPlayingBar();
     };
     NSMutableArray<SGModRow *> *rows = [NSMutableArray arrayWithObject:minimize];
@@ -72,8 +72,8 @@ NSArray<SGModRow *> *SGRNowPlayingBarRows(void) {
         progressBar,
         nextButton,
         artworkShape,
+        connect,
         inlineConnect,
-        hideConnect,
         // Spotify's own flag for the bar's save button, forced off: Spotify leaves the button out.
         SGKillRow(@"Hide the like button", @"ios-feature-nowplayingbar.add_button"),
     ]];

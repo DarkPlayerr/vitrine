@@ -33,7 +33,7 @@
 @property (nonatomic, strong) UIColor *tint;   // the square under the symbol, gray when nil (SGWithTile)
 // A switch row that changes the whole app draws SGGlowSwitch instead of a UISwitch.
 @property (nonatomic) BOOL glows;
-// The switch shows the opposite of what is stored under its key (SGShownRow).
+// The switch shows the opposite of what is stored under its key (SGShownRow, SGHiddenAtFirstRow).
 @property (nonatomic) BOOL inverted;
 // An ⓘ button beside the row's switch, whose tap reads this out under the row's title.
 @property (nonatomic, copy) NSString *info;
@@ -148,10 +148,16 @@ SGModRow *SGHideRow(NSString *title, NSString *subtitle, NSString *key);     // 
 // A part of Spotify the mod can take away, named for the part and shown on: turning it off stores YES under
 // `hideKey`, the way SGHideRow does, so a reset (stock) shows the part again.
 SGModRow *SGShownRow(NSString *title, NSString *subtitle, NSString *hideKey);
+// The same for a part the mod hides until asked: off on a fresh install. After a reset (stock) the part is there and
+// the switch is on.
+SGModRow *SGHiddenAtFirstRow(NSString *title, NSString *subtitle, NSString *hideKey);
+// The settings search still finds the row by the name it had before.
+SGModRow *SGFormerly(SGModRow *row, NSString *name);
 // A switch for something the mod adds rather than takes away: off until it is asked for.
 SGModRow *SGOptionRow(NSString *title, NSString *subtitle, NSString *key);
 SGModRow *SGFlagRow(NSString *title, NSString *key);   // forces one of Spotify's flags on
 SGModRow *SGKillRow(NSString *title, NSString *key);   // forces a flag Spotify ships on off
+SGModRow *SGShownFlagRow(NSString *title, NSString *key);   // the same, for a part that shows: off forces the flag off
 SGModRow *SGStatRow(NSString *title, NSString *(^value)(void));
 SGModRow *SGActionRow(NSString *title, NSString *subtitle, void (^action)(void));
 // Red, with a warning symbol: something is wrong and tapping the row says what to do about it.

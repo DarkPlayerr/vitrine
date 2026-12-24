@@ -35,6 +35,18 @@ SGModRow *SGHideRow(NSString *title, NSString *subtitle, NSString *key) {
 SGModRow *SGShownRow(NSString *title, NSString *subtitle, NSString *hideKey) {
     SGModRow *row = SGHideRow(title, subtitle, hideKey);
     row.inverted = YES;
+    row.searchTerms = @[@"Hide"];   // "hide shuffle" finds Shuffle
+    return row;
+}
+
+SGModRow *SGHiddenAtFirstRow(NSString *title, NSString *subtitle, NSString *hideKey) {
+    SGModRow *row = SGShownRow(title, subtitle, hideKey);
+    row.defaultOn = YES;
+    return row;
+}
+
+SGModRow *SGFormerly(SGModRow *row, NSString *name) {
+    row.searchTerms = [row.searchTerms ?: @[] arrayByAddingObject:name];
     return row;
 }
 
@@ -53,6 +65,14 @@ SGModRow *SGFlagRow(NSString *title, NSString *key) {
 SGModRow *SGKillRow(NSString *title, NSString *key) {
     SGModRow *row = SGFlagRow(title, key);
     row.forceOff = YES;
+    return row;
+}
+
+// The kill row the other way round: on while Spotify's own value stands, off while the flag is forced off.
+SGModRow *SGShownFlagRow(NSString *title, NSString *key) {
+    SGModRow *row = SGKillRow(title, key);
+    row.inverted = YES;
+    row.searchTerms = @[@"Hide"];
     return row;
 }
 
@@ -1507,7 +1527,8 @@ BOOL SGModRowIsWaiting(SGModRow *row, NSArray<SGModSection *> *sections) {
         BOOL beats = NO;
         if (locked) SGLockedFlagValue(row.key, &beats);
         BOOL showsLock = locked && (beats || !SGFlagOverride(row.key));
-        BOOL on = row.flag ? (showsLock ? lockedRowOn(row) : flagRowOn(row)) : SGFlag(row.key, row.defaultOn) != row.inverted;
+        BOOL stored = row.flag ? (showsLock ? lockedRowOn(row) : flagRowOn(row)) : SGFlag(row.key, row.defaultOn);
+        BOOL on = stored != row.inverted;
         UIControl *toggle;
         if (row.glows) {
             SGGlowSwitch *glow = [SGGlowSwitch new];
@@ -1709,7 +1730,7 @@ static const NSTimeInterval kGlassSwitchSettle = 0.95;
     BOOL fallback = row.defaultOn;
     if (row.needsRestart && !row.flag) SGRestartWillChange(key, ^id { return @(SGFlag(key, fallback)); });
     if (row.willChange) row.willChange();
-    if (row.flag) SGSetFlagOverride(row.key, on ? @(!row.forceOff) : nil);
+    if (row.flag) SGSetFlagOverride(row.key, on != row.inverted ? @(!row.forceOff) : nil);
     else SGSetEnabled(row.key, on != row.inverted);
     if (row.changed) row.changed(on);
     // A glowing switch is let finish its slide before the reload puts a new one in its place; rows coming

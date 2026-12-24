@@ -26,17 +26,15 @@ UIViewController *SGRAlbumSettingsPage(void) {
         SGSection(@"Tracks", @[
             drawn(SGSwitchRow(@"Track numbers", @"The number of each track, before its title", SGRKeyAlbumTrackNumbers), SGRMiniatureTrackNumbers),
             drawn(SGAppliesAtOnce(SGOptionRow(@"Play counts", @"How often each track was played on Spotify, under its title", SGRKeyAlbumPlayCounts)), SGRMiniaturePlayCounts),
+            SGFormerly(SGHiddenAtFirstRow(@"Artist under every track", @"Even when it is the album's own", SGRKeyAlbumHideTrackArtists), @"Repeated track artists"),
         ]),
-        SGSection(@"Hide on an album's page", @[
-            SGSwitchRow(@"Repeated track artists", @"The artist under a track when it is the album's own", SGRKeyAlbumHideTrackArtists),
-        ]),
-        SGNotedSection(@"Hide under an album's tracks", @[
-            SGSwitchRow(@"More by the artist", nil, SGRKeyAlbumHideMoreBy),
-            SGSwitchRow(@"Related music videos", nil, SGRKeyAlbumHideVideos),
-            SGSwitchRow(@"Concerts", nil, SGRKeyAlbumHideConcerts),
-            SGSwitchRow(@"Merch", nil, SGRKeyAlbumHideMerch),
-            SGSwitchRow(@"You might also like", nil, SGRKeyAlbumHideYouMightLike),
-            SGSwitchRow(@"Everything else", @"Any other section Spotify sends", SGRKeyAlbumHideOther),
+        SGNotedSection(@"Under an album's tracks", @[
+            SGHiddenAtFirstRow(@"More by the artist", nil, SGRKeyAlbumHideMoreBy),
+            SGHiddenAtFirstRow(@"Related music videos", nil, SGRKeyAlbumHideVideos),
+            SGHiddenAtFirstRow(@"Concerts", nil, SGRKeyAlbumHideConcerts),
+            SGHiddenAtFirstRow(@"Merch", nil, SGRKeyAlbumHideMerch),
+            SGHiddenAtFirstRow(@"You might also like", nil, SGRKeyAlbumHideYouMightLike),
+            SGHiddenAtFirstRow(@"Everything else", @"Any other section Spotify sends", SGRKeyAlbumHideOther),
         ], @"Sections are told apart by their English names. With Spotify in another language, Everything else "
            @"covers them all."),
     ] footer:nil];
