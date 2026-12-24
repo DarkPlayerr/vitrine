@@ -37,7 +37,7 @@ NSArray<SGModSection *> *SGNativePlayerScreenSections(NSArray<SGModRow *> *share
             SGFlagRow(@"Redesigned header", @"ios-feature-nowplaying.new_redesign_header_with_context_menu_enabled"),
             SGFlagRow(@"New progress slider", @"ios-feature-encoreexperiments.new_npv_slider_enabled"),
             SGFlagRow(@"Expand the sticky header on tap", @"ios-feature-nowplaying.expand_sticky_header_on_tap"),
-        ], @"Off leaves it to Spotify."),
+        ], @"On forces this feature on. Off lets Spotify decide."),
     ];
 }
 
@@ -58,5 +58,5 @@ UIViewController *SGQueueSettingsPage(void) {
             // Its name on 9.2.10; a build shows the row of the name its Spotify has.
             SGFlagRow(@"Play next in the context menu", @"ios-feature-queue.is_play_next_in_context_menus_enabled"),
         ]),
-    ]) footer:@"Off leaves it to Spotify."];
+    ]) footer:@"On forces this feature on. Off lets Spotify decide."];
 }

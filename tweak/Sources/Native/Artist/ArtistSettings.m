@@ -36,7 +36,7 @@ UIViewController *SGArtistSettingsPage(void) {
             SGFlagRow(@"More options in the navigation bar", @"ios-creator-impl.context_menu_in_navigation_bar_enabled_artist"),
             SGFlagRow(@"Top collaborators", @"ios-creator-impl.is_top_collaborators_enabled"),
             SGFlagRow(@"Artist facts", @"ios-creator-impl.is_artist_facts_enabled"),
-        ], @"Off leaves it to Spotify."),
+        ], @"On forces this feature on. Off lets Spotify decide."),
     ];
     return [[SGModPage alloc] initWithTitle:@"Artists" intro:nil sections:sections footer:nil];
 }

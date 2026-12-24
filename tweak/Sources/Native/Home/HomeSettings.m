@@ -20,7 +20,7 @@ UIViewController *SGLibrarySettingsPage(void) {
             SGFlagRow(@"Recents sort order", @"ios-feature-yourlibaryx.recents_sort_order_enabled"),
             SGFlagRow(@"Library settings", @"ios-feature-yourlibaryx.library_settings_enabled"),
             SGFlagRow(@"Library Pro", @"ios-feature-yourlibaryx.your_library_pro_enabled"),
-        ], @"Off leaves it to Spotify."),
+        ], @"On forces this feature on. Off lets Spotify decide."),
     ]) footer:@"To move a pinned item in Your Library, hold it until it lifts, then drag right away. The order stays on this device."];
 }
 
@@ -43,6 +43,6 @@ UIViewController *SGHomeSettingsPage(void) {
         ], SGRestartNote),
         SGNotedSection(@"Spotify's own", @[
             SGFlagRow(@"Pull to refresh", @"ios-home-evopage-impl.pull_to_refresh_enabled"),
-        ], @"Off leaves it to Spotify."),
+        ], @"On forces this feature on. Off lets Spotify decide."),
     ]) footer:nil];
 }

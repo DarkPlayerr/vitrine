@@ -72,5 +72,5 @@ SGModSection *SGDJLabsSection(void) {
     return SGKnownFlags(@[SGNotedSection(@"Spotify's own", @[
         SGFormerly(SGFlagRow(@"Spotify's auto mix in DJ", @"ios-playlistcuration-mats.auto_mix_enabled_for_dj"), @"Auto mix"),
         SGFormerly(SGFlagRow(@"Spotify's auto mix in the ⋯ menu", @"ios-playlistcuration-mats.dj_auto_mix_context_menu_enabled"), @"Auto mix in the context menu"),
-    ], @"Off leaves it to Spotify.")]).firstObject;
+    ], @"On forces this feature on. Off lets Spotify decide.")]).firstObject;
 }

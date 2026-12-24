@@ -15,6 +15,6 @@ UIViewController *SGNowPlayingBarSettingsPage(void) {
             SGFlagRow(@"Video in the mini player", @"ios-feature-nowplaying.video_in_miniplayer"),
             SGFlagRow(@"Bar to cover art animation", @"ios-feature-nowplaying.bartocoverart_animation_enabled"),
             SGFlagRow(@"Mini player transition animations", @"ios-feature-nowplaying.miniplayer_transition_animations"),
-        ], @"Off leaves it to Spotify."),
+        ], @"On forces this feature on. Off lets Spotify decide."),
     ] footer:nil];
 }
