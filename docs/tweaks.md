@@ -1176,9 +1176,12 @@ Redesigned:
                   source view, so a sheet that goes up in another window gets the ⋯ as its source there (the hook on
                   NavigationUI_SheetImpl's TransitionController). On iPadOS 18 and older this is not done.
     Player/       the redesigned full screen player (Player.h lists its files); its more button opens the system
-                  menu (ContextMenu/), Spotify's rows and then Speed, Pitch & Reverb, which opens the sliders and
+                  menu (ContextMenu/): Share, Add to playlist, Add to queue and Speed in a row, then the player's
+                  items (Sleep Timer, Customize Player, Lyrics Source and the rest), Spotify's Go to
+                  radio, album and artist, and More with Lyrics timing and the other rows, without Go to queue and Go
+                  to artist concerts (iOS 26 and later). Speed is Speed, Pitch & Reverb, which opens the sliders and
                   Pitch follows speed in a popover from the ⋯ (SpeedPitchMenu.x; below iOS 26 its background is the ⋯ menu's
-                  glass, PlayerPanelGlass.m). Customize Player in the ⋯ (PlayerCustomize.m) opens the player's look in a glass
+                  glass, PlayerPanelGlass.m) (PlayerMenu.m). Customize Player in the ⋯ (PlayerCustomize.m) opens the player's look in a glass
                   sheet that ends under the cover, so each pick is seen on the player above: Player style, Background, Cover
                   shape and Cover size; while a style covers the player only the style, and while the lyrics are open their
                   presets and the background. Its rows are the Player page's own and store where those do, and only what

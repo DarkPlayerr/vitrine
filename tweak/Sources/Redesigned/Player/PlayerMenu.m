@@ -1,8 +1,9 @@
-// Player redesign: the ⋯ opens the system menu (Redesigned/ContextMenu): Share, Add to playlist and Add to
-// queue in a row at its top, then the player's own items here, then More with the rest of Spotify's rows. The
-// player's items take over what Speed and pitch's block is on Spotify's sheet:
+// Player redesign: the ⋯ opens the system menu (Redesigned/ContextMenu): Share, Add to playlist, Add to queue
+// and Speed in a row at its top, then the player's own items here, then Spotify's Go to radio, album and artist,
+// then More with Lyrics timing and the rest of Spotify's rows. The player's items take over what Speed and
+// pitch's block is on Spotify's sheet:
 //
-//     Speed, Pitch & Reverb   opens the sliders in a popover from the ⋯ (SGPlayerShowSpeedPitchPanel): speed,
+//     Speed, Pitch & Reverb   in the top row as Speed; opens the sliders in a popover from the ⋯ (SGPlayerShowSpeedPitchPanel): speed,
 //                             pitch, reverb and Pitch follows speed, as on Spotify's sheet (issue #14)
 //     Sleep Timer             the mod's sleep timer submenu (5m–1h, End of Chapter on episodes with chapters,
 //                             End of Episode/Track, End of Show/Album or Playlist)
@@ -335,8 +336,6 @@ static NSString *offsetText(NSInteger ms) {
     return ms ? [NSString stringWithFormat:@"%+.1f s", ms / 1000.0] : @"No offset";
 }
 
-static UIMenuIdentifier const kTimingMenu = @"spotifyglass.lyricsTiming";
-
 // `more` is the ⋯ the menu opened from, or `hold` the lyrics button's hold.
 static UIMenu *lyricsTimingItem(UIView *more, UIContextMenuInteraction *hold) {
     NSString *track = SGKaraokePlayingTrack();
@@ -356,7 +355,7 @@ static UIMenu *lyricsTimingItem(UIView *more, UIContextMenuInteraction *hold) {
         }
         UIContextMenuInteraction *shown = held ? weakHold : SGRSystemMenuFront(weakMore).contextMenuInteraction;
         [shown updateVisibleMenuWithBlock:^UIMenu *(UIMenu *visible) {
-            return [visible.identifier isEqualToString:kTimingMenu] ? lyricsTimingItem(weakMore, weakHold) ?: visible : visible;
+            return [visible.identifier isEqualToString:SGRPlayerTimingMenu] ? lyricsTimingItem(weakMore, weakHold) ?: visible : visible;
         }];
     };
     NSMutableArray<UIAction *> *actions = [NSMutableArray array];
@@ -372,7 +371,7 @@ static UIMenu *lyricsTimingItem(UIView *more, UIContextMenuInteraction *hold) {
                                         handler:^(__unused UIAction *selected) { change(0); }];
     reset.attributes = UIMenuElementAttributesKeepsMenuPresented | (SGLyricsTrackOffsetMs(track) ? 0 : UIMenuElementAttributesDisabled);
     [actions addObject:reset];
-    UIMenu *menu = [UIMenu menuWithTitle:@"Lyrics Timing" image:symbol(@"timer") identifier:kTimingMenu options:0 children:actions];
+    UIMenu *menu = [UIMenu menuWithTitle:@"Lyrics Timing" image:symbol(@"timer") identifier:SGRPlayerTimingMenu options:0 children:actions];
     menu.subtitle = offsetText(SGLyricsTrackOffsetMs(track));
     return menu;
 }

@@ -12,6 +12,9 @@ typedef NSArray<UIMenuElement *> *(^SGRMenuItems)(void);
 // sheet of each kind had, so the quick row is right before this sheet has its rows.
 typedef NSString *(^SGRMenuKind)(void);
 
+// The player's Lyrics timing item, which the iOS 26 menu puts inside More.
+#define SGRPlayerTimingMenu @"spotifyglass.lyricsTiming"
+
 // Makes `button`, the player's ⋯ (a UIControl), open the owned dropdown: the quick row, `items`, then More.
 // `kind` may be nil. Called on every layout of the ⋯'s row: it keeps the mod's button on top and over the whole
 // ⋯, and replaces `items` and `kind`. The pinned ⋯ of the entity pages needs no call: the Kit records its taps
