@@ -39,7 +39,6 @@ static UIView *separator(void) {
     void (^_changed)(void);
     UISegmentedControl *_models;
     NSString *_name;
-    UIFont *_titleFont;         // the segments'
     UILabel *_summary, *_quality, *_word, *_status;
     UIStackView *_qualityTitle, *_footer;
     UIView *_meter, *_removeLine, *_othersLine;
@@ -60,7 +59,6 @@ static UIView *separator(void) {
     NSMutableArray<NSString *> *items = [NSMutableArray array];
     for (NSString *title in titles) [items addObject:SGL(title)];
     _models = [[UISegmentedControl alloc] initWithItems:items];
-    _models.apportionsSegmentWidthsByContent = YES;
     _models.accessibilityLabel = _name;
     [_models addTarget:self action:@selector(chose) forControlEvents:UIControlEventValueChanged];
     [_models.heightAnchor constraintGreaterThanOrEqualToConstant:44].active = YES;
@@ -219,7 +217,7 @@ static UIView *separator(void) {
     _shape = shape;
 
     _models.selectedSegmentIndex = model;
-    [self fitTitles];
+    SGFitSegments(_models, self.contentView.bounds.size.width);
 
     _summary.text = [self summaryOf:model];
     NSInteger steps = [self stepsOf:model];
@@ -265,22 +263,9 @@ static UIView *separator(void) {
     else [self invalidateIntrinsicContentSize];
 }
 
-// Capped, and smaller where the names do not fit side by side: a segment does not wrap, and VoiceOver and the large
-// content viewer read it whole.
-- (void)fitTitles {
-    static const CGFloat kSmallest = 11, kPadding = 20;   // a segment's own, both sides
-    UIFont *font = SGCappedFont(SGBoldTitleFont(), 17);
-    CGFloat width = 0, room = self.contentView.bounds.size.width - kPadding * _models.numberOfSegments;
-    for (NSUInteger i = 0; i < _models.numberOfSegments; i++) width += [[_models titleForSegmentAtIndex:i] sizeWithAttributes:@{NSFontAttributeName: font}].width;
-    if (room > 0 && width > room) font = [font fontWithSize:fmax(kSmallest, floor(font.pointSize * room / width))];
-    if ([font isEqual:_titleFont]) return;
-    _titleFont = font;
-    [_models setTitleTextAttributes:@{NSFontAttributeName: font} forState:UIControlStateNormal];
-}
-
 - (void)layoutSubviews {
     [super layoutSubviews];
-    [self fitTitles];
+    SGFitSegments(_models, self.contentView.bounds.size.width);
 }
 
 - (void)title:(NSString *)title on:(UIButton *)button {

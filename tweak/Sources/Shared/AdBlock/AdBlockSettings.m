@@ -44,11 +44,14 @@ static UIViewController *adFlagsPage(void) {
 static UIViewController *blockedPage(void) {
     NSMutableArray<SGModRow *> *counts = [NSMutableArray array];
     for (NSString *label in SGAdBlockLabels()) {
-        [counts addObject:SGStatRow(label, ^NSString *{
+        // The counts are stored under the label, so only what the row says follows the switch's name.
+        BOOL offers = [label isEqualToString:@"Upsell services"];
+        SGModRow *row = SGStatRow(offers ? @"Offer services" : label, ^NSString *{
             NSUInteger checked = SGAdBlockChecked(label);
             return checked == NSNotFound ? @(SGAdBlockCount(label)).stringValue
                 : [NSString stringWithFormat:SGL(@"%lu of %lu"), (unsigned long)SGAdBlockCount(label), (unsigned long)checked];
-        })];
+        });
+        [counts addObject:offers ? SGFormerly(row, label) : row];
     }
     [counts addObject:SGStatRow(@"Total", ^NSString *{
         return @(SGAdBlockCount(nil)).stringValue;

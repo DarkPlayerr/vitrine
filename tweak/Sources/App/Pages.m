@@ -6,6 +6,7 @@
 #import "Settings/SGModPage.h"
 #import "Settings/SGPageStyle.h"
 #import "Pages.h"
+#import "RedesignHelp.h"
 #import "Native/Home/Home.h"
 #import "Redesigned/Home/Home.h"
 #import "Shared/Flags/Flags.h"
@@ -61,8 +62,6 @@ void SGSettingsNewVersionStarted(BOOL updated) {
     [defaults setObject:SGSettingsNewVersion forKey:kNewSeenVersionKey];
     [defaults setObject:updated ? @[] : SGSettingsNewPages forKey:kNewSeenKey];
 }
-NSString *const SGRedesignedUIInfo = @"The newest version of Vitrine, leaning toward Apple Music's style. It is not compatible with the legacy look's settings.\n\nThe legacy look gives you more freedom, yet still looks like Spotify.";
-
 static void lookWillChange(void) {
     SGRestartWillChange(SGKeyRedesign, ^id { return @(SGRedesignedUIStored()); });
 }
@@ -86,7 +85,8 @@ static SGModRow *untestedRow(void) {
     lookWillChange();   // read here: the switch writes its own key before SGSetRedesignedUI is called
     SGModRow *row = SGOptionRow(@"Redesigned UI", [NSString stringWithFormat:SGL(@"Untested on iOS %@"), UIDevice.currentDevice.systemVersion], SGKeyRedesignUntested);
     row.glows = YES;
-    row.info = SGRedesignedUIInfo;
+    row.help = ^{ SGShowRedesignHelp(); };
+    row.searchTerms = SGRedesignHelpTerms();
     row.changed = ^(BOOL on) {
         if (!on) {
             SGSetRedesignedUI(NO);
@@ -111,7 +111,8 @@ SGModRow *SGRedesignedUIRow(void) {
     if (!SGRedesignAvailable()) return untestedRow();
     SGModRow *redesign = SGOptionRow(@"Redesigned UI", nil, SGKeyRedesign);
     redesign.glows = YES;
-    redesign.info = SGRedesignedUIInfo;
+    redesign.help = ^{ SGShowRedesignHelp(); };
+    redesign.searchTerms = SGRedesignHelpTerms();
     redesign.changed = ^(BOOL on) { SGSetRedesignedUI(on); };
     return SGNeedsRestart(SGWithTile(redesign, @"sparkles", SGColorRGB(SGLookTile)));
 }
@@ -224,7 +225,6 @@ UIViewController *SGPlayerSettingsPage(void) {
     ]);
     SGModRow *remember = SGSwitchRow(@"Remember Speed & Pitch", @"Keeps them when Spotify restarts", SGKeyRememberSpeedPitch);
     remember.changed = ^(BOOL on) { SGPlayerRememberSpeedPitchChanged(on); };
-    remember.forceTile = YES;
     SGModSection *speed = SGSection(nil, @[SGWithTile(SGAppliesAtOnce(remember), @"speedometer", UIColor.systemOrangeColor)]);
     SGModSection *pip = SGSection(nil, @[
         SGWithTile(SGAppliesAtOnce(SGSwitchRow(@"Picture in Picture", @"A video keeps playing in a small window when you leave Spotify", SGKeyPictureInPicture)), @"pip", UIColor.systemTealColor),
@@ -251,7 +251,8 @@ UIViewController *SGPlayerSettingsPage(void) {
         SGWithTile(SGIndexedPageRow(@"Queue & devices", ^UIViewController *{ return SGQueueSettingsPage(); }), @"text.line.first.and.arrowtriangle.forward", UIColor.systemIndigoColor),
     ]), nil];
     // The native look's own parts, Shuffle and Repeat among them, have their own keys and come before the shared two.
-    [sections addObjectsFromArray:SGNativePlayerScreenSections(@[video, tilt])];
+    [sections addObjectsFromArray:SGNativePlayerScreenSections(@[SGWithPartSymbol(video, @"play.rectangle"),
+                                                                    SGWithPartSymbol(tilt, @"arrow.up.left.and.arrow.down.right")])];
     [sections addObjectsFromArray:@[pip, lossless]];
     return [[SGModPage alloc] initWithTitle:@"Player" intro:SGRestartNote sections:sections footer:nil];
 }

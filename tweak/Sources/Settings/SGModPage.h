@@ -42,7 +42,6 @@ typedef NS_ENUM(NSInteger, SGActionStyle) {
 @property (nonatomic, strong) UIColor *color;   // title, subtitle and symbol, for a warning row
 @property (nonatomic, copy) NSString *symbol;
 @property (nonatomic) BOOL showsSymbol; // The symbol alone, white before the title: it stands for the part the row is about.
-@property (nonatomic) BOOL forceTile; // Show a tile for this row independently of the page.
 @property (nonatomic, strong) UIColor *tint;   // the square under the symbol, gray when nil (SGWithTile)
 // A switch row that changes the whole app draws SGGlowSwitch instead of a UISwitch.
 @property (nonatomic) BOOL glows;
@@ -99,6 +98,7 @@ typedef NS_ENUM(NSInteger, SGActionStyle) {
 // `picture` is slow to draw and safe off the main thread: the page opens at once and each card fills in as it is drawn.
 @property (nonatomic) BOOL slowPicture;
 // The size of a picture row's pictures, in place of the one its width gives: small swatches.
+@property (nonatomic) BOOL picturesLead;   // the pictures start under the title instead of standing centered
 @property (nonatomic) CGSize pictureSize;
 // What a picture row's drawings follow besides their index: each is drawn again when this answers something new.
 @property (nonatomic, copy) NSString *(^pictureState)(void);

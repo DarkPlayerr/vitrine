@@ -71,6 +71,7 @@ UIViewController *SGHeadGesturesSettingsPage(void) {
         if (!headTracking()) return;
         SGPresentHeadGesturesTeaching(page, ^{ [page refreshVisibility]; });
     });
+    SGWithStyle(teach, SGActionStyleEdit);
 
     SGModRow *sensitivity = SGSliderRow(@"Sensitivity", @"Higher counts a smaller move",
         SGHeadSensitivityMin, SGHeadSensitivityMax, SGHeadSensitivityStep,

@@ -94,7 +94,10 @@ static void presentStyleSheet(UIViewController *owner) {
         lookSlider(@"Wave", 0, 2, 0.1, ^CGFloat(SGRLyricsLook l) { return l.wave; },
                    ^(SGRLyricsLook *l, double v) { l->wave = v; }, ^NSString *(double v) { return share(v); }, &sheetPage),
     ];
-    for (NSUInteger i = 2; i < rows.count; i++) rows[i].neutral = @1;   // Apple Music's
+    // Apple Music's, marked on each track.
+    rows[0].neutral = @30;
+    rows[1].neutral = @24;
+    for (NSUInteger i = 2; i < rows.count; i++) rows[i].neutral = @1;
     NSString *footer = @"Blur is how much the lines away from the one sung soften. Glow and Wave are how strongly a held "
                        @"word glows and its letters rise. 100% is Apple Music's.";
     SGRLyricsStyleSheet *page = [[SGRLyricsStyleSheet alloc] initWithTitle:@"Adjust style" intro:nil
@@ -130,6 +133,12 @@ static UIColor *readableOn(UIColor *color) {
     return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.55 ? UIColor.blackColor : UIColor.whiteColor;
 }
 
+static UIFont *chipFont(void) {
+    return [UIFontMetrics.defaultMetrics scaledFontForFont:[UIFont systemFontOfSize:15 weight:UIFontWeightSemibold]];
+}
+
+static CGFloat chipHeight(void) { return MAX(kChipHeight, ceil(chipFont().lineHeight) + 18); }
+
 static UIButtonConfiguration *chipConfiguration(NSString *title, NSString *symbol, BOOL chosen) {
     UIButtonConfiguration *config;
     if (@available(iOS 26.0, *)) {
@@ -142,7 +151,7 @@ static UIButtonConfiguration *chipConfiguration(NSString *title, NSString *symbo
     config.baseForegroundColor = chosen ? readableOn(SGRAccent()) : UIColor.whiteColor;
     config.contentInsets = NSDirectionalEdgeInsetsMake(0, 14, 0, 14);
     config.attributedTitle = [[NSAttributedString alloc] initWithString:title attributes:@{
-        NSFontAttributeName: [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold]}];
+        NSFontAttributeName: chipFont()}];
     if (symbol) {
         config.image = [UIImage systemImageNamed:symbol];
         config.preferredSymbolConfigurationForImage = [UIImageSymbolConfiguration configurationWithPointSize:13 weight:UIImageSymbolWeightSemibold];
@@ -245,14 +254,14 @@ static UIButtonConfiguration *chipConfiguration(NSString *title, NSString *symbo
     _card.frame = CGRectMake(inset, SGRGrid, inner, kPreviewHeight);
     CGFloat x = 0, top = CGRectGetMaxY(_card.frame) + kStripGap;
     for (UIButton *chip in _chips) {
-        CGFloat wide = ceil([chip sizeThatFits:CGSizeMake(CGFLOAT_MAX, kChipHeight)].width);
-        chip.frame = CGRectMake(x, kStripPad, wide, kChipHeight);
+        CGFloat wide = ceil([chip sizeThatFits:CGSizeMake(CGFLOAT_MAX, chipHeight())].width);
+        chip.frame = CGRectMake(x, kStripPad, wide, chipHeight());
         x += wide + kChipGap;
     }
-    _adjust.frame = CGRectMake(x, kStripPad, kChipHeight, kChipHeight);
-    x += kChipHeight + kChipGap;
+    _adjust.frame = CGRectMake(x, kStripPad, chipHeight(), chipHeight());
+    x += chipHeight() + kChipGap;
     // Padded above and below so the glass's shadow is not cut off where the strip clips its sides.
-    _strip.frame = CGRectMake(0, top, width, kChipHeight + 2 * kStripPad);
+    _strip.frame = CGRectMake(0, top, width, chipHeight() + 2 * kStripPad);
     UIEdgeInsets sides = SGPageColumnSides(self.tableView);   // the strip adds them itself
     _strip.contentInset = UIEdgeInsetsMake(0, inset - sides.left, 0, self.tableView.layoutMargins.right - sides.right);
     _strip.contentSize = CGSizeMake(MAX(0, x - kChipGap), _strip.bounds.size.height);

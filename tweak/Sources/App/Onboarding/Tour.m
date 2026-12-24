@@ -27,6 +27,10 @@ static char kPaneKey;
 }
 @end
 
+static UIFont *tourFont(CGFloat size, UIFontWeight weight) {
+    return [UIFontMetrics.defaultMetrics scaledFontForFont:[UIFont systemFontOfSize:size weight:weight]];
+}
+
 UIButton *SGOnboardingButton(NSString *title) {
     UIButtonConfiguration *config;
     if (@available(iOS 26.0, *)) config = [UIButtonConfiguration prominentGlassButtonConfiguration];
@@ -35,7 +39,7 @@ UIButton *SGOnboardingButton(NSString *title) {
     config.baseBackgroundColor = SGGreen();
     config.baseForegroundColor = SGOnAccent();
     config.contentInsets = NSDirectionalEdgeInsetsMake(15, 20, 15, 20);
-    config.attributedTitle = [[NSAttributedString alloc] initWithString:title attributes:@{NSFontAttributeName: [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold]}];
+    config.attributedTitle = [[NSAttributedString alloc] initWithString:title attributes:@{NSFontAttributeName: tourFont(17, UIFontWeightSemibold)}];
     UIButton *button = [UIButton buttonWithConfiguration:config primaryAction:nil];
     button.translatesAutoresizingMaskIntoConstraints = NO;
     return button;
@@ -52,11 +56,12 @@ static UIStackView *cardRow(NSString *symbol, NSString *title, NSString *subtitl
 
     UILabel *name = [UILabel new];
     name.text = title;
-    name.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
+    name.font = tourFont(17, UIFontWeightSemibold);
     name.textColor = UIColor.whiteColor;
+    name.numberOfLines = 0;
     UILabel *line = [UILabel new];
     line.text = subtitle;
-    line.font = [UIFont systemFontOfSize:13];
+    line.font = tourFont(13, UIFontWeightRegular);
     line.textColor = SGGrey();
     line.numberOfLines = 0;
     UIStackView *text = [[UIStackView alloc] initWithArrangedSubviews:@[name, line]];
@@ -336,7 +341,7 @@ static const CGFloat kLogoRadius = 22;
 @end
 
 static UIStackView *noteLine(UIImageView *icon, UILabel *text) {
-    text.font = [UIFont systemFontOfSize:13];
+    text.font = tourFont(13, UIFontWeightRegular);
     text.textColor = SGGrey();
     text.numberOfLines = 0;
     [text setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisVertical];
@@ -393,7 +398,7 @@ static BOOL adFree(void) {
     UIButtonConfiguration *config = [UIButtonConfiguration plainButtonConfiguration];
     config.contentInsets = NSDirectionalEdgeInsetsMake(4, 32, 4, 0);
     config.baseForegroundColor = SGAccentMark();
-    config.attributedTitle = [[NSAttributedString alloc] initWithString:@"Report a bug" attributes:@{NSFontAttributeName: [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold]}];
+    config.attributedTitle = [[NSAttributedString alloc] initWithString:@"Report a bug" attributes:@{NSFontAttributeName: tourFont(13, UIFontWeightSemibold)}];
     _report = [UIButton buttonWithConfiguration:config primaryAction:[UIAction actionWithHandler:^(UIAction *action) {
         SGOpenURL([SGRepoURL stringByAppendingString:@"/issues"]);
     }]];
@@ -463,7 +468,7 @@ static BOOL adFree(void) {
     BOOL glass = SGRedesignAvailable();
     UILabel *heading = [UILabel new];
     heading.text = @"Pick your look.";
-    heading.font = [UIFont systemFontOfSize:30 weight:UIFontWeightBold];
+    heading.font = tourFont(30, UIFontWeightBold);
     heading.textColor = UIColor.whiteColor;
     heading.numberOfLines = 0;
 
@@ -521,11 +526,11 @@ static BOOL adFree(void) {
     _ads.onTintColor = SGAccentFill();
     _ads.on = adFree();
     _adsCard = [[SGLookCard alloc] initWithSymbol:@"speaker.slash" title:@"No ads"
-                                         subtitle:@"No ads, no Premium upsells, and Premium spoofed." accessory:_ads];
+                                         subtitle:@"No ads, no Premium offers, and Premium spoofed." accessory:_ads];
     [_adsCard addTarget:self action:@selector(toggleAds) forControlEvents:UIControlEventTouchUpInside];
     _adsCard.isAccessibilityElement = YES;
     _adsCard.accessibilityLabel = @"No ads";
-    _adsCard.accessibilityHint = @"No ads, no Premium upsells, and Premium spoofed.";
+    _adsCard.accessibilityHint = @"No ads, no Premium offers, and Premium spoofed.";
     _adsCard.accessibilityValue = _ads.on ? @"On" : @"Off";
     if (@available(iOS 17.0, *)) _adsCard.accessibilityTraits = UIAccessibilityTraitToggleButton;
     else _adsCard.accessibilityTraits = UIAccessibilityTraitButton;
@@ -561,8 +566,9 @@ static BOOL adFree(void) {
 
     UILabel *tipsHeading = [UILabel new];
     tipsHeading.text = @"Easy to miss";
-    tipsHeading.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
+    tipsHeading.font = tourFont(17, UIFontWeightSemibold);
     tipsHeading.textColor = UIColor.whiteColor;
+    tipsHeading.numberOfLines = 0;
     UIView *tips = [self tipsView];
 
     UIView *redesignGroup = _redesigned;
@@ -614,9 +620,10 @@ static BOOL adFree(void) {
     [_primary addTarget:self action:@selector(finish) forControlEvents:UIControlEventTouchUpInside];
     UILabel *footer = [UILabel new];
     footer.text = @"Hold Home to open settings.";
-    footer.font = [UIFont systemFontOfSize:13];
+    footer.font = tourFont(13, UIFontWeightRegular);
     footer.textColor = SGGrey();
     footer.textAlignment = NSTextAlignmentCenter;
+    footer.numberOfLines = 0;
     footer.translatesAutoresizingMaskIntoConstraints = NO;
     [self.view addSubview:_primary];
     [self.view addSubview:footer];
@@ -720,7 +727,7 @@ static BOOL adFree(void) {
 - (void)refresh {
     UIButtonConfiguration *config = _primary.configuration;
     NSString *title = self.needsRestart ? @"Restart Spotify" : @"Start listening";
-    config.attributedTitle = [[NSAttributedString alloc] initWithString:title attributes:@{NSFontAttributeName: [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold]}];
+    config.attributedTitle = [[NSAttributedString alloc] initWithString:title attributes:@{NSFontAttributeName: tourFont(17, UIFontWeightSemibold)}];
     _primary.configuration = config;
 }
 

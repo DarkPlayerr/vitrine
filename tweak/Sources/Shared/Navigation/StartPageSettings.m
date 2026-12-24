@@ -34,7 +34,7 @@ UIViewController *SGStartPageSettingsPage(NSArray<NSDictionary *> *shown) {
             SGPrefsChanged();
             [page.tableView reloadData];
         });
-        row.checked = ^BOOL { return [pickedAmong(tabs) isEqualToString:ident]; };
+        SGWithStyle(row, SGActionStylePlain).checked = ^BOOL { return [pickedAmong(tabs) isEqualToString:ident]; };
         [rows addObject:row];
     }
     SGModPage *made = [[SGModPage alloc] initWithTitle:@"Start page" intro:nil sections:@[

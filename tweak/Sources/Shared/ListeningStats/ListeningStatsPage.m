@@ -350,8 +350,7 @@ UIViewController *SGListeningStatsPage(void) {
     SGModRow *exportRow = SGWithSymbol(SGStatActionRow(@"Export listening history",
                                                        @"Every play here, as a Streaming_History_Audio file that this page imports again",
                                                        ^NSString *{ return sg_exporting ? @"Exporting…" : nil; }, nil), @"square.and.arrow.up");
-    SGModRow *erase = SGWithSymbol(SGActionRow(@"Erase listening history", nil, nil), @"trash");
-    erase.color = SGRed();
+    SGModRow *erase = SGWithSymbol(SGEraseRow(@"Erase listening history", nil, nil), @"trash");
     SGModPage *page = [[SGModPage alloc] initWithTitle:@"Listening stats" intro:nil sections:@[
         SGNotedSection(nil, @[SGSwitchRow(@"Record plays", nil, SGKeyListeningStats)],
                        @"A play counts once it has run 30 seconds, or half of a shorter track. Everything stays on this phone."),

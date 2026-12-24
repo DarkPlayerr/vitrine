@@ -9,8 +9,8 @@ static const CGFloat kPreviewHeight = 260;
 static const CGFloat kPreviewRatio = 0.46;   // a phone, standing
 
 static NSString *cellLabel(SGGestureAction action) {
-    if (action == SGGestureSeekBack) return [NSString stringWithFormat:@"−%gs", SGGestureStep()];
-    if (action == SGGestureSeekForward) return [NSString stringWithFormat:@"+%gs", SGGestureStep()];
+    if (action == SGGestureSeekBack) return [NSString stringWithFormat:@"−%g s", SGGestureStep()];
+    if (action == SGGestureSeekForward) return [NSString stringWithFormat:@"+%g s", SGGestureStep()];
     NSArray<NSString *> *names = SGGestureActionNames();
     return action >= 0 && action < (NSInteger)names.count ? SGL(names[(NSUInteger)action]) : @"";
 }
@@ -130,7 +130,7 @@ static NSString *cellLabel(SGGestureAction action) {
 
 - (void)viewWillLayoutSubviews {
     [super viewWillLayoutSubviews];
-    SGFitNote(self.tableView, _footer, 16, 24);
+    SGFitNote(self.tableView, _footer, 8, 24);
 }
 
 - (void)viewDidLayoutSubviews {
@@ -191,7 +191,7 @@ static NSString *cellLabel(SGGestureAction action) {
 
 - (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)path {
     // The choice rows set their own traits, so they keep cells of their own that no other row resets.
-    UITableViewCell *cell = SGDequeueCell(table, path.section == 1 || path.section == 2 ? @"gestureChoice" : @"gesture");
+    UITableViewCell *cell = SGDequeueCell(table, path.section == 1 || path.section == 2 ? @"gestureChoice" : path.section == 3 ? @"gestureReset" : @"gesture");
     switch (path.section) {
         case 0: {
             SGFillCell(cell, SGL(@"Double tap the player"), SGL(@"Tap a cell to set it"), nil, nil);
@@ -213,8 +213,7 @@ static NSString *cellLabel(SGGestureAction action) {
             break;
         }
         default:
-            SGFillCell(cell, SGL(@"Reset gestures…"), nil, SGRed(), nil);
-            cell.selectionStyle = UITableViewCellSelectionStyleDefault;
+            SGFillActionCell(cell, SGL(@"Reset gestures…"), nil, YES);
             break;
     }
     return cell;

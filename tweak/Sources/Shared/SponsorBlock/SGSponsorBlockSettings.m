@@ -231,6 +231,7 @@ static UIViewController *sponsorBlockAdvancedPage(void) {
         ^double { return SGSponsorBlockToastDuration(); },
         ^(double value) { SGSetSponsorBlockToastDuration(value); },
         ^NSString *(double value) { return secondsText(value); }), @"Toast duration");
+    toastDuration.neutral = @3;   // where it stands until moved
 
     SGModRow *promptDuration = SGSliderRow(@"Prompt duration", nil, 5.0, SGSponsorBlockPromptDurationInfinite, 5.0,
         ^double { return SGSponsorBlockPromptDuration(); },

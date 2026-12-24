@@ -20,7 +20,8 @@ static UIFont *scaled(UIFontTextStyle style, CGFloat size, BOOL bold) {
 
 UIFont *SGTitleFont(void) { return scaled(UIFontTextStyleBody, 13, NO); }
 UIFont *SGBoldTitleFont(void) { return scaled(UIFontTextStyleBody, 13, YES); }
-UIFont *SGHintFont(void) { return scaled(UIFontTextStyleSubheadline, 15, NO); }
+UIFont *SGSearchFont(void) { return scaled(UIFontTextStyleSubheadline, 15, NO); }
+UIFont *SGPageFont(CGFloat size, BOOL bold) { return scaled(UIFontTextStyleBody, size, bold); }
 UIFont *SGSubtitleFont(void) { return scaled(UIFontTextStyleFootnote, 11, NO); }
 UIFont *SGCappedFont(UIFont *font, CGFloat largest) {
     return font.pointSize > largest ? [font fontWithSize:largest] : font;
@@ -112,8 +113,8 @@ UIView *SGNote(NSString *text) {
 void SGFitNote(UITableView *table, UIView *wrapper, CGFloat top, CGFloat bottom) {
     UILabel *label = wrapper.subviews.firstObject;
     label.font = SGSubtitleFont();
-    CGFloat inset = table.layoutMargins.left;
-    CGFloat width = table.bounds.size.width - inset - table.layoutMargins.right;
+    CGFloat inset = table.layoutMargins.left + 16;   // the rows' text
+    CGFloat width = table.bounds.size.width - inset - table.layoutMargins.right - 16;
     CGFloat height = ceil([label sizeThatFits:CGSizeMake(width, CGFLOAT_MAX)].height);
     label.frame = CGRectMake(inset, top, width, height);
     CGSize size = CGSizeMake(table.bounds.size.width, top + height + bottom);
@@ -287,6 +288,12 @@ UIImageView *SGChevronView(void) {
     return view;
 }
 
+UIImageView *SGOutsideArrow(void) {
+    UIImageView *arrow = SGSymbolView(@"arrow.up.right", 13, UIImageSymbolWeightSemibold, 16);
+    arrow.tintColor = SGChevronView().tintColor;
+    return arrow;
+}
+
 static const CGFloat kValueMaxWidth = 170;
 
 UIView *SGValueAndChevron(NSString *text) {
@@ -307,7 +314,7 @@ UIView *SGValueAndChevron(NSString *text) {
     return box;
 }
 
-CGFloat SGSectionHeaderHeight(void) { return MAX(38, ceil(SGSubtitleFont().lineHeight) + 14); }
+CGFloat SGSectionHeaderHeight(void) { return UITableViewAutomaticDimension; }
 const CGFloat SGSectionGap = 20;
 
 // The system stands the switch, the value or the chevron 20pt in on wider iPhones: on the 16pt of the rest of the page here.
@@ -335,6 +342,56 @@ void SGSetEndAlpha(UITableViewCell *cell, CGFloat alpha) {
     cell.accessoryView.alpha = alpha;
 }
 
+void SGSeparatorFrom(UITableViewCell *cell, CGFloat start) {
+    static CGFloat end;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        end = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil].separatorInset.right;
+        SGLog(@"settings: separators end %g pt before the card", end);
+    });
+    cell.separatorInset = UIEdgeInsetsMake(0, start, 0, end);
+}
+
+static UIFont *segmentFont(NSArray<NSString *> *titles, CGFloat width) {
+    static const CGFloat kSmallest = 11, kPadding = 12;   // a segment's own, both sides
+    UIFont *font = SGTitleFont();
+    CGFloat widest = 0, room = width / MAX((CGFloat)1, titles.count) - kPadding;
+    for (NSString *title in titles) widest = MAX(widest, [title sizeWithAttributes:@{NSFontAttributeName: font}].width);
+    if (room <= 0 || widest <= room) return font;
+    return [font fontWithSize:MAX(kSmallest, floor(font.pointSize * room / widest))];
+}
+
+static CGFloat segmentHeight(UIFont *font) { return MAX(32, ceil(font.lineHeight) + 14); }
+
+CGFloat SGSegmentsHeight(NSArray<NSString *> *titles, CGFloat width) {
+    return segmentHeight(segmentFont(titles, width));
+}
+
+CGFloat SGFitSegments(UISegmentedControl *control, CGFloat width) {
+    NSMutableArray<NSString *> *titles = [NSMutableArray array];
+    for (NSUInteger i = 0; i < control.numberOfSegments; i++) [titles addObject:[control titleForSegmentAtIndex:i] ?: @""];
+    UIFont *font = segmentFont(titles, width);
+    // Called from layout, and setting the same font again would ask for another.
+    if (![[control titleTextAttributesForState:UIControlStateNormal][NSFontAttributeName] isEqual:font]) {
+        control.apportionsSegmentWidthsByContent = NO;
+        [control setTitleTextAttributes:@{NSFontAttributeName: font, NSForegroundColorAttributeName: UIColor.whiteColor} forState:UIControlStateNormal];
+    }
+    return segmentHeight(font);
+}
+
+void SGDressSearchBar(UISearchBar *bar) {
+    bar.searchBarStyle = UISearchBarStyleMinimal;
+    bar.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    bar.keyboardAppearance = UIKeyboardAppearanceDark;
+    bar.tintColor = SGAccentMark();
+    bar.searchTextField.font = SGSearchFont();
+    bar.searchTextField.textColor = UIColor.whiteColor;
+    bar.autocapitalizationType = UITextAutocapitalizationTypeNone;
+    bar.autocorrectionType = UITextAutocorrectionTypeNo;
+}
+
+CGFloat SGSearchBarHeight(void) { return MAX(44, ceil(SGSearchFont().lineHeight) + 22); }
+
 // Every page below draws the same row: a 13pt white title over an 11pt gray subtitle in Spotify's typeface,
 // with an optional symbol in the leading slot.
 void SGFillCell(UITableViewCell *cell, NSString *title, NSString *subtitle, UIColor *color, NSString *symbolName) {
@@ -355,9 +412,16 @@ void SGFillCell(UITableViewCell *cell, NSString *title, NSString *subtitle, UICo
         content.imageToTextPadding = 13;
     }
     cell.contentConfiguration = content;
+    SGSeparatorFrom(cell, symbolName ? 48 : 16);
     cell.backgroundColor = SGCardBackground();
     cell.accessoryView = nil;
     cell.selectionStyle = UITableViewCellSelectionStyleNone;
+}
+
+void SGFillActionCell(UITableViewCell *cell, NSString *title, NSString *subtitle, BOOL erases) {
+    SGFillCell(cell, title, subtitle, erases ? SGRed() : SGAccentMark(), nil);
+    cell.selectionStyle = UITableViewCellSelectionStyleDefault;
+    cell.accessibilityTraits = UIAccessibilityTraitButton;
 }
 
 UIView *SGSectionHeader(UITableView *table, NSString *title) {
@@ -370,12 +434,20 @@ UIView *SGSectionHeaderAsIs(UITableView *table, NSString *title) {
     label.font = SGSubtitleFont();
     label.adjustsFontForContentSizeCategory = YES;
     label.textColor = SGGrey();
-    // On the header's foot, 7pt over the card, however tall Dynamic Type makes the line.
-    CGFloat height = ceil(label.font.lineHeight);
-    label.frame = CGRectMake(16, SGSectionHeaderHeight() - 7 - height, table.bounds.size.width - 32, height);
-    label.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-    UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, table.bounds.size.width, SGSectionHeaderHeight())];
+    label.numberOfLines = 0;
+    label.translatesAutoresizingMaskIntoConstraints = NO;
+    label.accessibilityTraits = UIAccessibilityTraitHeader;
+    UIView *header = [UIView new];
     [header addSubview:label];
+    // On the header's foot, 7pt over the card, however many lines the text takes.
+    NSLayoutConstraint *trailing = [label.trailingAnchor constraintEqualToAnchor:header.trailingAnchor constant:-16];
+    trailing.priority = UILayoutPriorityRequired - 1;   // the table first lays it out with no width
+    [NSLayoutConstraint activateConstraints:@[
+        [label.leadingAnchor constraintEqualToAnchor:header.leadingAnchor constant:16], trailing,
+        [label.bottomAnchor constraintEqualToAnchor:header.bottomAnchor constant:-7],
+        [label.topAnchor constraintGreaterThanOrEqualToAnchor:header.topAnchor constant:7],
+        [header.heightAnchor constraintGreaterThanOrEqualToConstant:38],
+    ]];
     return header;
 }
 

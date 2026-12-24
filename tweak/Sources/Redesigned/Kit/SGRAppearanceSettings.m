@@ -37,6 +37,8 @@ static SGModRow *coverRow(void) {
                                  ^UIImage *(NSInteger index, CGSize size) {
         return SGRMiniatureImage(index == 1 ? SGRMiniatureFullCover : SGRMiniatureSquareCover, size);
     });
+    row.pictureSize = CGSizeMake(72, 96);
+    row.picturesLead = YES;
     row.subtitle = @"An animated cover still fills the top";
     row.searchTerms = @[@"Cover", @"Full bleed covers"];   // its names before
     return row;

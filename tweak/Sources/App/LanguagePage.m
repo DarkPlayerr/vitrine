@@ -29,7 +29,7 @@ UIViewController *SGLanguagePage(void) {
             SGPrefsChanged();
             [page.tableView reloadData];
         });
-        row.checked = ^BOOL { return chosen(code); };
+        SGWithStyle(row, SGActionStylePlain).checked = ^BOOL { return chosen(code); };
         return row;
     };
     NSMutableArray<SGModRow *> *translated = [NSMutableArray array];

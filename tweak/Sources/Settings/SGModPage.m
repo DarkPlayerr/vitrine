@@ -163,7 +163,7 @@ SGModRow *SGIndexedPageRow(NSString *title, UIViewController *(^page)(void)) {
 
 - (void)viewWillLayoutSubviews {
     [super viewWillLayoutSubviews];
-    if (_footer) SGFitNote(self.tableView, _footer, 16, 24);
+    if (_footer) SGFitNote(self.tableView, _footer, 8, 24);
 }
 
 
@@ -408,13 +408,6 @@ static NSString *stackedValue(SGModRow *row) {
     return row.subtitle.length ? [NSString stringWithFormat:@"%@\n%@", shownSubtitle(row), value] : value;
 }
 
-// Where a tap leaves Spotify, in the chevron's gray.
-static UIView *outsideArrow(void) {
-    UIImageView *arrow = SGSymbolView(@"arrow.up.right", 13, UIImageSymbolWeightSemibold, 16);
-    arrow.tintColor = SGChevronView().tintColor;
-    return arrow;
-}
-
 // The ⓘ before a row's switch, menu, value or chevron.
 @interface SGInfoBox : UIView
 @property (nonatomic, strong) UIView *end;
@@ -442,10 +435,10 @@ static UIColor *titleColor(SGModRow *row) {
     }
 }
 
-// "New" at 11pt semibold on the accent, 6pt across and 2pt up and down.
+// "New" on the accent, in the subtitles' size, 6pt across and 2pt up and down.
 static UIImage *newCapsule(void) {
     NSString *text = SGL(@"New");
-    NSDictionary *look = @{NSFontAttributeName: [UIFont systemFontOfSize:11 weight:UIFontWeightSemibold], NSForegroundColorAttributeName: SGOnAccent()};
+    NSDictionary *look = @{NSFontAttributeName: [UIFont systemFontOfSize:SGSubtitleFont().pointSize weight:UIFontWeightSemibold], NSForegroundColorAttributeName: SGOnAccent()};
     CGSize size = [text sizeWithAttributes:look];
     CGRect box = CGRectMake(0, 0, ceil(size.width) + 12, ceil(size.height) + 4);
     return [[[UIGraphicsImageRenderer alloc] initWithSize:box.size] imageWithActions:^(UIGraphicsImageRendererContext *context) {
@@ -466,6 +459,7 @@ static NSAttributedString *titleWithCapsule(SGModRow *row, UITableView *table, B
     NSMutableAttributedString *title = [[NSMutableAttributedString alloc] initWithString:[SGL(row.title) stringByAppendingString:@" "]];
     [title appendAttributedString:[NSAttributedString attributedStringWithAttachment:capsule]];
     [title addAttribute:NSFontAttributeName value:font range:NSMakeRange(0, title.length)];
+    if (SGAccessibilityTextSize()) return title;   // there it wraps
     CGFloat card = table.bounds.size.width - table.layoutMargins.left - table.layoutMargins.right;
     return (tile ? SGTileRowInset : 16) + ceil(title.size.width) + 16 + accessory.bounds.size.width + 16 <= card ? title : nil;
 }
@@ -586,7 +580,7 @@ static const CGFloat kSliderTop = 12, kSliderGap = 6, kSliderHeight = 28, kSlide
 - (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)identifier {
     if (!(self = [super initWithStyle:style reuseIdentifier:identifier])) return nil;
     self.selectionStyle = UITableViewCellSelectionStyleNone;
-    self.separatorInset = UIEdgeInsetsMake(0, 16, 0, 0);   // from the text, on the widest iPhones too
+    SGSeparatorFrom(self, 16);   // from the text, on the widest iPhones too
     _title = [UILabel new];
     _title.textColor = UIColor.whiteColor;
     _title.isAccessibilityElement = NO;
@@ -699,7 +693,7 @@ static const CGFloat kSliderTop = 12, kSliderGap = 6, kSliderHeight = 28, kSlide
     UIColor *_lastSwatchColor;
 }
 
-static const CGFloat kSegmentTop = 11, kSegmentSubGap = 3, kSegmentGap = 9, kSegmentHeight = 32, kSegmentBottom = 11;
+static const CGFloat kSegmentTop = 11, kSegmentSubGap = 3, kSegmentGap = 9, kSegmentBottom = 11;
 static const CGFloat kColorDotSize = 22, kTarget = 44;   // what the dot and the ⓘ answer a touch in
 
 // Drawn past the accent hooks on layer backgrounds (see SGColorRGB).
@@ -729,12 +723,15 @@ static UIImage *colorDotImage(UIColor *fill, CGFloat side) {
     if (row.subtitle.length > 0) {
         subH = kSegmentSubGap + SGSliderTextHeight(@"", shownSubtitle(row), contentWidth);
     }
-    return kSegmentTop + titleH + subH + kSegmentGap + kSegmentHeight + kSegmentBottom;
+    NSMutableArray<NSString *> *titles = [NSMutableArray array];
+    for (NSString *segment in row.segments) [titles addObject:SGL(segment)];
+    return kSegmentTop + titleH + subH + kSegmentGap + SGSegmentsHeight(titles, contentWidth) + kSegmentBottom;
 }
 
 - (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)identifier {
     if (!(self = [super initWithStyle:style reuseIdentifier:identifier])) return nil;
     self.selectionStyle = UITableViewCellSelectionStyleNone;
+    SGSeparatorFrom(self, 16);
 
     _title = [UILabel new];
     _title.textColor = UIColor.whiteColor;
@@ -834,7 +831,7 @@ static UIImage *colorDotImage(UIColor *fill, CGFloat side) {
     }
 
     y += kSegmentGap;
-    _segmentedControl.frame = CGRectMake(side, y, contentWidth, kSegmentHeight);
+    _segmentedControl.frame = CGRectMake(side, y, contentWidth, SGFitSegments(_segmentedControl, contentWidth));
 }
 
 - (void)segmentChanged {
@@ -1348,7 +1345,7 @@ BOOL SGModRowIsWaiting(SGModRow *row, NSArray<SGModSection *> *sections) {
 - (void)viewWillLayoutSubviews {
     [super viewWillLayoutSubviews];
     if (_intro) SGFitNote(self.tableView, _intro, 24, 0);
-    if (_footer) SGFitNote(self.tableView, _footer, 16, 24);
+    if (_footer) SGFitNote(self.tableView, _footer, 8, 24);
     if (_header) [self fitHeader];
 }
 
@@ -1564,7 +1561,7 @@ BOOL SGModRowIsWaiting(SGModRow *row, NSArray<SGModSection *> *sections) {
     UIListContentConfiguration *content = (UIListContentConfiguration *)cell.contentConfiguration;
     if (SGAccessibilityTextSize() && row.value) content.secondaryText = stackedValue(row);
     if (row.color) content.secondaryTextProperties.color = row.color;
-    BOOL tile = row.symbol && !row.color && (self.tiles || row.forceTile);
+    BOOL tile = row.symbol && !row.color && self.tiles;
     if (tile) content.image = row.tint ? SGTileImageTinted(row.symbol, row.tint) : SGTileImage(row.symbol);
     else if (row.showsSymbol) {
         content.image = [UIImage systemImageNamed:row.symbol withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:19 weight:UIImageSymbolWeightRegular]];
@@ -1581,7 +1578,7 @@ BOOL SGModRowIsWaiting(SGModRow *row, NSArray<SGModSection *> *sections) {
         inset = 16 + kThumbnail.width + 13;
     }
     cell.contentConfiguration = content;
-    cell.separatorInset = UIEdgeInsetsMake(0, inset, 0, 0);
+    SGSeparatorFrom(cell, inset);
 
     if (row.key) {
         BOOL locked = flagRowLocked(row);
@@ -1612,7 +1609,7 @@ BOOL SGModRowIsWaiting(SGModRow *row, NSArray<SGModSection *> *sections) {
         cell.selectionStyle = locked ? UITableViewCellSelectionStyleDefault : UITableViewCellSelectionStyleNone;
     } else if (row.page) {
         [self setEnd:row.value && !SGAccessibilityTextSize() ? SGValueAndChevron(shownValue(row)) : SGChevronView() of:cell row:row];
-        NSAttributedString *marked = isNew && !SGAccessibilityTextSize() ? titleWithCapsule(row, table, tile, cell.accessoryView) : nil;
+        NSAttributedString *marked = isNew ? titleWithCapsule(row, table, tile, cell.accessoryView) : nil;
         if (marked) {
             content.attributedText = marked;
             cell.contentConfiguration = content;
@@ -1627,7 +1624,7 @@ BOOL SGModRowIsWaiting(SGModRow *row, NSArray<SGModSection *> *sections) {
         [self setEnd:SGAccessibilityTextSize() ? nil : valueView(row) of:cell row:row];
         cell.selectionStyle = row.action ? UITableViewCellSelectionStyleDefault : UITableViewCellSelectionStyleNone;
     } else if (row.action) {
-        if (row.actionStyle == SGActionStyleLeave) [self setEnd:outsideArrow() of:cell row:row];
+        if (row.actionStyle == SGActionStyleLeave) [self setEnd:SGOutsideArrow() of:cell row:row];
         cell.selectionStyle = UITableViewCellSelectionStyleDefault;
     }
     // SGChoicePage's checkmark.

@@ -255,6 +255,12 @@ typedef NS_ENUM(NSInteger, SGNavbarSection) {
             NSString *uri = entry[SGNavbarURI];
             SGFillCell(cell, entry[SGNavbarTitle], hidden ? SGL(@"Hidden") : (uri ?: SGL(@"Spotify's own tab")),
                      hidden ? SGGrey() : nil, hidden ? @"eye.slash" : @"eye");
+            // The eye is wider than the other rows' symbols.
+            UIListContentConfiguration *content = (UIListContentConfiguration *)cell.contentConfiguration;
+            content.imageProperties.reservedLayoutSize = CGSizeMake(26, 0);
+            content.imageToTextPadding = 12;
+            cell.contentConfiguration = content;
+            SGSeparatorFrom(cell, 16 + 26 + 12);
             break;
         }
         case SGNavbarSectionAdd:
@@ -289,6 +295,11 @@ typedef NS_ENUM(NSInteger, SGNavbarSection) {
 - (UITableViewCellEditingStyle)tableView:(UITableView *)table editingStyleForRowAtIndexPath:(NSIndexPath *)path {
     if (path.section != SGNavbarSectionTabs) return UITableViewCellEditingStyleNone;
     return _entries[(NSUInteger)path.row][SGNavbarURI] ? UITableViewCellEditingStyleDelete : UITableViewCellEditingStyleNone;
+}
+
+// Room at the left only for the minus of a tab that can go.
+- (BOOL)tableView:(UITableView *)table shouldIndentWhileEditingRowAtIndexPath:(NSIndexPath *)path {
+    return [self tableView:table editingStyleForRowAtIndexPath:path] == UITableViewCellEditingStyleDelete;
 }
 
 - (NSIndexPath *)tableView:(UITableView *)table targetIndexPathForMoveFromRowAtIndexPath:(NSIndexPath *)from toProposedIndexPath:(NSIndexPath *)to {

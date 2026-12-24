@@ -16,7 +16,8 @@ UIColor *SGCardBackground(void);
 UIFont *SGTitleFont(void);      // a row's title and value, 13pt
 UIFont *SGBoldTitleFont(void);  // the same size in bold, for buttons and for names inside a drawing
 UIFont *SGSubtitleFont(void);   // subtitles, section headers, footers and notes, 11pt
-UIFont *SGHintFont(void);       // a line of help under a drawing, 15pt
+UIFont *SGSearchFont(void);     // a search field's text, 15pt
+UIFont *SGPageFont(CGFloat size, BOOL bold);   // another size of the same typeface, for a preview
 // Both grow through the accessibility sizes with no cap. A control beside a row's title, or text inside a
 // drawing of fixed size, caps its copy so the title keeps its room.
 UIFont *SGCappedFont(UIFont *font, CGFloat largest);
@@ -39,14 +40,26 @@ UIImage *SGTileImageTinted(NSString *symbol, UIColor *color);
 UIImage *SGTileImage(NSString *symbol);
 // The chevron of a row that opens a page, in the tertiary label's gray.
 UIImageView *SGChevronView(void);
+// The arrow of a row that leaves Spotify, in the same gray.
+UIImageView *SGOutsideArrow(void);
 // The gray value of a row that opens something, before that chevron.
 UIView *SGValueAndChevron(NSString *value);
 // The same at the end of a cell SGFillCell filled; at the accessibility text sizes the value goes under the title.
 void SGEndWithValue(UITableViewCell *cell, NSString *value);
 void SGSetEndAlpha(UITableViewCell *cell, CGFloat alpha);   // of its accessory view, which the cell sets back to 1 by itself
+// The line under a row, from `start` (its title) to where the system ends it. SGFillCell sets it for its own rows.
+void SGSeparatorFrom(UITableViewCell *cell, CGFloat start);
+// A segmented control as every page draws it: the system's gray, equal widths and the page's font, as large as the longest
+// title has room for at `width`, its height returned. SGSegmentsHeight says it without a control.
+CGFloat SGFitSegments(UISegmentedControl *control, CGFloat width);
+CGFloat SGSegmentsHeight(NSArray<NSString *> *titles, CGFloat width);
+// A search field as every page draws it, and how tall it is at the text size.
+void SGDressSearchBar(UISearchBar *bar);
+CGFloat SGSearchBarHeight(void);
 // The separator inset of a row led by a tile, so the hairline starts under the title as in Settings.
 extern const CGFloat SGTileRowInset;
-// A gray note in a wrapper view, for a table header or footer; SGFitNote sizes it to its text.
+// A gray note in a wrapper view, for a table header or footer, in line with the rows' text; SGFitNote sizes it. At the top of a
+// page 24pt stand over it, at the end 8 as over a section's footer.
 UIView *SGNote(NSString *text);
 void SGFitNote(UITableView *table, UIView *wrapper, CGFloat top, CGFloat bottom);
 // The now playing bar and the tab bar float over the content, and so does the restart bar (SGRestartBar.h) above them,
@@ -74,9 +87,11 @@ UIEdgeInsets SGPageColumnSides(UIView *view);
 // there it is as wide as the cards. NO on a phone, where it is not set.
 BOOL SGPageBarSpan(UIView *host, UITableView *table, CGFloat widest, CGFloat *x, CGFloat *width);
 
-CGFloat SGSectionHeaderHeight(void);   // grows with the header's text
+CGFloat SGSectionHeaderHeight(void);   // the table measures the header, which wraps
 extern const CGFloat SGSectionGap;   // above a section with no header, so its card does not touch the one before
 void SGFillCell(UITableViewCell *cell, NSString *title, NSString *subtitle, UIColor *color, NSString *symbolName);
+// A row that does something at a tap: its title in the accent color, or in red when it erases something.
+void SGFillActionCell(UITableViewCell *cell, NSString *title, NSString *subtitle, BOOL erases);
 UIView *SGSectionHeader(UITableView *table, NSString *title);
 // SGSectionHeader for a title in the app language already (put together from SGL'd parts): not looked up again.
 UIView *SGSectionHeaderAsIs(UITableView *table, NSString *title);

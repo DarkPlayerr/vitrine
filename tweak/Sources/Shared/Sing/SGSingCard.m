@@ -178,13 +178,13 @@ static CGFloat height(float rms) {
     [self addSubview:_card];
 
     _title = [SGMarqueeLabel new];
-    _title.font = [UIFontMetrics.defaultMetrics scaledFontForFont:[UIFont systemFontOfSize:20 weight:UIFontWeightSemibold] maximumPointSize:26];
+    _title.font = SGPageFont(20, YES);
     _title.textColor = UIColor.whiteColor;
     _artist = [SGMarqueeLabel new];
-    _artist.font = [UIFontMetrics.defaultMetrics scaledFontForFont:[UIFont systemFontOfSize:15] maximumPointSize:20];
+    _artist.font = SGPageFont(15, NO);
     _artist.textColor = SGGrey();
     _state = [UILabel new];
-    _state.font = [UIFontMetrics.defaultMetrics scaledFontForFont:[UIFont systemFontOfSize:13 weight:UIFontWeightMedium] maximumPointSize:18];
+    _state.font = SGTitleFont();
     // The song element reads them out.
     for (UIView *label in @[_title, _artist, _state]) {
         label.isAccessibilityElement = NO;
@@ -253,7 +253,7 @@ static CGFloat height(float rms) {
 
 - (CGSize)sizeThatFits:(CGSize)size {
     UIEdgeInsets sides = SGPageColumnSides(self);
-    CGFloat stops = MAX(36, [_stops sizeThatFits:CGSizeMake(size.width - sides.left - sides.right, 0)].height);
+    CGFloat stops = SGFitSegments(_stops, size.width - sides.left - sides.right - 32);
     CGFloat text = _title.font.lineHeight + _artist.font.lineHeight + _state.font.lineHeight;
     return CGSizeMake(size.width, 12 + MAX(kCardHeight, text + 168) + 12 + stops + 8);
 }
@@ -262,7 +262,7 @@ static CGFloat height(float rms) {
     [super layoutSubviews];
     UIEdgeInsets sides = SGPageColumnSides(self);
     CGFloat width = self.bounds.size.width - sides.left - sides.right, side = 16;
-    CGFloat stopsHeight = MAX(36, [_stops sizeThatFits:CGSizeMake(width, 0)].height);
+    CGFloat stopsHeight = SGFitSegments(_stops, width - 2 * side);
     CGFloat cardHeight = self.bounds.size.height - 12 - 12 - stopsHeight - 8;
     _card.frame = CGRectMake(sides.left + side, 12, width - 2 * side, cardHeight);
     _stops.frame = CGRectMake(sides.left + side, CGRectGetMaxY(_card.frame) + 12, width - 2 * side, stopsHeight);
@@ -271,7 +271,7 @@ static CGFloat height(float rms) {
     CGFloat y = kInset + 2;
     for (UIView *label in @[_title, _artist, _state]) {
         CGFloat lineHeight = [(UIFont *)[label valueForKey:@"font"] lineHeight];
-        label.frame = CGRectMake(kInset + 2, y, textWidth, lineHeight);
+        label.frame = CGRectMake(kInset, y, textWidth, lineHeight);
         y += lineHeight + (label == _artist ? 6 : 1);
     }
     _play.frame = CGRectMake(kInset, cardHeight - kInset - 48, 48, 48);

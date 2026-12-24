@@ -27,8 +27,7 @@ static NSString *const kSettingsSearchHistory = @"spotifyglass.settingsSearch.vi
     _capsule = [UIView new];
     [self addSubview:_capsule];
     _field = [UITextField new];
-    _field.font = [[UIFontMetrics metricsForTextStyle:UIFontTextStyleBody] scaledFontForFont:[UIFont systemFontOfSize:17] maximumPointSize:24];
-    _field.adjustsFontForContentSizeCategory = YES;
+    _field.font = SGCappedFont(SGSearchFont(), 36);   // the bar is 48pt tall
     _field.textColor = UIColor.whiteColor;
     _field.tintColor = SGAccentMark();
     _field.attributedPlaceholder = [[NSAttributedString alloc] initWithString:SGL(@"Search")
@@ -115,6 +114,7 @@ static void dress(UIView *host, const void *pane, const void *dim) {
 @interface SGModSearchStep : NSObject
 @property (nonatomic) NSUInteger section, row;
 @property (nonatomic, copy) NSString *title, *key, *sectionTitle;
+@property (nonatomic, copy) NSArray<NSString *> *oldNames;   // SGFormerly's, among the row's other search words
 @end
 @implementation SGModSearchStep
 @end
@@ -199,6 +199,7 @@ static void collectEntries(NSArray<SGModSection *> *sections, NSArray<NSString *
             step.row = r;
             step.title = row.title;
             step.key = row.key;
+            step.oldNames = [row.searchAliases ?: @[] arrayByAddingObjectsFromArray:row.searchTerms ?: @[]];
             step.sectionTitle = sectionName(section);
             NSArray *path = [prefix arrayByAddingObject:step];
             NSArray *crumbs = parents;
@@ -321,6 +322,37 @@ static NSArray<NSString *> *historyIdentity(SGModSearchEntry *entry) {
     return parts;
 }
 
+static BOOL wasNamed(SGModSearchStep *step, NSString *name) {
+    return [step.title isEqualToString:name] || [step.oldNames containsObject:name];
+}
+
+// A row without a key is remembered by its path, which an update can change by renaming a page or moving a row. Such a
+// path is read by the row's own name, now or before: the one row that had it, or of several the one still on its page.
+static SGModSearchEntry *renamedEntry(NSArray<SGModSearchEntry *> *catalog, NSArray *identity) {
+    if (identity.count < 3 || ![identity.firstObject isEqual:@"path"] || [identity containsObject:@"alias"]) return nil;
+    NSString *name = identity.lastObject, *page = identity[2];
+    if (![name isKindOfClass:NSString.class] || ![page isKindOfClass:NSString.class]) return nil;
+    SGModSearchEntry *found = nil, *onPage = nil, *keyed = nil;
+    NSUInteger count = 0, countOnPage = 0, countKeyed = 0;
+    for (SGModSearchEntry *entry in catalog) {
+        SGModSearchStep *last = entry.steps.lastObject;
+        if (![entry.title isEqualToString:last.title] || !wasNamed(last, name)) continue;
+        // A page whose rows moved onto the page above it lives on as the switch of its name there (Gradient on Home).
+        if (last.key.length) {
+            if (!wasNamed(entry.steps.firstObject, page)) continue;
+            keyed = entry;
+            countKeyed++;
+            continue;
+        }
+        found = entry;
+        count++;
+        if (!wasNamed(entry.steps.firstObject, page)) continue;
+        onPage = entry;
+        countOnPage++;
+    }
+    return countOnPage == 1 ? onPage : count == 1 ? found : !count && countKeyed == 1 ? keyed : nil;
+}
+
 - (void)ensureSearchCatalog {
     if (_catalog) return;
     NSMutableArray *catalog = [NSMutableArray array];
@@ -346,15 +378,19 @@ static NSArray<NSString *> *historyIdentity(SGModSearchEntry *entry) {
     NSMutableArray *rows = [NSMutableArray new];
     for (id identity in [defaults arrayForKey:kSettingsSearchHistory]) {
         if (![identity isKindOfClass:NSArray.class]) continue;
-        for (SGModSearchEntry *entry in _catalog) {
-            if (![historyIdentity(entry) isEqual:identity]) continue;
-            [entries addObject:entry];
-            SGModRow *row = SGActionRow(entry.title, entry.breadcrumb, ^{});
-            row.symbol = entry.sectionSymbol ?: @"gearshape";
-            row.tint = entry.sectionTint;
-            [rows addObject:row];
+        SGModSearchEntry *entry = nil;
+        for (SGModSearchEntry *candidate in _catalog) {
+            if (![historyIdentity(candidate) isEqual:identity]) continue;
+            entry = candidate;
             break;
         }
+        entry = entry ?: renamedEntry(_catalog, identity);
+        if (!entry || [entries containsObject:entry]) continue;
+        [entries addObject:entry];
+        SGModRow *row = SGWithStyle(SGActionRow(entry.title, entry.breadcrumb, ^{}), SGActionStylePlain);
+        row.symbol = entry.sectionSymbol ?: @"gearshape";
+        row.tint = entry.sectionTint;
+        [rows addObject:row];
     }
     _historyRows = [entries copy];
     if (rows.count) [rows addObject:SGActionRow(@"Clear recently visited settings", nil, ^{})];
@@ -576,7 +612,7 @@ static NSArray<NSString *> *historyIdentity(SGModSearchEntry *entry) {
     NSMutableArray *rows = [NSMutableArray array];
     for (SGModSearchEntry *entry in _results) {
         // Display-only result rows. No copies of switch/action/value blocks.
-        SGModRow *row = SGActionRow(entry.title, entry.breadcrumb, ^{});
+        SGModRow *row = SGWithStyle(SGActionRow(entry.title, entry.breadcrumb, ^{}), SGActionStylePlain);
         row.symbol = entry.symbol ?: @"gearshape";
         row.tint = entry.tint;
         [rows addObject:row];

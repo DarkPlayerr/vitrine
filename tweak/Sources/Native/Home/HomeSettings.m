@@ -26,8 +26,8 @@ UIViewController *SGLibrarySettingsPage(void) {
 
 UIViewController *SGHomeSettingsPage(void) {
     return [[SGModPage alloc] initWithTitle:@"Home" intro:nil sections:SGKnownFlags(@[
-        SGSection(@"Gradient", @[
-            SGNeedsRestart(SGOptionRow(@"Gradient", nil, SGKeyHomeGradient)),
+        SGSection(nil, @[
+            SGFormerly(SGNeedsRestart(SGOptionRow(@"Gradient", nil, SGKeyHomeGradient)), @"Show"),
             choiceRow(@"Color", SGHomeChoiceTint),
             choiceRow(@"Strength", SGHomeChoiceStrength),
             choiceRow(@"Height", SGHomeChoiceHeight),

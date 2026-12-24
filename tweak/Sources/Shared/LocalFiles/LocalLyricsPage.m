@@ -56,7 +56,7 @@ static NSString *titleOf(NSString *uri) {
 
 - (void)viewWillLayoutSubviews {
     [super viewWillLayoutSubviews];
-    SGFitNote(self.tableView, _footer, 16, 24);
+    SGFitNote(self.tableView, _footer, 8, 24);
 }
 
 - (void)viewDidLayoutSubviews {
@@ -98,12 +98,12 @@ static NSString *titleOf(NSString *uri) {
     if (path.section == 1) {
         UITableViewCell *cell = SGDequeueCell(table, @"import");
         if (path.row == SGLRCImportByName) {
-            SGFillCell(cell, SGL(@"Import lyrics…"), SGL(@"Matched by title and artist"), nil, @"square.and.arrow.down");
+            SGFillActionCell(cell, SGL(@"Import lyrics…"), SGL(@"Matched by title and artist"), NO);
         } else {
             NSString *uri = playingTrack();
             NSString *title = titleOf(uri) ?: SGL(@"The song playing");
             SGFillCell(cell, SGL(@"Import for current track…"), uri ? title : SGL(@"Start playing a song first"),
-                       uri ? nil : SGGrey(), @"music.note");
+                       uri ? SGAccentMark() : SGGrey(), nil);
         }
         BOOL enabled = path.row == SGLRCImportByName || playingTrack();
         cell.selectionStyle = enabled ? UITableViewCellSelectionStyleDefault : UITableViewCellSelectionStyleNone;

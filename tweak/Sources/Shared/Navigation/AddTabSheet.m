@@ -51,6 +51,23 @@ static UIView *previewOf(NSString *name, BOOL symbols, CGFloat size) {
     return box;
 }
 
+// The preview of the one in use has the checkmark of any other list after it.
+static void showPreview(UITableViewCell *cell, UIView *preview, BOOL current) {
+    SGCheckCell(cell, current, SGAccentMark());
+    UIView *tick = cell.accessoryView;
+    if (!tick) {
+        cell.accessoryView = preview;
+        return;
+    }
+    CGFloat height = MAX(preview.bounds.size.height, tick.bounds.size.height);
+    UIView *box = [[UIView alloc] initWithFrame:CGRectMake(0, 0, preview.bounds.size.width + 12 + tick.bounds.size.width, height)];
+    preview.center = CGPointMake(preview.bounds.size.width / 2, height / 2);
+    tick.center = CGPointMake(box.bounds.size.width - tick.bounds.size.width / 2, height / 2);
+    [box addSubview:preview];
+    [box addSubview:tick];
+    cell.accessoryView = box;
+}
+
 static UIView *withChevron(UIView *view) {
     UIImageView *chevron = SGChevronView();
     CGFloat height = MAX(view.bounds.size.height, chevron.bounds.size.height);
@@ -118,7 +135,7 @@ static void showProblem(UIViewController *page, NSString *title, NSString *messa
         NSDictionary *tab = _presets[(NSUInteger)path.row];
         BOOL current = [tab[SGTabURI] isEqualToString:_draft.uri];
         SGFillCell(cell, tab[SGTabTitle], tab[SGTabURI], nil, nil);
-        cell.accessoryView = current ? SGSymbolView(@"checkmark", 15, UIImageSymbolWeightSemibold, 24) : previewOf(tab[SGTabIcon], NO, 24);
+        showPreview(cell, previewOf(tab[SGTabIcon], NO, 24), current);
     } else {
         SGFillCell(cell, SGL(@"Enter a custom link…"), nil, SGAccentMark(), nil);
     }
@@ -204,15 +221,16 @@ static void showProblem(UIViewController *page, NSString *title, NSString *messa
     _sets = [[UISegmentedControl alloc] initWithItems:@[SGL(@"Spotify Encore"), SGL(@"SF Symbols")]];
     _sets.selectedSegmentIndex = _draft.symbols ? 1 : 0;
     [_sets addTarget:self action:@selector(setChanged) forControlEvents:UIControlEventValueChanged];
+    SGFitSegments(_sets, 240);
+    [_sets.widthAnchor constraintEqualToConstant:240].active = YES;
     self.navigationItem.titleView = _sets;
 
     _search = [[UISearchController alloc] initWithSearchResultsController:nil];
     _search.searchResultsUpdater = self;
     _search.delegate = self;
     _search.obscuresBackgroundDuringPresentation = NO;
+    SGDressSearchBar(_search.searchBar);
     _search.searchBar.placeholder = SGL(@"Search icons");
-    _search.searchBar.autocapitalizationType = UITextAutocapitalizationTypeNone;
-    _search.searchBar.autocorrectionType = UITextAutocorrectionTypeNo;
     self.navigationItem.searchController = _search;
     self.navigationItem.hidesSearchBarWhenScrolling = NO;
     // On 26 the field waits as a button in a toolbar at the bottom, where the thumb is.
@@ -332,9 +350,9 @@ static void showProblem(UIViewController *page, NSString *title, NSString *messa
     NSString *name = _sections[(NSUInteger)path.section][(NSUInteger)path.row];
     BOOL symbols = _sets.selectedSegmentIndex == 1;
     BOOL current = symbols == _draft.symbols && [name isEqualToString:_draft.icon];
-    SGFillCell(cell, name, current ? SGL(@"Current icon") : nil, nil, nil);
+    SGFillCell(cell, name, nil, nil, nil);
     // A preview is one of Spotify's views; setting a new accessory takes the old one off the reused cell.
-    cell.accessoryView = previewOf(name, symbols, 28);
+    showPreview(cell, previewOf(name, symbols, 28), current);
     cell.selectionStyle = UITableViewCellSelectionStyleDefault;
     return cell;
 }
@@ -413,7 +431,7 @@ typedef NS_ENUM(NSInteger, SGAddTabSection) {
     UIBarButtonItem *save = [[UIBarButtonItem alloc] initWithTitle:SGL(_remove ? @"Save" : @"Add") style:UIBarButtonItemStyleDone target:self action:@selector(addTab)];
     // Spotify's bars tint everything white: from iOS 26 on that fills this button, under a title just as white.
     save.tintColor = SGGreen();
-    UIColor *ink = SGBelowiOS26() ? SGGreen() : SGOnAccent();
+    UIColor *ink = SGBelowiOS26() ? SGAccentMark() : SGOnAccent();
     for (NSNumber *state in @[@(UIControlStateNormal), @(UIControlStateHighlighted)])
         [save setTitleTextAttributes:@{NSForegroundColorAttributeName: ink, NSFontAttributeName: SGBoldTitleFont()} forState:state.unsignedIntegerValue];
     self.navigationItem.rightBarButtonItem = save;

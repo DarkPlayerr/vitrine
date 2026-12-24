@@ -29,7 +29,7 @@ static NSString *songsNote(void) {
 
 - (instancetype)init {
     if (!(self = [super initWithStyle:UITableViewStyleInsetGrouped])) return nil;
-    self.title = SGL(@"Blocked Artists & Songs");
+    self.title = SGL(@"Blocked artists & songs");
     _blocked = SGBlockedArtists();
     _songs = SGBlockedSongs();
     return self;
@@ -84,7 +84,7 @@ static NSString *songsNote(void) {
 
 - (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)path {
     // The choice rows set their own traits, so they keep cells of their own that no other row resets.
-    UITableViewCell *cell = SGDequeueCell(table, path.section == SGArtistSectionMode ? @"artistChoice" : @"artist");
+    UITableViewCell *cell = SGDequeueCell(table, path.section == SGArtistSectionMode ? @"artistChoice" : path.section == SGArtistSectionAdd || path.section == SGArtistSectionAddSong ? @"artistAction" : @"artist");
     switch (path.section) {
         case SGArtistSectionSwitch: {
             SGFillCell(cell, SGL(@"Skip blocked artists"), nil, nil, nil);
@@ -104,12 +104,10 @@ static NSString *songsNote(void) {
             break;
         }
         case SGArtistSectionAdd:
-            SGFillCell(cell, SGL(@"Block from what's playing…"), nil, nil, @"person.crop.circle.badge.xmark");
-            cell.selectionStyle = UITableViewCellSelectionStyleDefault;
+            SGFillActionCell(cell, SGL(@"Block from what's playing…"), nil, NO);
             break;
         case SGArtistSectionAddSong:
-            SGFillCell(cell, SGL(@"Block the song playing"), nil, nil, @"nosign");
-            cell.selectionStyle = UITableViewCellSelectionStyleDefault;
+            SGFillActionCell(cell, SGL(@"Block the song playing"), nil, NO);
             break;
         case SGArtistSectionSongs: {
             NSDictionary *song = _songs.count ? _songs[(NSUInteger)path.row] : nil;
@@ -153,7 +151,10 @@ static NSString *songsNote(void) {
         [self pickFromPlaying:[table cellForRowAtIndexPath:path]];
     } else if (path.section == SGArtistSectionAddSong) {
         NSDictionary *song = SGPlayingSong();
-        if (!song) [self nothingPlaying:SGL(@"Play the song first, then come back here.")];
+        if (!song) {
+            [self nothingPlaying:SGL(@"Play the song first, then come back here.")];
+            return;
+        }
         SGBlockSong(song[SGArtistURI], song[SGArtistName], song[SGSongArtist]);
         [self reload];
     }
@@ -179,7 +180,7 @@ static NSString *songsNote(void) {
     [artists enumerateObjectsUsingBlock:^(NSDictionary *artist, NSUInteger index, BOOL *stop) {
         BOOL blocked = SGArtistBlocked(artist[SGArtistURI]);
         NSString *title = index == 0 ? artist[SGArtistName] : [NSString stringWithFormat:SGL(@"%@ (featured)"), artist[SGArtistName]];
-        UIAlertAction *action = [UIAlertAction actionWithTitle:title style:UIAlertActionStyleDestructive handler:^(UIAlertAction *a) {
+        UIAlertAction *action = [UIAlertAction actionWithTitle:title style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
             SGBlockArtist(artist);
             [self reload];
         }];

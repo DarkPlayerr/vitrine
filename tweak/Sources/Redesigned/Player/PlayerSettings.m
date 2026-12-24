@@ -86,12 +86,10 @@ static const CGFloat kCardPadding = 16, kCoverSide = 64;
     // The card reads as one image; the words glide as the player's own do.
     _title = [SGMarqueeLabel new];
     _title.textColor = SGRPrimary();
-    _title.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
     _title.isAccessibilityElement = NO;
     [self addSubview:_title];
     _artist = [SGMarqueeLabel new];
     _artist.textColor = SGRSecondary();
-    _artist.font = [UIFont systemFontOfSize:15];
     _artist.isAccessibilityElement = NO;
     [self addSubview:_artist];
 
@@ -104,6 +102,7 @@ static const CGFloat kCardPadding = 16, kCoverSide = 64;
     [_progress addSubview:_progressFill];
     [self addSubview:_progress];
 
+    [self readFonts];
     SGAddPlayerStateObserver(self);
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(artworkChanged) name:SGRNowPlayingArtworkDidChangeNotification object:nil];
     [self reloadTrack];
@@ -121,6 +120,18 @@ static const CGFloat kCardPadding = 16, kCoverSide = 64;
 
 - (void)dealloc {
     [NSNotificationCenter.defaultCenter removeObserver:self];
+}
+
+- (void)readFonts {
+    _title.font = [UIFontMetrics.defaultMetrics scaledFontForFont:[UIFont systemFontOfSize:17 weight:UIFontWeightSemibold]];
+    _artist.font = [UIFontMetrics.defaultMetrics scaledFontForFont:[UIFont systemFontOfSize:15]];
+}
+
+- (void)traitCollectionDidChange:(UITraitCollection *)previous {
+    [super traitCollectionDidChange:previous];
+    if ([previous.preferredContentSizeCategory isEqualToString:self.traitCollection.preferredContentSizeCategory]) return;
+    [self readFonts];
+    [self setNeedsLayout];
 }
 
 - (void)playerStateDidChange:(SPTPlayerState *)state {

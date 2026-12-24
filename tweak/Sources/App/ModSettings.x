@@ -1,8 +1,8 @@
 // Settings: a Vitrine settings row above Account in Spotify's settings list opens the mod's own page, its rows
 // grouped by what they are under a heading each: Look (Redesigned UI's switch, Appearance, Tab bar, Settings language),
-// Screens (Player, Lyrics and DJ in both looks, Home & Library in the native one, Home, Search, Library, Albums and
-// Artists in the redesign), Sound (Karaoke, Stage, Audio effects, AutoMix, Vibrations), Outside Spotify (Lock
-// screen, Live Activity, AirPods gestures), Advanced (Premium, ads & privacy, Labs, and All flags, a searchable list
+// Screens (Home, Library, Albums, Artists, Player, Lyrics, DJ and Podcasts, with Search in the redesign and Playlists
+// in the native look), Sound & vibrations (Karaoke, Stage, Audio effects, AutoMix, Vibrations), Outside Spotify (Lock
+// screen, Live Activity, AirPods gestures), Premium, ads & privacy on its own, Advanced (API keys, Labs, and All flags, a searchable list
 // of every flag with an override per flag) and More (Listening stats, and About, the build, its updates and links).
 // Warnings lead the page with no heading. A row whose page is mostly one setting reads it out beside its chevron. The
 // same row leads the side drawer's list (trees/test6.txt), above Your plan, so the page is a tap from
@@ -135,9 +135,9 @@ static UIViewController *modSettingsPage(void) {
         screen(pageRow(@"Library", @"books.vertical.fill", SGColorRGB(kScreensTile), ^UIViewController *{ return SGLibrarySettingsPage(); }), native),
         screen(pageRow(@"Playlists", @"music.note.list", SGColorRGB(kScreensTile), ^UIViewController *{ return SGPlaylistSettingsPage(); }), native),
         screen(pageRow(@"Albums", @"square.stack.fill", SGColorRGB(kScreensTile), ^UIViewController *{ return SGRAlbumSettingsPage(); }), redesigned),
-        screen(pageRow(@"Albums", @"square.stack.fill", SGColorRGB(kScreensTile), ^UIViewController *{ return SGAlbumSettingsPage(); }), native),
+        screen(SGFormerly(pageRow(@"Albums", @"square.stack.fill", SGColorRGB(kScreensTile), ^UIViewController *{ return SGAlbumSettingsPage(); }), @"Album"), native),
         screen(pageRow(@"Artists", @"music.mic", SGColorRGB(kScreensTile), ^UIViewController *{ return SGRArtistSettingsPage(); }), redesigned),
-        screen(pageRow(@"Artists", @"music.mic", SGColorRGB(kScreensTile), ^UIViewController *{ return SGArtistSettingsPage(); }), native),
+        screen(SGFormerly(pageRow(@"Artists", @"music.mic", SGColorRGB(kScreensTile), ^UIViewController *{ return SGArtistSettingsPage(); }), @"Artist"), native),
         player,
         lyrics,
         pageRow(@"DJ", @"dot.radiowaves.left.and.right", SGColorRGB(kScreensTile), ^UIViewController *{ return SGDJSettingsPage(); }),

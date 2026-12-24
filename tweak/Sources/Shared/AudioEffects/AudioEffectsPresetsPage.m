@@ -50,7 +50,7 @@ static NSArray<NSString *> *userPresetNames(void) {
 
 - (void)viewWillLayoutSubviews {
     [super viewWillLayoutSubviews];
-    SGFitNote(self.tableView, _footer, 16, 24);
+    SGFitNote(self.tableView, _footer, 8, 24);
 }
 
 - (void)viewDidLayoutSubviews {
@@ -91,10 +91,9 @@ static NSArray<NSString *> *userPresetNames(void) {
 }
 
 - (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)path {
-    UITableViewCell *cell = SGDequeueCell(table, @"preset");
+    UITableViewCell *cell = SGDequeueCell(table, path.section == 2 ? @"save" : @"preset");
     if (path.section == 2) {
-        SGFillCell(cell, SGL(@"Save current settings…"), SGL(@"Every effect as it is now, under a name"), nil, @"square.and.arrow.down");
-        cell.selectionStyle = UITableViewCellSelectionStyleDefault;
+        SGFillActionCell(cell, SGL(@"Save current settings…"), SGL(@"Every effect as it is now, under a name"), NO);
         return cell;
     }
     if (path.section == 1 && !_mine.count) {
@@ -229,9 +228,7 @@ typedef NS_ENUM(NSInteger, SGDSPHeadphoneSection) {
     table.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
     _search = [UISearchBar new];
     _search.placeholder = SGL(@"Search headphones");
-    _search.searchBarStyle = UISearchBarStyleMinimal;
-    _search.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
-    _search.keyboardAppearance = UIKeyboardAppearanceDark;
+    SGDressSearchBar(_search);
     _search.delegate = self;
     // The table insets the header to the cards' width; the bar reaches past them by the room it keeps
     // around its field, so the field lines up with the cards.
@@ -242,7 +239,7 @@ typedef NS_ENUM(NSInteger, SGDSPHeadphoneSection) {
         [_search.leadingAnchor constraintEqualToAnchor:_searchHeader.leadingAnchor constant:-8],
         [_search.trailingAnchor constraintEqualToAnchor:_searchHeader.trailingAnchor constant:8],
         [_search.topAnchor constraintEqualToAnchor:_searchHeader.topAnchor constant:kSearchTop],
-        [_search.heightAnchor constraintEqualToConstant:44],
+        [_search.bottomAnchor constraintEqualToAnchor:_searchHeader.bottomAnchor constant:-4],
     ]];
     _header = SGNote(@"Corrections that make your headphones sound neutral, measured by AutoEq. Picking one turns Audio effects and the Graphic EQ on with it.");
     table.tableHeaderView = _header;
@@ -270,8 +267,8 @@ typedef NS_ENUM(NSInteger, SGDSPHeadphoneSection) {
 
 - (void)viewWillLayoutSubviews {
     [super viewWillLayoutSubviews];
-    SGFitNote(self.tableView, _header, 4, 8);
-    SGFitNote(self.tableView, _footer, 16, 24);
+    SGFitNote(self.tableView, _header, 24, 0);
+    SGFitNote(self.tableView, _footer, 8, 24);
 }
 
 - (void)viewDidLayoutSubviews {
@@ -365,7 +362,7 @@ static BOOL headphoneInUse(void) {
 }
 
 - (CGFloat)tableView:(UITableView *)table heightForHeaderInSection:(NSInteger)section {
-    if (section == SGDSPHeadphoneSearch) return kSearchTop + 44 + 4;
+    if (section == SGDSPHeadphoneSearch) return kSearchTop + SGSearchBarHeight() + 4;
     if ([self tableView:table numberOfRowsInSection:section] == 0) return CGFLOAT_MIN;
     return section == SGDSPHeadphoneRemembered ? SGSectionHeaderHeight() : SGSectionGap;
 }

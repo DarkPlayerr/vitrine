@@ -31,8 +31,9 @@ PAGE(SGGesturesSettingsPage) PAGE(SGHeadGesturesSettingsPage) PAGE(SGHomeSetting
 PAGE(SGListeningStatsPage) PAGE(SGLiveActivitySettingsPage) PAGE(SGLockScreenWidgetPage) PAGE(SGNavbarSettingsPage)
 PAGE(SGNowPlayingBarSettingsPage) PAGE(SGQueueSettingsPage) PAGE(SGRAlbumSettingsPage) PAGE(SGRArtistSettingsPage)
 PAGE(SGRNavbarSettingsPage) PAGE(SGRHomeSettingsPage)
+PAGE(SGPodcastsSettingsPage) PAGE(SGLibrarySettingsPage) PAGE(SGPlaylistSettingsPage) PAGE(SGAlbumSettingsPage) PAGE(SGArtistSettingsPage)
 PAGE(SGSingSettingsPage) PAGE(SGVibrationsSettingsPage)
-UIViewController *SGRPlayerSettingsPage(NSArray *more) { return blank(@"SGRPlayerSettingsPage"); }
+UIViewController *SGRPlayerSettingsPage(NSArray *beforeControls, id onPlayer, NSArray *more) { return blank(@"SGRPlayerSettingsPage"); }
 UIViewController *SGRLyricsSettingsPage(NSString *title, NSArray<SGModSection *> *sections) { return blank(title); }
 
 #define ROW(name) SGModRow *name(void) { return SGPageRow(@#name, ^UIViewController *{ return nil; }); }
@@ -52,6 +53,8 @@ NSInteger SGRAccentRGB(void) { return 0x37F200; }
 SGModSection *SGRGlassSection(void) { return nil; }
 SGModSection *SGLyricsSourcesSection(BOOL namingSource) { return SGSection(nil, @[]); }
 NSArray<SGModSection *> *SGNativePlayerScreenSections(NSArray<SGModRow *> *shared) { return @[]; }
+NSArray<NSString *> *SGSleepTimerFadeNames(void) { return @[@"Off"]; }
+NSInteger SGSleepTimerFadeChoice(void) { return 0; }
 NSArray<NSDictionary *> *SGBlockedArtists(void) { return @[]; }
 NSArray<NSDictionary *> *SGBlockedSongs(void) { return @[]; }
 

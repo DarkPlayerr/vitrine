@@ -386,8 +386,8 @@ typedef NS_ENUM(NSInteger, SGEditorRow) { SGRowStart, SGRowEnd, SGRowCategory, S
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.title = @"SponsorBlock";
-    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemClose
-                                                                                          target:self action:@selector(close)];
+    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemClose
+                                                                                         target:self action:@selector(close)];
     _episode = playingEpisode();
     _episodeTitle = SGPlayerState().track.trackTitle;
     _duration = SGSponsorBlockSkipper.sharedSkipper.episodeDuration;

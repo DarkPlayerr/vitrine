@@ -15,7 +15,6 @@ typedef NS_ENUM(NSInteger, SGDSPRowKind) {
     SGDSPRowChoice,   // one of a list of names, stored as its index
     SGDSPRowPage,     // a page of its own, its value beside the chevron
     SGDSPRowCurve,    // the equalizer's or the compressor's gains
-    SGDSPRowNote,     // a line of gray text, its words from `value`
 };
 
 @interface SGDSPRow : NSObject
@@ -39,7 +38,7 @@ typedef NS_ENUM(NSInteger, SGDSPRowKind) {
 
 // An effect's card: the switch at its head and the rows it opens out into while the switch is on.
 @interface SGDSPEffect : NSObject
-@property (nonatomic, copy) NSString *key;   // the switch; nil for output control, which is always on
+@property (nonatomic, copy) NSString *key;   // the switch; nil for output control, which has none
 @property (nonatomic, copy) NSString *title;
 @property (nonatomic, copy) NSString *subtitle;
 @property (nonatomic, copy) NSArray<SGDSPRow *> *rows;
@@ -77,15 +76,6 @@ static SGDSPRow *balanceRow(void) {
     return r;
 }
 
-static SGDSPRow *balanceNote(void) {
-    SGDSPRow *r = row(SGDSPRowNote, nil, nil);
-    r.value = ^NSString *{
-        NSString *name = SGAutoEqOutputName();
-        return [NSString stringWithFormat:SGL(@"Applies to %@. Each output keeps its own balance."), name.length ? name : SGL(@"the output playing now")];
-    };
-    return r;
-}
-
 static SGDSPRow *choice(NSString *title, NSString *key, NSArray<NSString *> *names) {
     SGDSPRow *r = row(SGDSPRowChoice, title, key);
     r.names = names;
@@ -111,15 +101,6 @@ static SGDSPRow *presetRow(void) {
         return index == NSNotFound ? 0 : (double)index + 1;
     };
     r.set = ^(double index) { SGAutoEqSetOutputPreset(index > 0 ? names[(NSUInteger)index] : nil); };
-    return r;
-}
-
-static SGDSPRow *presetNote(void) {
-    SGDSPRow *r = row(SGDSPRowNote, nil, nil);
-    r.value = ^NSString *{
-        NSString *name = SGAutoEqOutputName();
-        return [NSString stringWithFormat:SGL(@"Applies to %@. Its preset loads whenever audio moves to it."), name.length ? name : SGL(@"the output playing now")];
-    };
     return r;
 }
 
@@ -161,20 +142,23 @@ static NSString *graphicEqSummary(void) {
     return flat ? SGL(@"Flat") : [NSString stringWithFormat:SGL(@"%lu points"), (unsigned long)points];
 }
 
+// Under Output control: when it works, and that two of its rows are the output's own.
+static NSString *outputNote(void) {
+    return SGL(@"Gain, balance and limiter, while Effects is on. The balance and the preset belong to the output playing now.");
+}
+
 // The effects' cards. The engine runs them in an order of its own (SGDSPEngine.m).
 static NSArray<SGDSPEffect *> *effects(void) {
     // Stored as 0 to 100 around 50, shown as the side's level, 100% leaving it as it is.
     SGDSPRow *width = slider(@"Width", SGKeyDSPStereoWideLevel, @"%");
     width.scale = 2;
     return @[
-        effect(nil, @"Output control", @"Gain, balance and limiter, always on", @[
+        effect(nil, @"Output control", nil, @[
             slider(@"Post gain", SGKeyDSPPostGain, @" dB"),
             slider(@"Limiter threshold", SGKeyDSPLimiterThreshold, @" dB"),
             slider(@"Limiter release", SGKeyDSPLimiterRelease, @" ms"),
             balanceRow(),
-            balanceNote(),
             presetRow(),
-            presetNote(),
         ]),
         effect(SGKeyDSPCompander, @"Multiband compander", @"Evens out or livens up the dynamics", @[
             row(SGDSPRowCurve, nil, SGKeyDSPCompanderGains),
@@ -267,6 +251,8 @@ static NSString *numberText(SGDSPRow *row, double value) {
     if (fabs(value - round(value)) < 1e-6) decimals = 0;
     NSString *number = [NSString stringWithFormat:@"%.*f", decimals, fabs(value)];
     NSString *sign = number.doubleValue == 0 ? @"" : value < 0 ? @"−" : range.min < 0 && range.max > 0 ? @"+" : @"";
+    // The region's decimal sign, as in the other pages' numbers.
+    number = [NSString localizedStringWithFormat:@"%.*f", decimals, fabs(value)];
     return [NSString stringWithFormat:@"%@%@%@", sign, number, row.unit ?: @""];
 }
 
@@ -305,11 +291,20 @@ static UIFont *tabular(UIFont *font) {
 - (void)showRow:(SGDSPRow *)row;
 @end
 
+static const CGFloat kNeutralDot = 4;
+
+// The value a number has until set, marked where the track runs on to both sides of it.
+static BOOL marksNeutral(SGDSPRange range) {
+    double part = (range.fallback - range.min) / (range.max - range.min);
+    return part > 0.02 && part < 0.98;
+}
+
 @implementation SGDSPSliderCell {
     SGDSPRow *_row;
     UILabel *_title, *_value;
     SGDSPSlider *_slider;
     double _shown;
+    UIView *_dot;    // under the value it has until set, as on every other slider
     BOOL _detents;   // few enough steps that the thumb jumps between them as it is dragged
 }
 
@@ -327,7 +322,11 @@ static UIFont *tabular(UIFont *font) {
     _slider.maximumTrackTintColor = [UIColor colorWithWhite:1 alpha:0.16];
     [_slider addTarget:self action:@selector(moved) forControlEvents:UIControlEventValueChanged];
     [_slider addTarget:self action:@selector(released) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel];
-    for (UIView *view in @[_title, _value, _slider]) [self.contentView addSubview:view];
+    _dot = [[UIView alloc] initWithFrame:CGRectMake(0, 0, kNeutralDot, kNeutralDot)];
+    _dot.backgroundColor = SGGrey();
+    _dot.layer.cornerRadius = kNeutralDot / 2;
+    for (UIView *view in @[_title, _value, _slider, _dot]) [self.contentView addSubview:view];
+    SGSeparatorFrom(self, 16);
     return self;
 }
 
@@ -336,6 +335,7 @@ static UIFont *tabular(UIFont *font) {
     SGDSPRange range = rangeOf(row);
     NSInteger count = range.step > 0 ? (NSInteger)lround((range.max - range.min) / range.step) : 0;
     _detents = count > 0 && count <= 24;
+    _dot.hidden = !marksNeutral(range);
     _title.font = SGTitleFont();
     _value.font = tabular(SGTitleFont());
     _title.text = SGL(row.title);
@@ -362,6 +362,10 @@ static UIFont *tabular(UIFont *font) {
     CGFloat width = self.contentView.bounds.size.width, side = 16;
     CGFloat y = SGLayOutSliderText(_title, _value, nil, side, 12, width - 2 * side);
     _slider.frame = CGRectMake(side, y + 6, width - 2 * side, 28);
+    if (_dot.hidden) return;
+    CGRect bounds = _slider.bounds;
+    CGRect thumb = [_slider thumbRectForBounds:bounds trackRect:[_slider trackRectForBounds:bounds] value:(float)rangeOf(_row).fallback];
+    _dot.center = CGPointMake(side + CGRectGetMidX(thumb), CGRectGetMaxY(_slider.frame) + kNeutralDot / 2);
 }
 
 - (void)moved {
@@ -465,7 +469,6 @@ static UIFont *tabular(UIFont *font) {
     NSArray<SGDSPEffect *> *_effects;
     NSMutableSet<NSString *> *_open;                          // the effects showing their rows
     NSMutableDictionary<NSString *, NSString *> *_errors;     // the errors showing, by switch key
-    UIView *_intro;
     UIView *_credits;
     UITextView *_creditsText;
     NSTimer *_ticker;
@@ -482,8 +485,6 @@ static UIFont *tabular(UIFont *font) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    _intro = SGNote(@"Changes apply straight away.");
-    self.tableView.tableHeaderView = _intro;
     [self buildCredits];
     self.tableView.tableFooterView = _credits;
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(outputsChanged) name:SGAutoEqOutputsChangedNotification object:nil];
@@ -520,13 +521,12 @@ static UIFont *tabular(UIFont *font) {
 
 - (void)viewWillLayoutSubviews {
     [super viewWillLayoutSubviews];
-    SGFitNote(self.tableView, _intro, 24, 0);
     // SGFitNote's way, for a text view rather than a label.
     UITableView *table = self.tableView;
-    CGFloat inset = table.layoutMargins.left, width = table.bounds.size.width - inset - table.layoutMargins.right;
+    CGFloat inset = table.layoutMargins.left + 16, width = table.bounds.size.width - inset - table.layoutMargins.right - 16;
     CGFloat height = ceil([_creditsText sizeThatFits:CGSizeMake(width, CGFLOAT_MAX)].height);
-    _creditsText.frame = CGRectMake(inset, 16, width, height);
-    CGSize size = CGSizeMake(table.bounds.size.width, 16 + height + 24);
+    _creditsText.frame = CGRectMake(inset, 8, width, height);
+    CGSize size = CGSizeMake(table.bounds.size.width, 8 + height + 24);
     if (CGSizeEqualToSize(_credits.bounds.size, size)) return;
     _credits.frame = (CGRect){_credits.frame.origin, size};
     table.tableFooterView = _credits;
@@ -576,9 +576,12 @@ static UIFont *tabular(UIFont *font) {
     return [_open containsObject:e.key ?: @""];
 }
 
+// An effect's switch is its card's first row. Output control has none, so its name is the card's header.
+static NSInteger headRows(SGDSPEffect *e) { return e.key ? 1 : 0; }
+
 - (NSInteger)rowCountOf:(SGDSPEffect *)e {
     if (![self isOpen:e]) return 1;
-    return 1 + (NSInteger)e.rows.count + (e.key && _errors[e.key] ? 1 : 0);
+    return headRows(e) + (NSInteger)e.rows.count + (e.key && _errors[e.key] ? 1 : 0);
 }
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)table {
@@ -590,27 +593,31 @@ static UIFont *tabular(UIFont *font) {
     return e ? [self rowCountOf:e] : section == 0 ? 3 : 1;
 }
 
-// No views, but asked for all the same: without them the table keeps its own spacing, not the heights below.
+- (BOOL)isOutput:(NSInteger)section {
+    SGDSPEffect *e = [self effectIn:section];
+    return e && !e.key;
+}
+
 - (UIView *)tableView:(UITableView *)table viewForHeaderInSection:(NSInteger)section {
-    return nil;
+    return [self isOutput:section] ? SGSectionHeader(table, [self effectIn:section].title) : nil;
 }
 
 - (CGFloat)tableView:(UITableView *)table heightForHeaderInSection:(NSInteger)section {
-    return SGSectionGap;
+    return [self isOutput:section] ? SGSectionHeaderHeight() : SGSectionGap;
 }
 
 - (UIView *)tableView:(UITableView *)table viewForFooterInSection:(NSInteger)section {
-    return nil;
+    return [self isOutput:section] ? SGSectionFooter(table, outputNote()) : nil;
 }
 
 - (CGFloat)tableView:(UITableView *)table heightForFooterInSection:(NSInteger)section {
-    return CGFLOAT_MIN;
+    return [self isOutput:section] ? SGSectionFooterHeight(table, outputNote()) : CGFLOAT_MIN;
 }
 
 - (SGDSPRow *)rowAt:(NSIndexPath *)path {
     SGDSPEffect *e = [self effectIn:path.section];
-    if (!e || path.row == 0 || path.row > (NSInteger)e.rows.count) return nil;
-    return e.rows[(NSUInteger)path.row - 1];
+    NSInteger index = path.row - (e ? headRows(e) : 0);
+    return e && index >= 0 && index < (NSInteger)e.rows.count ? e.rows[(NSUInteger)index] : nil;
 }
 
 - (CGFloat)tableView:(UITableView *)table heightForRowAtIndexPath:(NSIndexPath *)path {
@@ -636,7 +643,6 @@ static UIFont *tabular(UIFont *font) {
 // A row with no symbol, so its line fits beside the switch or chevron.
 - (void)fillHead:(UITableViewCell *)cell title:(NSString *)title subtitle:(NSString *)subtitle {
     SGFillCell(cell, title, subtitle.length ? subtitle : nil, nil, nil);
-    cell.separatorInset = UIEdgeInsetsMake(0, 16, 0, 0);
 }
 
 - (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)path {
@@ -651,17 +657,13 @@ static UIFont *tabular(UIFont *font) {
     SGDSPEffect *e = [self effectIn:path.section];
     if (!e) {
         UITableViewCell *cell = SGDequeueCell(table, @"reset");
-        [self fillHead:cell title:SGL(@"Reset all effects") subtitle:nil];
-        UIListContentConfiguration *content = (UIListContentConfiguration *)cell.contentConfiguration;
-        content.textProperties.color = SGRed();
-        cell.contentConfiguration = content;
-        cell.selectionStyle = UITableViewCellSelectionStyleDefault;
+        SGFillActionCell(cell, SGL(@"Reset all effects"), nil, YES);
         return cell;
     }
-    if (path.row == 0) {
+    if (path.row < headRows(e)) {
         UITableViewCell *cell = SGDequeueCell(table, @"effect");
         [self fillHead:cell title:SGL(e.title) subtitle:SGL(e.subtitle)];
-        if (e.key) cell.accessoryView = [self switchOn:SGDSPSwitch(e.key) action:@selector(effectToggled:) tag:path.section];
+        cell.accessoryView = [self switchOn:SGDSPSwitch(e.key) action:@selector(effectToggled:) tag:path.section];
         return cell;
     }
     SGDSPRow *row = [self rowAt:path];
@@ -692,25 +694,17 @@ static UIFont *tabular(UIFont *font) {
         }
         case SGDSPRowPage:
             return [self valueCell:table title:SGL(row.title) value:row.value()];
-        case SGDSPRowNote: {
-            UITableViewCell *cell = SGDequeueCell(table, @"note");
-            SGFillCell(cell, row.value(), nil, SGGrey(), nil);
-            UIListContentConfiguration *content = (UIListContentConfiguration *)cell.contentConfiguration;
-            content.textProperties.font = SGSubtitleFont();
-            cell.contentConfiguration = content;
-            cell.separatorInset = UIEdgeInsetsMake(0, 16, 0, 0);
-            return cell;
-        }
     }
     return SGDequeueCell(table, @"row");
 }
 
-// The value under the title, and a chevron.
+// The value at the right end, before a chevron.
 - (UITableViewCell *)valueCell:(UITableView *)table title:(NSString *)title value:(NSString *)value {
     UITableViewCell *cell = SGDequeueCell(table, @"value");
-    [self fillHead:cell title:title subtitle:value];
-    cell.accessoryView = SGChevronView();
-    cell.accessibilityValue = value;
+    [self fillHead:cell title:title subtitle:nil];
+    SGEndWithValue(cell, value.length ? value : nil);
+    // Under the title at the accessibility sizes, where the row's own text already says it.
+    cell.accessibilityValue = SGAccessibilityTextSize() ? nil : value;
     cell.selectionStyle = UITableViewCellSelectionStyleDefault;
     return cell;
 }
@@ -722,7 +716,6 @@ static UIFont *tabular(UIFont *font) {
     UIListContentConfiguration *content = (UIListContentConfiguration *)cell.contentConfiguration;
     content.secondaryTextProperties.color = SGRed();
     cell.contentConfiguration = content;
-    cell.separatorInset = UIEdgeInsetsMake(0, 48, 0, 0);
     return cell;
 }
 

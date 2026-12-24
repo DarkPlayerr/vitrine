@@ -317,9 +317,7 @@ typedef NS_ENUM(NSInteger, SGFontSection) { SGFontBuiltIn, SGFontMore, SGFontYou
         selected = chosen == SGAppFontCustom;
         subtitle = [NSString stringWithFormat:SGL(self.styleCount == 1 ? @"%lu style" : @"%lu styles"), (unsigned long)self.styleCount];
     } else {
-        SGFillCell(cell, SGL(@"Add a font file"), nil, SGAccentMark(), nil);
-        cell.selectionStyle = UITableViewCellSelectionStyleDefault;
-        cell.accessibilityTraits = UIAccessibilityTraitButton;
+        SGFillActionCell(cell, SGL(@"Add a font file"), nil, NO);
         return cell;
     }
     SGFillCell(cell, title, subtitle, nil, nil);
