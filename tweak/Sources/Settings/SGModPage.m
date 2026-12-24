@@ -174,24 +174,39 @@ SGModRow *SGPickRow(NSString *title, NSString *subtitle, NSString *key, NSArray<
 #pragma mark - the color sheet
 
 // Holds the picker's callback for as long as the sheet is up: the checkmark is the one way a color is stored.
-@interface SGColorSheet : NSObject
+// The sheet itself is held too, until it is closed: iOS dismisses it while the eyedropper is out, keeps no hold on it, and
+// presents it again after, which throws once it is gone.
+@interface SGColorSheet : NSObject <UIAdaptivePresentationControllerDelegate>
+@property (nonatomic, strong) UINavigationController *nav;
 @property (nonatomic, weak) UIColorPickerViewController *picker;
 @property (nonatomic, copy) void (^picked)(NSInteger rgb);
 @end
 
+static SGColorSheet *sg_colorSheet;
+
 @implementation SGColorSheet
+
+- (void)close {
+    [self.nav dismissViewControllerAnimated:YES completion:nil];
+    if (sg_colorSheet == self) sg_colorSheet = nil;
+}
+
+// Swiped down. The eyedropper's dismissal does not come here.
+- (void)presentationControllerDidDismiss:(UIPresentationController *)presentation {
+    if (sg_colorSheet == self) sg_colorSheet = nil;
+}
 
 - (void)confirm {
     CGFloat r = 0, g = 0, b = 0, a = 0;
     [self.picker.selectedColor getRed:&r green:&g blue:&b alpha:&a];
     NSInteger rgb = (lround(MIN(1, MAX(0, r)) * 255) << 16) | (lround(MIN(1, MAX(0, g)) * 255) << 8) | lround(MIN(1, MAX(0, b)) * 255);
     void (^picked)(NSInteger rgb) = self.picked;
-    [self.picker.navigationController dismissViewControllerAnimated:YES completion:nil];
+    [self close];
     if (picked) picked(rgb);
 }
 
 - (void)cancel {
-    [self.picker.navigationController dismissViewControllerAnimated:YES completion:nil];
+    [self close];
 }
 
 @end
@@ -230,7 +245,9 @@ void SGPickColor(NSString *title, NSInteger initial, void (^picked)(NSInteger rg
     // As tall as the picker: at full height the system draws a sheet solid.
     nav.sheetPresentationController.detents = @[[UISheetPresentationControllerDetent customDetentWithIdentifier:@"color"
         resolver:^CGFloat(id<UISheetPresentationControllerDetentResolutionContext> context) { return MIN(620, context.maximumDetentValue); }]];
-    objc_setAssociatedObject(nav, @selector(confirm), sheet, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    nav.presentationController.delegate = sheet;
+    sheet.nav = nav;
+    sg_colorSheet = sheet;
     [SGTopController() presentViewController:nav animated:YES completion:nil];
 }
 
