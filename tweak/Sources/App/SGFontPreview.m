@@ -191,15 +191,17 @@ static NSString *artistsOf(SPTPlayerTrack *track, NSString *first) {
 #pragma mark - the songs
 
 - (void)playerStateDidChange:(SPTPlayerState *)state {
-    if (self.window) [self reload];
+    if (self.window) [self reload:NO];
 }
 
 - (void)didMoveToWindow {
     [super didMoveToWindow];
-    if (self.window) [self reload];
+    if (self.window) [self reload:YES];
 }
 
-- (void)reload {
+// The song heard before the current one comes from the whole listening log, so only when the song is another one or the
+// card has just come on screen; a pause or a resume leaves it, and its cover, as they are.
+- (void)reload:(BOOL)appeared {
     SGShownTrack *now = SGShownTrackNow();
     SPTPlayerState *state = SGPlayerState();
     BOOL playing = now.current && !state.isPaused;
@@ -222,15 +224,23 @@ static NSString *artistsOf(SPTPlayerTrack *track, NSString *first) {
     NSString *uri = current.uri;
     if (now) SGShownTrackArtwork(now, ^(UIImage *image) { [weakSelf showCurrent:image of:uri]; });
     if (!same) [self showSecond:[SGFontPreviewSong song:@"" title:@"Paper Planes at Dawn" artist:@"The Quiet Rooms"]];
-    [SGListeningLog() read:^(NSArray<SGPlay *> *plays) {
-        SGPlay *latest = nil;
-        for (SGPlay *play in plays) {
-            if (play.title.length && play.end > latest.end && ![play.uri isEqualToString:uri] && ![play.title isEqualToString:current.title]) latest = play;
-        }
-        SGFontPreview *preview = weakSelf;
-        if (latest && [preview->_shownURI isEqualToString:uri]) [preview showSecond:[SGFontPreviewSong song:latest.uri title:latest.title artist:latest.artist]];
-    }];
+    if (!same || appeared) [self readSecond:current];
     [self setNeedsLayout];
+}
+
+- (void)readSecond:(SGFontPreviewSong *)current {
+    __weak SGFontPreview *weakSelf = self;
+    // After this pass: the recorder observes the player too, and may put the song that just ended in the log later in it.
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [SGListeningLog() read:^(NSArray<SGPlay *> *plays) {
+            SGPlay *latest = nil;
+            for (SGPlay *play in plays) {
+                if (play.title.length && play.end > latest.end && ![play.uri isEqualToString:current.uri] && ![play.title isEqualToString:current.title]) latest = play;
+            }
+            SGFontPreview *preview = weakSelf;
+            if (latest && [preview->_shownURI isEqualToString:current.uri]) [preview showSecond:[SGFontPreviewSong song:latest.uri title:latest.title artist:latest.artist]];
+        }];
+    });
 }
 
 - (void)showCurrent:(UIImage *)cover of:(NSString *)uri {
