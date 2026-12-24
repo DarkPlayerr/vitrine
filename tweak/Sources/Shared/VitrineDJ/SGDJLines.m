@@ -34,6 +34,10 @@ static const Line kSet[] = {
     {SGDJFactSaved, @"Here are some of your Liked Songs."},
     {SGDJFactSaved, @"You liked all of these."},
     {SGDJFactSaved, @"Let's play some songs you liked."},
+    {SGDJFactFind, @"Let's start with one I played you before."},
+    {SGDJFactFind, @"I played you this first one before. After it, songs you know."},
+    {SGDJFactFind, @"One from an earlier set first, then songs you know."},
+    {SGDJFactFind, @"You heard this first one from me before. The rest you know."},
     {SGDJFactNew, @"Time for something new."},
     {SGDJFactNew, @"Here are some you may not have heard yet."},
     {SGDJFactNew, @"Let's find you something new."},
@@ -80,6 +84,9 @@ static const Line kSet[] = {
     {SGDJFactLiked, @"You liked {seed}, so here's more like it."},
     {SGDJFactLiked, @"Since you liked {seed}, try these."},
     {SGDJFactLiked, @"I saw you liked {seed}. Here's more of that."},
+    {SGDJFactEnded, @"That was {seed}. Here's more like it."},
+    {SGDJFactEnded, @"That was {seed}, and these go well with it."},
+    {SGDJFactEnded, @"You just heard {seed}. Let's stay with that sound."},
     {SGDJFactBest, @"Here are some of the best {genre} songs of {year}."},
     {SGDJFactBest, @"Let's look back at the {genre} songs of {year}."},
     {SGDJFactBest, @"These {genre} songs stood out in {year}."},
@@ -247,7 +254,7 @@ SGDJFacts SGDJFactsOf(SGDJSource *source, BOOL asked, NSString *song, NSSet<NSSt
     }
     if (source.cause && source.seedName) {
         names[@"seed"] = source.seedName;
-        return source.cause == SGDJCauseLiked ? SGDJFactLiked : SGDJFactQueued;
+        return source.cause == SGDJCauseLiked ? SGDJFactLiked : source.cause == SGDJCauseEnded ? SGDJFactEnded : SGDJFactQueued;
     }
     NSString *topic = SGDJTopic(source.about, source.name), *seed = source.seedName;
     SGDJFacts facts = 0;
@@ -305,7 +312,7 @@ NSString *SGDJReason(SGDJSource *source, BOOL asked, NSMutableDictionary<NSStrin
     if (asked && source.kind == SGDJKindNew) return @"You asked for something new";
     if (asked && source.kind == SGDJKindFamiliar) return @"You asked for songs you know";
     if (asked && source.kind == SGDJKindPopular) return @"You asked for what is popular";
-    if (source.cause && source.seedName) return source.cause == SGDJCauseLiked ? @"Because you liked {seed}" : @"Because you queued {seed}";
+    if (source.cause && source.cause != SGDJCauseEnded && source.seedName) return source.cause == SGDJCauseLiked ? @"Because you liked {seed}" : @"Because you queued {seed}";
     if ([source.uri isEqualToString:SGDJTasters]) return @"Finding out what you're in the mood for";
     if ([source.uri isEqualToString:SGDJMostPlayed]) return @"Songs you played the most lately";
     if ([source.uri isEqualToString:SGDJThrowback]) return @"Songs you used to play a lot";
