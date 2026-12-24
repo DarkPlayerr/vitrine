@@ -60,11 +60,11 @@ SGModRow *SGLockScreenTranslationRow(void) {
 }
 
 SGModRow *SGLyricsTranslationLanguageRow(void) {
-    SGModRow *row = SGChoiceRow(@"Translation language", nil, SGKeyLyricsTranslationLanguage, SGLyricsTranslationLanguageNames(), 0);
-    row.choiceFooter = @"A language brings Musixmatch's community translations to lyrics that have none, "
-                       @"which sends Musixmatch each song's ID. Any shows the first translation the lyrics come with. "
-                       @"It is also the language the lyrics' translate menu translates into, offered only for songs in another one; "
-                       @"with Any, the iPhone's own language.";
+    SGModRow *row = SGPickRow(@"Translation language", nil, SGKeyLyricsTranslationLanguage, SGLyricsTranslationLanguageNames(), 0);
+    row.info = @"A language brings Musixmatch's community translations to lyrics that have none, "
+               @"which sends Musixmatch each song's ID. Any shows the first translation the lyrics come with. "
+               @"It is also the language the lyrics' translate menu translates into, offered only for songs in another one; "
+               @"with Any, the iPhone's own language.";
     __block NSInteger before = 0;
     row.willChange = ^{ before = SGInt(SGKeyLyricsTranslationLanguage, 0); };
     row.chosen = ^(NSInteger index) { if (index != before) SGLyricsTranslationLanguageChanged(); };

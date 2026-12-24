@@ -44,13 +44,17 @@ static NSString *titleOf(NSString *uri) {
     return self;
 }
 
-- (void)viewDidLoad {
-    [super viewDidLoad];
-    _footer = SGNote(@"Import for current track links an .lrc or .ttml file to the song playing, whatever its tags say, "
+static NSString *importInfo(void) {
+    return SGL(@"Import for current track links an .lrc or .ttml file to the song playing, whatever its tags say, "
                       "and its lyrics come before every source's and Spotify's own. "
                       "Import lyrics… keeps a file for any track whose title and artist match its [ti:] and [ar:] tags, "
                       "a TTML file's musicName and artists, or its name as \"Artist - Title\"; a TTML file whose "
                       "spotifyId names a track is that track's. Swipe left on a file to delete it.");
+}
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    _footer = SGNote(@"Import for current track comes before every source. Swipe left on a file to delete it.");
     self.tableView.tableFooterView = _footer;
 }
 
@@ -99,6 +103,8 @@ static NSString *titleOf(NSString *uri) {
         UITableViewCell *cell = SGDequeueCell(table, @"import");
         if (path.row == SGLRCImportByName) {
             SGFillActionCell(cell, SGL(@"Import lyrics…"), SGL(@"Matched by title and artist"), NO);
+            __weak typeof(self) weakSelf = self;
+            cell.accessoryView = SGWithInfo(nil, ^{ if (weakSelf) SGShowNotice(weakSelf, SGL(@"Imported lyrics"), importInfo()); });
         } else {
             NSString *uri = playingTrack();
             NSString *title = titleOf(uri) ?: SGL(@"The song playing");

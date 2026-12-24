@@ -123,13 +123,13 @@ UIViewController *SGAppearancePage(void) {
     NSMutableArray<SGModRow *> *everywhere = [NSMutableArray arrayWithArray:SGAppFontRows()];
     SGModRow *icon = SGAppIconRow();
     if (icon) [everywhere addObject:icon];
-    [everywhere addObject:SGRWithLooks(SGAIBadgesRow(), SGRMiniatureArtists, SGRMiniatureAIBadge)];
     NSMutableArray<SGModSection *> *sections = [@[
         SGSection(nil, SGRedesignedUIStored() ? SGRAppearanceRows() : SGNativeAppearanceRows()),
     ] mutableCopy];
     SGModSection *glass = SGRedesignedUIStored() ? SGRGlassSection() : nil;
     if (glass) [sections addObject:glass];
     [sections addObject:SGSection(nil, everywhere)];
+    [sections addObject:SGSection(nil, @[SGRWithLooks(SGAIBadgesRow(), SGRMiniatureArtists, SGRMiniatureAIBadge)])];
     return [[SGModPage alloc] initWithTitle:@"Appearance" intro:SGRestartNote sections:sections footer:nil];
 }
 
@@ -233,12 +233,12 @@ UIViewController *SGPlayerSettingsPage(void) {
     SGModRow *video = SGNeedsRestart(SGShownRow(@"Switch to video", @"The chip over the title of a song with a music video", SGKeyHideVideoSwitch));
     // Spotify's own, under either look: a tap on the cover opens it full screen, where it turns a little with the phone.
     SGModRow *tilt = SGAppliesAtOnce(SGFormerly(SGShownRow(@"Tap the cover for full screen", @"Not while Double tap the player is on", SGKeyHideFullScreenCover), @"Full screen cover"));
-    SGModSection *lossless = SGNotedSection(@"Lossless", @[
-        SGNeedsRestart(SGOptionRow(@"Lossless files", @"Your own FLACs in place of Spotify's stream", SGKeyLossless)),
-    ], @"Put FLAC or ALAC files in Files › Spotify › Lossless. A file plays when its title and length match the song "
+    SGModRow *files = SGNeedsRestart(SGOptionRow(@"Lossless files", @"Your own FLACs in place of Spotify's stream", SGKeyLossless));
+    files.info = @"Put FLAC or ALAC files in Files › Spotify › Lossless. A file plays when its title and length match the song "
        @"and its sound matches what Spotify plays, from about 4 s after the song starts or you seek. Spotify still "
        @"streams its own copy, at its lowest quality while the next song has a file. Karaoke, Stage once it changes "
-       @"the song, and speeds other than 1x keep Spotify's sound.");
+       @"the song, and speeds other than 1x keep Spotify's sound.";
+    SGModSection *lossless = SGNotedSection(@"Lossless", @[files], @"Put FLAC or ALAC files in Files › Spotify › Lossless.");
 
     // The redesign's page leads with a card of its player and the background's control, the background's
     // rows, the controls and the Mini player section among these.

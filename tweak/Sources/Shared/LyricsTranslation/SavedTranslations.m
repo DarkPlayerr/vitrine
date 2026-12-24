@@ -217,7 +217,7 @@ static NSString *summary(void) {
 }
 
 SGModRow *SGSavedTranslationsRow(void) {
-    SGModRow *row = SGStatActionRow(@"Delete saved translations…", @"Songs translated on this iPhone or by an AI translator come back translated",
+    SGModRow *row = SGStatActionRow(@"Delete saved translations", @"Songs translated on this iPhone or by an AI translator come back translated",
                            ^NSString *{ return summary(); }, ^{
         if (!files(folder()).count) return;
         UIAlertController *alert = [UIAlertController alertControllerWithTitle:SGL(@"Delete saved translations?")

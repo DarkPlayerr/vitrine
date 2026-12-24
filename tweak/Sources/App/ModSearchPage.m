@@ -4,6 +4,8 @@
 #import "Settings/SGRestartBar.h"
 #import "Redesigned/Kit/SGRGlass.h"
 #import "Redesigned/NowPlayingBar/NowPlayingBar.h"
+#import "Redesigned/Navbar/Navbar.h"
+#import "Native/NowPlayingBar/NowPlayingBar.h"
 
 static const CGFloat kBarHeight = 48, kBarGap = 8, kCloseGap = 10, kBarWidest = 480;
 static char kCapsulePane, kCapsuleDim, kClosePane, kCloseDim;
@@ -417,8 +419,8 @@ static SGModSearchEntry *renamedEntry(NSArray<SGModSearchEntry *> *catalog, NSAr
     [_bar layoutIfNeeded];
 }
 
-// As wide as the player above the tab bar, also while that is in the minimized bar's row, or as the cards where there is
-// no such player: the native look, a phone on its side. An iPad's and an open iPhone Duo's page places it itself.
+// As wide as the player above the tab bar, Spotify's or the redesign's, or as the whole row while the minimized tab bar has
+// it, or as the cards where there is no such player: nothing playing yet, a phone on its side. An iPad's and an open iPhone Duo's page places it itself.
 // `x` is its left end.
 - (CGFloat)searchWidthIn:(UIView *)host left:(CGFloat *)x {
     CGFloat span;
@@ -432,7 +434,8 @@ static SGModSearchEntry *renamedEntry(NSArray<SGModSearchEntry *> *catalog, NSAr
     CGFloat width = host.bounds.size.width;
     if (host.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassCompact
         && host.traitCollection.verticalSizeClass != UIUserInterfaceSizeClassCompact) {
-        CGRect row = SGRNowPlayingRowIn(host);
+        CGRect row = SGNativeUI() ? SGNowPlayingCardFrameIn(host) : SGRTabBarMinimizedRow(host);
+        if (CGRectIsNull(row) && SGRedesignedUI()) row = SGRNowPlayingRowIn(host);
         if (!CGRectIsNull(row)) {
             _playerWidth = CGRectGetWidth(row);
             _playerHost = width;

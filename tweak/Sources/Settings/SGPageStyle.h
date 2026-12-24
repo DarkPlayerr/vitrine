@@ -46,6 +46,20 @@ UIImageView *SGOutsideArrow(void);
 UIView *SGValueAndChevron(NSString *value);
 // The same at the end of a cell SGFillCell filled; at the accessibility text sizes the value goes under the title.
 void SGEndWithValue(UITableViewCell *cell, NSString *value);
+// A value picked in place: the value in gray before the up and down arrows, the menu opening on the first touch and anchored
+// to the button. `title` is the row's, for VoiceOver. At the accessibility sizes the button is the arrows alone, and
+// SGEndWithMenu puts the value under the title; `end` is that button, or a view that holds it.
+UIButton *SGMenuButton(NSString *title, NSString *value, NSArray<UIMenuElement *> *items);
+void SGEndWithMenu(UITableViewCell *cell, UIView *end, NSString *value);
+// `end` with an ⓘ to its left, in a subtitle's gray, its touch target reaching up to `end`; and that end again.
+UIView *SGWithInfo(UIView *end, void (^tapped)(void));
+UIView *SGEndWithoutInfo(UIView *end);
+// A sheet of the mod's on the system's Liquid Glass, called before it is presented: its pages (SGPage) are clear with
+// translucent cards. The system draws a sheet at full height solid. Below iOS 26 the pages keep their black.
+void SGGlassSheet(UINavigationController *sheet);
+BOOL SGOnGlassSheet(UIViewController *page);
+// What a row waiting on a switch fades to, about the strength of the system's tertiary label.
+static const CGFloat SGWaitingAlpha = 0.4;
 void SGSetEndAlpha(UITableViewCell *cell, CGFloat alpha);   // of its accessory view, which the cell sets back to 1 by itself
 // The line under a row, from `start` (its title) to where the system ends it. SGFillCell sets it for its own rows.
 void SGSeparatorFrom(UITableViewCell *cell, CGFloat start);

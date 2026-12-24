@@ -199,7 +199,8 @@ static const CGFloat kSide = 24, kGap = 20;
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
-    self.view.backgroundColor = SGCardBackground();
+    // iOS 26 gives a sheet its own glass.
+    if (@available(iOS 26.0, *)) {} else self.view.backgroundColor = SGCardBackground();
     _scroll = [[UIScrollView alloc] initWithFrame:self.view.bounds];
     _scroll.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     _scroll.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;

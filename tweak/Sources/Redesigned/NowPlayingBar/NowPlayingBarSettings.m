@@ -75,7 +75,7 @@ NSArray<SGModRow *> *SGRNowPlayingBarRows(void) {
         connect,
         inlineConnect,
         // Spotify's own flag for the bar's save button, forced off: Spotify leaves the button out.
-        SGKillRow(@"Hide the like button", @"ios-feature-nowplayingbar.add_button"),
+        SGFormerly(SGShownFlagRow(@"Like button", @"ios-feature-nowplayingbar.add_button"), @"Hide the like button"),
     ]];
     return rows;
 }

@@ -1774,7 +1774,7 @@ static NSArray<NSString *> *modelMenu(const SGAIProvider *p) {
     return [names arrayByAddingObject:@"Other…"];
 }
 
-// The prompt in a sheet: the checkmark stores it, Default puts Vitrine's back in the field. Stored equal to the
+// The prompt in a sheet: the checkmark stores it, Reset to default in the ⋯ menu puts Vitrine's back in the field. Stored equal to the
 // default, or empty, it is removed, so a later change to the default reaches it.
 @interface SGPromptEditor : UIViewController
 - (instancetype)initWithBatch:(BOOL)batch;
@@ -1794,7 +1794,7 @@ static NSArray<NSString *> *modelMenu(const SGAIProvider *p) {
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.title = SGL(_batch ? @"Batch prompt" : @"Translation prompt");
-    self.view.backgroundColor = UIColor.systemGroupedBackgroundColor;
+    self.view.backgroundColor = SGOnGlassSheet(self) ? UIColor.clearColor : UIColor.systemGroupedBackgroundColor;
     _text = [UITextView new];
     _text.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
     _text.adjustsFontForContentSizeCategory = YES;
@@ -1812,7 +1812,7 @@ static NSArray<NSString *> *modelMenu(const SGAIProvider *p) {
                          @"told the shape of its answer, and the song's lines follow as a JSON array.");
     note.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
     note.adjustsFontForContentSizeCategory = YES;
-    note.textColor = UIColor.secondaryLabelColor;
+    note.textColor = [UIColor colorWithWhite:1 alpha:0.85];   // the sheet is dark, and secondary gray fades into its glass
     note.numberOfLines = 0;
     note.translatesAutoresizingMaskIntoConstraints = NO;
     [self.view addSubview:note];
@@ -1827,18 +1827,20 @@ static NSArray<NSString *> *modelMenu(const SGAIProvider *p) {
         [_text.bottomAnchor constraintEqualToAnchor:self.view.keyboardLayoutGuide.topAnchor],
     ]];
     UIBarButtonItem *close = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemClose target:self action:@selector(close)];
-    self.navigationItem.leftBarButtonItems = _batch ? @[close] : @[close, [self styleItem]];
+    self.navigationItem.leftBarButtonItem = close;
     // Plain: Spotify's white tint fills a Done item's glass and hides its glyph.
     UIBarButtonItem *done = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"checkmark"] style:UIBarButtonItemStylePlain target:self action:@selector(save)];
     done.accessibilityLabel = SGL(@"Save");
-    UIBarButtonItem *reset = [[UIBarButtonItem alloc] initWithTitle:SGL(@"Default") style:UIBarButtonItemStylePlain target:self action:@selector(reset)];
-    self.navigationItem.rightBarButtonItems = @[done, reset];
+    // One menu beside it: two words more in the bar would leave the title no room.
+    self.navigationItem.rightBarButtonItems = @[done, [self moreItem]];
 }
 
-// The song prompt's styles, each filling the field with its text for the user to save or edit further. Built
-// as the menu opens, so the style the field reads as now is the one checked.
-- (UIBarButtonItem *)styleItem {
+// Reset to default and, for the song prompt, its styles, each filling the field with its text for the user to save or
+// edit further. Built as the menu opens, so the style the field reads as now is the one checked.
+- (UIBarButtonItem *)moreItem {
     __weak SGPromptEditor *weakSelf = self;
+    UIAction *reset = [UIAction actionWithTitle:SGL(@"Reset to default") image:[UIImage systemImageNamed:@"arrow.counterclockwise"] identifier:nil
+                                        handler:^(UIAction *action) { [weakSelf reset]; }];
     UIDeferredMenuElement *styles = [UIDeferredMenuElement elementWithUncachedProvider:^(void (^completion)(NSArray<UIMenuElement *> *)) {
         SGPromptEditor *editor = weakSelf;
         if (!editor) {
@@ -1858,7 +1860,10 @@ static NSArray<NSString *> *modelMenu(const SGAIProvider *p) {
         }
         completion(items);
     }];
-    return [[UIBarButtonItem alloc] initWithTitle:SGL(@"Style") menu:[UIMenu menuWithChildren:@[styles]]];
+    UIMenu *style = [UIMenu menuWithTitle:SGL(@"Style") image:nil identifier:nil options:UIMenuOptionsDisplayInline children:@[styles]];
+    UIBarButtonItem *more = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"ellipsis"] menu:[UIMenu menuWithChildren:_batch ? @[reset] : @[style, reset]]];
+    more.accessibilityLabel = SGL(@"More");
+    return more;
 }
 
 - (void)close {
@@ -1968,6 +1973,17 @@ NSArray<SGModSection *> *SGAIKeySections(BOOL translators) {
     return sections;
 }
 
+// At half height, on glass, to read; a drag or the keyboard brings the whole height to write in.
+static void presentPromptEditor(UINavigationController *nav) {
+    nav.modalPresentationStyle = UIModalPresentationPageSheet;
+    SGPresentDark(nav);
+    SGGlassSheet(nav);
+    UISheetPresentationController *sheet = nav.sheetPresentationController;
+    sheet.detents = @[UISheetPresentationControllerDetent.mediumDetent, UISheetPresentationControllerDetent.largeDetent];
+    sheet.prefersGrabberVisible = YES;
+    [SGTopController() presentViewController:nav animated:YES completion:nil];
+}
+
 NSArray<SGModRow *> *SGAITranslatorRows(void) {
     NSMutableArray<NSString *> *names = [NSMutableArray array];
     for (NSUInteger i = 0; i < kProviderCount; i++) [names addObject:kProviders[i].name];
@@ -1982,9 +1998,7 @@ NSArray<SGModRow *> *SGAITranslatorRows(void) {
     SGModRow *prompt = SGStatActionRow(@"Translation prompt", @"What the AI translator is told to do with a song's lines",
                                        ^NSString *{ return storedString(SGKeyAIPrompt) ? @"Edited" : @"Default"; }, ^{
         UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:[SGPromptEditor new]];
-        nav.modalPresentationStyle = UIModalPresentationPageSheet;
-        SGPresentDark(nav);
-        [SGTopController() presentViewController:nav animated:YES completion:nil];
+        presentPromptEditor(nav);
     });
     prompt.visible = aiChosen;
     prompt.actionStyle = SGActionStyleEdit;
@@ -2003,9 +2017,7 @@ NSArray<SGModRow *> *SGAITranslatorRows(void) {
     SGModRow *batchPromptRow = SGStatActionRow(@"Batch prompt", @"Prompt used when translating multiple songs at once",
                                                ^NSString *{ return storedString(SGKeyLyricsBatchPrompt) ? @"Edited" : @"Default"; }, ^{
         UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:[[SGPromptEditor alloc] initWithBatch:YES]];
-        nav.modalPresentationStyle = UIModalPresentationPageSheet;
-        SGPresentDark(nav);
-        [SGTopController() presentViewController:nav animated:YES completion:nil];
+        presentPromptEditor(nav);
     });
     batchPromptRow.visible = aiChosen;
     batchPromptRow.actionStyle = SGActionStyleEdit;

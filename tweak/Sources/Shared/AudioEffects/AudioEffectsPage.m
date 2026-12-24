@@ -142,6 +142,11 @@ static NSString *graphicEqSummary(void) {
     return flat ? SGL(@"Flat") : [NSString stringWithFormat:SGL(@"%lu points"), (unsigned long)points];
 }
 
+// Under the Effects switch. Off says nothing the switch does not.
+static NSString *statusLine(void) {
+    return SGDSPSwitch(SGKeyDSP) ? SGDSPStatus() : nil;
+}
+
 // Under Output control: when it works, and that two of its rows are the output's own.
 static NSString *outputNote(void) {
     return SGL(@"Gain, balance and limiter, while Effects is on. The balance and the preset belong to the output playing now.");
@@ -289,6 +294,8 @@ static UIFont *tabular(UIFont *font) {
 // The title and the value over a slider in the accent color, storing each step as the thumb reaches it.
 @interface SGDSPSliderCell : UITableViewCell
 - (void)showRow:(SGDSPRow *)row;
+// After -showRow:, dimmed and still while the page's Effects switch is off.
+- (void)showWaiting:(BOOL)waiting;
 @end
 
 static const CGFloat kNeutralDot = 4;
@@ -351,6 +358,12 @@ static BOOL marksNeutral(SGDSPRange range) {
     [self showValue];
 }
 
+- (void)showWaiting:(BOOL)waiting {
+    self.contentView.alpha = waiting ? SGWaitingAlpha : 1;
+    if (waiting) _slider.enabled = NO;
+    _slider.accessibilityHint = waiting ? [NSString stringWithFormat:SGL(@"Turn on %@ first."), SGL(@"Effects")] : nil;
+}
+
 - (void)showValue {
     _value.text = numberText(_row, _shown);
     _slider.accessibilityValue = _value.text;
@@ -397,67 +410,6 @@ static BOOL marksNeutral(SGDSPRange range) {
     [super layoutSubviews];
     self.curve.frame = self.contentView.bounds;
 }
-@end
-
-#pragma mark - a choice's list
-
-// The names a choice picks from, a checkmark against the one set. Unlike Settings' own list it stays
-// open after a pick, so one reverb room after another can be heard before going back.
-@interface SGDSPChoicePage : SGPage
-- (instancetype)initWithRow:(SGDSPRow *)row;
-@end
-
-@implementation SGDSPChoicePage {
-    SGDSPRow *_row;
-}
-
-- (instancetype)initWithRow:(SGDSPRow *)row {
-    if (!(self = [super initWithStyle:UITableViewStyleInsetGrouped])) return nil;
-    self.title = SGL(row.title);
-    _row = row;
-    return self;
-}
-
-- (void)viewDidLayoutSubviews {
-    [super viewDidLayoutSubviews];
-    SGInsetForBars(self.tableView);
-}
-
-- (NSInteger)tableView:(UITableView *)table numberOfRowsInSection:(NSInteger)section {
-    return (NSInteger)_row.names.count;
-}
-
-- (UIView *)tableView:(UITableView *)table viewForHeaderInSection:(NSInteger)section {
-    return nil;
-}
-
-- (CGFloat)tableView:(UITableView *)table heightForHeaderInSection:(NSInteger)section {
-    return SGSectionGap;
-}
-
-- (UIView *)tableView:(UITableView *)table viewForFooterInSection:(NSInteger)section {
-    return nil;
-}
-
-- (CGFloat)tableView:(UITableView *)table heightForFooterInSection:(NSInteger)section {
-    return CGFLOAT_MIN;
-}
-
-- (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)path {
-    UITableViewCell *cell = SGDequeueCell(table, @"choice");
-    SGFillCell(cell, SGL(_row.names[(NSUInteger)path.row]), nil, nil, nil);
-    cell.selectionStyle = UITableViewCellSelectionStyleDefault;
-    SGCheckCell(cell, path.row == choiceIndex(_row), SGAccentMark());
-    return cell;
-}
-
-- (void)tableView:(UITableView *)table didSelectRowAtIndexPath:(NSIndexPath *)path {
-    [table deselectRowAtIndexPath:path animated:YES];
-    if (_row.set) _row.set(path.row);
-    else SGDSPSetNumber(_row.key, path.row);
-    [table reloadRowsAtIndexPaths:table.indexPathsForVisibleRows withRowAnimation:UITableViewRowAnimationNone];
-}
-
 @end
 
 #pragma mark - the page
@@ -650,7 +602,7 @@ static NSInteger headRows(SGDSPEffect *e) { return e.key ? 1 : 0; }
     if (path.section == 0 && path.row == 2) return [self valueCell:table title:SGL(@"Headphones") value:SGDSPHeadphoneSummary()];
     if (path.section == 0) {
         UITableViewCell *cell = SGDequeueCell(table, @"master");
-        [self fillHead:cell title:SGL(@"Effects") subtitle:SGDSPStatus()];
+        [self fillHead:cell title:SGL(@"Effects") subtitle:statusLine()];
         cell.accessoryView = [self switchOn:SGDSPSwitch(SGKeyDSP) action:@selector(masterToggled:) tag:0];
         return cell;
     }
@@ -673,6 +625,9 @@ static NSInteger headRows(SGDSPEffect *e) { return e.key ? 1 : 0; }
             SGDSPSliderCell *cell = [table dequeueReusableCellWithIdentifier:@"slider"] ?: [[SGDSPSliderCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"slider"];
             cell.backgroundColor = SGCardBackground();
             [cell showRow:row];
+            // Output control's sliders do nothing while Effects is off. Its preset stays: one turns Effects on.
+            BOOL waits = [self isOutput:path.section] && !SGDSPSwitch(SGKeyDSP);
+            [cell showWaiting:waits];
             return cell;
         }
         case SGDSPRowCurve: {
@@ -690,7 +645,21 @@ static NSInteger headRows(SGDSPEffect *e) { return e.key ? 1 : 0; }
         case SGDSPRowChoice: {
             NSInteger index = choiceIndex(row);
             NSString *name = index >= 0 && index < (NSInteger)row.names.count ? row.names[(NSUInteger)index] : row.names.firstObject;
-            return [self valueCell:table title:SGL(row.title) value:SGL(name)];
+            UITableViewCell *cell = SGDequeueCell(table, @"choice");
+            [self fillHead:cell title:SGL(row.title) subtitle:nil];
+            NSMutableArray<UIAction *> *items = [NSMutableArray array];
+            __weak typeof(self) weakSelf = self;
+            [row.names enumerateObjectsUsingBlock:^(NSString *each, NSUInteger i, BOOL *stop) {
+                UIAction *item = [UIAction actionWithTitle:SGL(each) image:nil identifier:nil handler:^(UIAction *action) {
+                    if (row.set) row.set((double)i);
+                    else SGDSPSetNumber(row.key, (double)i);
+                    [weakSelf.tableView reloadData];
+                }];
+                if ((NSInteger)i == index) item.state = UIMenuElementStateOn;
+                [items addObject:item];
+            }];
+            SGEndWithMenu(cell, SGMenuButton(SGL(row.title), SGL(name), items), SGL(name));
+            return cell;
         }
         case SGDSPRowPage:
             return [self valueCell:table title:SGL(row.title) value:row.value()];
@@ -731,14 +700,13 @@ static NSInteger headRows(SGDSPEffect *e) { return e.key ? 1 : 0; }
     }
     SGDSPRow *row = [self rowAt:path];
     if (!row) return;
-    if (row.kind == SGDSPRowChoice) [self.navigationController pushViewController:[[SGDSPChoicePage alloc] initWithRow:row] animated:YES];
-    else if (row.kind == SGDSPRowPage) [self.navigationController pushViewController:row.page() animated:YES];
+    if (row.kind == SGDSPRowPage) [self.navigationController pushViewController:row.page() animated:YES];
 }
 
 - (BOOL)tableView:(UITableView *)table shouldHighlightRowAtIndexPath:(NSIndexPath *)path {
     if (path.section == (NSInteger)_effects.count + 1 || (path.section == 0 && path.row > 0)) return YES;
     SGDSPRow *row = [self rowAt:path];
-    return row && (row.kind == SGDSPRowChoice || row.kind == SGDSPRowPage);
+    return row && row.kind == SGDSPRowPage;
 }
 
 #pragma mark - changes
@@ -746,6 +714,12 @@ static NSInteger headRows(SGDSPEffect *e) { return e.key ? 1 : 0; }
 - (void)masterToggled:(UISwitch *)toggle {
     SGDSPSetSwitch(SGKeyDSP, toggle.on);
     [self showStatus];
+    for (UITableViewCell *cell in self.tableView.visibleCells) {
+        NSIndexPath *path = [self.tableView indexPathForCell:cell];
+        if (!path || ![self isOutput:path.section] || ![cell isKindOfClass:SGDSPSliderCell.class]) continue;
+        [(SGDSPSliderCell *)cell showRow:[self rowAt:path]];
+        [UIView animateWithDuration:0.2 animations:^{ [(SGDSPSliderCell *)cell showWaiting:!toggle.on]; }];
+    }
 }
 
 // The effect's rows come in under its switch, or go, rather than the page reloading around them; then the
@@ -799,8 +773,8 @@ static NSInteger headRows(SGDSPEffect *e) { return e.key ? 1 : 0; }
 - (void)showStatus {
     UITableViewCell *cell = [self.tableView cellForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]];
     UIListContentConfiguration *content = (UIListContentConfiguration *)cell.contentConfiguration;
-    NSString *status = SGDSPStatus();
-    if (!content || [content.secondaryText isEqualToString:status]) return;
+    NSString *status = statusLine();
+    if (!content || content.secondaryText == status || [content.secondaryText isEqualToString:status]) return;
     content.secondaryText = status;
     cell.contentConfiguration = content;
     [UIView performWithoutAnimation:^{ [self.tableView performBatchUpdates:nil completion:nil]; }];

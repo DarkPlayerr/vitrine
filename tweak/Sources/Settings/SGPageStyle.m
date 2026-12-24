@@ -326,6 +326,17 @@ const CGFloat SGSectionGap = 20;
 @implementation SGPageCell
 - (void)layoutSubviews {
     [super layoutSubviews];
+    [self placeEnd];
+}
+
+// Measuring a row puts its end back on the system's place, and not every measure is followed by a layout.
+- (CGSize)systemLayoutSizeFittingSize:(CGSize)size withHorizontalFittingPriority:(UILayoutPriority)horizontal verticalFittingPriority:(UILayoutPriority)vertical {
+    CGSize fitting = [super systemLayoutSizeFittingSize:size withHorizontalFittingPriority:horizontal verticalFittingPriority:vertical];
+    [self placeEnd];
+    return fitting;
+}
+
+- (void)placeEnd {
     UIView *end = self.accessoryView;
     if (!end) return;
     if (end.alpha != self.endAlpha) end.alpha = self.endAlpha;
@@ -497,6 +508,80 @@ void SGEndWithValue(UITableViewCell *cell, NSString *value) {
     content.secondaryText = content.secondaryText.length ? [NSString stringWithFormat:@"%@\n%@", value, content.secondaryText] : value;
     cell.contentConfiguration = content;
     cell.accessoryView = SGChevronView();
+}
+
+UIButton *SGMenuButton(NSString *title, NSString *value, NSArray<UIMenuElement *> *items) {
+    UIButtonConfiguration *look = [UIButtonConfiguration plainButtonConfiguration];
+    NSString *shown = SGAccessibilityTextSize() ? nil : value;   // under the title instead
+    look.attributedTitle = shown ? [[NSAttributedString alloc] initWithString:shown attributes:@{NSFontAttributeName: SGTitleFont()}] : nil;
+    look.titleLineBreakMode = NSLineBreakByTruncatingTail;
+    look.image = [UIImage systemImageNamed:@"chevron.up.chevron.down" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:11 weight:UIImageSymbolWeightSemibold]];
+    look.imagePlacement = NSDirectionalRectEdgeTrailing;
+    look.imagePadding = 5;
+    look.baseForegroundColor = SGGrey();
+    look.contentInsets = NSDirectionalEdgeInsetsMake(14, 12, 14, 0);
+    UIButton *button = [UIButton buttonWithConfiguration:look primaryAction:nil];
+    button.menu = [UIMenu menuWithChildren:items];
+    button.showsMenuAsPrimaryAction = YES;
+    button.accessibilityLabel = title;
+    button.accessibilityValue = value;
+    [button sizeToFit];
+    // As much of the row as a value before a chevron takes; the insets and the arrows are the rest.
+    CGFloat most = kValueMaxWidth + 30;
+    if (button.bounds.size.width > most) button.bounds = CGRectMake(0, 0, most, button.bounds.size.height);
+    return button;
+}
+
+void SGEndWithMenu(UITableViewCell *cell, UIView *end, NSString *value) {
+    cell.accessoryView = end;
+    if (!SGAccessibilityTextSize()) return;
+    UIListContentConfiguration *content = (UIListContentConfiguration *)cell.contentConfiguration;
+    content.secondaryText = value;
+    cell.contentConfiguration = content;
+}
+
+// The ⓘ before a row's switch, menu, value or chevron.
+@interface SGInfoBox : UIView
+@property (nonatomic, strong) UIView *end;
+@end
+
+@implementation SGInfoBox
+@end
+
+UIView *SGEndWithoutInfo(UIView *end) {
+    return [end isKindOfClass:SGInfoBox.class] ? ((SGInfoBox *)end).end : end;
+}
+
+UIView *SGWithInfo(UIView *end, void (^tapped)(void)) {
+    static const CGFloat side = 44;   // what it answers a touch in
+    UIButton *info = [UIButton buttonWithType:UIButtonTypeSystem];
+    UIImageSymbolConfiguration *symbol = [UIImageSymbolConfiguration configurationWithPointSize:17 weight:UIImageSymbolWeightRegular];
+    [info setImage:[UIImage systemImageNamed:@"info.circle" withConfiguration:symbol] forState:UIControlStateNormal];
+    info.tintColor = SGGrey();
+    info.accessibilityLabel = SGL(@"About this setting");
+    [info addAction:[UIAction actionWithHandler:^(UIAction *action) { tapped(); }] forControlEvents:UIControlEventTouchUpInside];
+    if ([end isKindOfClass:UISwitch.class]) [end sizeToFit];
+    CGFloat height = MAX(side, end.bounds.size.height);
+    SGInfoBox *box = [[SGInfoBox alloc] initWithFrame:CGRectMake(0, 0, side + end.bounds.size.width, height)];
+    info.frame = CGRectMake(0, (height - side) / 2, side, side);
+    end.frame = CGRectMake(side, (height - end.bounds.size.height) / 2, end.bounds.size.width, end.bounds.size.height);
+    [box addSubview:info];
+    if (end) [box addSubview:end];
+    box.end = end;
+    return box;
+}
+
+static char kGlassSheetKey;
+
+void SGGlassSheet(UINavigationController *sheet) {
+    if (SGBelowiOS26()) return;
+    sheet.view.backgroundColor = UIColor.clearColor;
+    objc_setAssociatedObject(sheet, &kGlassSheetKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+BOOL SGOnGlassSheet(UIViewController *page) {
+    UINavigationController *nav = page.navigationController;
+    return nav && objc_getAssociatedObject(nav, &kGlassSheetKey) != nil;
 }
 
 void SGCheckCell(UITableViewCell *cell, BOOL checked, UIColor *color) {

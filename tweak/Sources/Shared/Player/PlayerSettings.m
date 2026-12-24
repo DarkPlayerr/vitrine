@@ -40,8 +40,8 @@ SGModSection *SGDJSettingsSection(void) {
     SGModRow *button = SGSwitchRow(@"Next DJ Set button", @"Show Next DJ Set beside Edit in the DJ queue", SGKeyDJQueuePickButton);
     button.waitsOn = SGKeyDJQueue;
     button.appliesAtOnce = YES;
-    SGModRow *action = SGChoiceRow(@"Next DJ Set action", @"Choose what the queue button does", SGKeyDJQueueSetMode,
-                                  @[@"Skip to next DJ segment", @"Let DJ pick (request)"], SGDJQueueSetModeSkip);
+    SGModRow *action = SGPickRow(@"Next DJ Set action", @"Choose what the queue button does", SGKeyDJQueueSetMode,
+                                @[@"Skip to next DJ segment", @"Let DJ pick (request)"], SGDJQueueSetModeSkip);
     action.waitsOn = SGKeyDJQueuePickButton;
     action.appliesAtOnce = YES;
     action.choiceNotes = @[@"Skip the remaining tracks and start the next DJ segment without sending a request.",

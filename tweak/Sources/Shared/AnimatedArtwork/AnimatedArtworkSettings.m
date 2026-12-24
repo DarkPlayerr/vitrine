@@ -59,8 +59,8 @@ NSArray *SGLockScreenMotionRows(void) {
                                                 SGKeyLockScreenStar), @"Switch with the star");
         star.visible = ^BOOL { return SGLockScreenArtwork() != SGLockArtworkOff; };
         star.willChange = ^{ SGLockScreenStarWillChange(); };
-        SGModRow *artwork = SGChoiceRow(@"Full-screen artwork", @"Behind the player on the lock screen",
-                                        SGKeyLockScreenArtwork, artworkNames(), SGLockArtworkOff);
+        SGModRow *artwork = SGPickRow(@"Full-screen artwork", @"Behind the player on the lock screen",
+                                      SGKeyLockScreenArtwork, artworkNames(), SGLockArtworkOff);
         artwork.choiceNotes = @[@"", @"The Canvas or Apple Music's animated cover", @"The lyrics a line at a time",
                                 @"The Canvas or animated cover, and the cover over a moving blur of it where a song has neither",
                                 @"The lines over the Canvas or animated cover"];

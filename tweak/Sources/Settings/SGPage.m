@@ -28,6 +28,7 @@ static BOOL sg_pagesConform;
 // the pages built from SGModSection rows. The helpers gate the platform/look.
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
+    if (SGOnGlassSheet(self)) self.tableView.backgroundColor = UIColor.clearColor;
     SGDressPageBar(self);
     SGShowRestartBar(self, YES);
 }
@@ -53,6 +54,11 @@ static BOOL sg_pagesConform;
     // Still on top, it is its tab that goes: Spotify may empty the stack of a hidden tab, which calls no page.
     UIViewController *next = self.navigationController.topViewController;
     if (next == self || ![next isKindOfClass:SGPage.class]) SGShowRestartBar(self, NO);
+}
+
+// The cards let the sheet's glass through.
+- (void)tableView:(UITableView *)table willDisplayCell:(UITableViewCell *)cell forRowAtIndexPath:(NSIndexPath *)path {
+    if (SGOnGlassSheet(self)) cell.backgroundColor = [UIColor colorWithWhite:1 alpha:0.08];
 }
 
 - (void)scrollViewDidScroll:(UIScrollView *)scrollView {

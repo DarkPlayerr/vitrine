@@ -5,7 +5,7 @@
 
 // Grayed out while the gradient is off, and set all the same: it can be made ready before it is turned on.
 static SGModRow *choiceRow(NSString *title, SGHomeChoice choice) {
-    SGModRow *row = SGChoiceRow(title, nil, SGHomeChoiceKey(choice), SGHomeChoiceNames(choice), SGHomeChoiceDefault(choice));
+    SGModRow *row = SGPickRow(title, nil, SGHomeChoiceKey(choice), SGHomeChoiceNames(choice), SGHomeChoiceDefault(choice));
     row.dimsWithout = SGKeyHomeGradient;
     return row;
 }
@@ -25,10 +25,12 @@ UIViewController *SGLibrarySettingsPage(void) {
 }
 
 UIViewController *SGHomeSettingsPage(void) {
+    SGModRow *color = SGHomeGradientColorRow();
+    color.dimsWithout = SGKeyHomeGradient;
     return [[SGModPage alloc] initWithTitle:@"Home" intro:nil sections:SGKnownFlags(@[
         SGSection(nil, @[
             SGFormerly(SGNeedsRestart(SGOptionRow(@"Gradient", nil, SGKeyHomeGradient)), @"Show"),
-            choiceRow(@"Color", SGHomeChoiceTint),
+            color,
             choiceRow(@"Strength", SGHomeChoiceStrength),
             choiceRow(@"Height", SGHomeChoiceHeight),
         ]),

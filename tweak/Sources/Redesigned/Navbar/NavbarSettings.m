@@ -999,8 +999,12 @@ static const CGFloat kLabelsSide = 16 - kPictureRing, kLabelsEdge = 11;   // the
             if (path.row == 1) SGFillCell(cell, SGL(@"Start page"), nil, nil, nil);
             else if (path.row == 2) SGFillCell(cell, SGL(@"Double tap and hold"), SGL(@"On the tabs and the mini player"), nil, nil);
             else SGFillCell(cell, SGL(@"Split tabs"), SGL(@"Place chosen tabs apart on the right"), nil, nil);
-            if (path.row == 1) SGEndWithValue(cell, SGStartPageName(SGRNavbarShownTabs()));
-            else cell.accessoryView = SGChevronView();
+            if (path.row == 1) {
+                __weak typeof(self) weakSelf = self;
+                SGEndWithStartPageMenu(cell, SGRNavbarShownTabs(), ^{ [weakSelf.tableView reloadData]; });
+                break;
+            }
+            cell.accessoryView = SGChevronView();
             cell.selectionStyle = UITableViewCellSelectionStyleDefault;
             break;
     }
@@ -1073,8 +1077,8 @@ static const CGFloat kLabelsSide = 16 - kPictureRing, kLabelsEdge = 11;   // the
             break;
         }
         case SGRNavbarSectionSplit:
+            if (path.row == 1) return;
             [self.navigationController pushViewController:path.row == 0 ? [SGRSplitTabsPage new]
-                : path.row == 1 ? SGStartPageSettingsPage(SGRNavbarShownTabs())
                 : SGTapActionsSettingsPage(SGRNavbarShownTabs(), ^{ SGRRefreshTabBar(); }) animated:YES];
             break;
     }

@@ -68,13 +68,12 @@ typedef NS_ENUM(NSInteger, SGActionStyle) {
 // counts. Whatever else writes such a setting (a menu row's block, a page of its own) calls SGRestartWillChange itself.
 @property (nonatomic) BOOL needsRestart;
 @property (nonatomic) BOOL appliesAtOnce;
-// Runs just before a switch row or a choice row stores a pick, for a setting that applies at once but for a part of it
+// Runs just before a switch row or a menu row stores a pick, for a setting that applies at once but for a part of it
 // read at launch: it calls SGRestartWillChange with that part, so only a change to that part counts.
 @property (nonatomic, copy) void (^willChange)(void);
-// A choice row's: a line under each name in its list, in the same order, and what runs once one is stored.
+// A menu row's: a line under each name in its menu, in the same order, and what runs once one is stored.
 // A picture row shows the picked one's under its cards, in the room of the longest, so a pick moves no row.
 @property (nonatomic, copy) NSArray<NSString *> *choiceNotes;
-@property (nonatomic, copy) NSString *choiceFooter;   // under a choice row's list
 @property (nonatomic, copy) void (^chosen)(NSInteger index);
 // A slider row's (SGSliderRow): its range and step, and the blocks that read its number, store one and
 // write one out.
@@ -151,6 +150,8 @@ typedef NS_ENUM(NSInteger, SGActionStyle) {
 // too where it is much more than half the room between the bars (landscape, a small screen, a large text size), and while
 // VoiceOver or Switch Control moves through the rows, which would stop behind it.
 - (void)leadWithPreview:(UIView *)preview below:(NSArray<UIView *> *)below;
+// Whether the preview has the room to stay, asked on every layout pass. A page whose preview always scrolls away answers NO.
+- (BOOL)previewStays;
 // Rings what a row just changed in the preview, for a moment: `part` is asked for its view once the change is drawn, and
 // may answer nil. Another call before then takes its place.
 - (void)ringInPreview:(UIView *(^)(void))part;
@@ -187,9 +188,6 @@ SGModRow *SGWarningRow(NSString *title, NSString *subtitle, void (^action)(void)
 SGModRow *SGPageRow(NSString *title, UIViewController *(^page)(void));
 // A side-effect-free SGModPage factory that may also be used to read its setting descriptors.
 SGModRow *SGIndexedPageRow(NSString *title, UIViewController *(^page)(void));
-// A setting picked from a list of names, stored under `key` as the index into it: the row reads the
-// name of the current one out and opens a list of them, a checkmark against that one.
-SGModRow *SGChoiceRow(NSString *title, NSString *subtitle, NSString *key, NSArray<NSString *> *choices, NSInteger fallback);
 // A number on a slider under the row's title, written out by `format` on the right: the thumb snaps to
 // `step` and each step is stored through `set` as the thumb reaches it, so a setting applying as it
 // changes applies while it is dragged. `subtitle` may be nil.
@@ -207,7 +205,7 @@ SGModRow *SGPictureRow(NSString *title, NSArray<NSString *> *choices, NSInteger 
 // lists `choices`, a checkmark against the one `value` reads, and picking one runs `chosen` with its index,
 // after which the page reads every row again.
 SGModRow *SGMenuRow(NSString *title, NSArray<NSString *> *choices, NSString *(^value)(void), void (^chosen)(NSInteger index));
-// A choice row whose list is short enough to open in place: `choices` in a pull-down menu, each over its `choiceNotes`
+// A setting picked from a list of names, stored under `key` as the index into it: `choices` in a pull-down menu, each over its `choiceNotes`
 // line, the index stored under `key`. It takes `chosen`, `willChange` and SGNeedsRestart as a choice row does.
 SGModRow *SGPickRow(NSString *title, NSString *subtitle, NSString *key, NSArray<NSString *> *choices, NSInteger fallback);
 // The system color picker in a page sheet, opaque colors only: the checkmark hands 0xRRGGBB to `picked`,

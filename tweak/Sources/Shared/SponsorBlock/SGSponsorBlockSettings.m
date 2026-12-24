@@ -240,7 +240,7 @@ static UIViewController *sponsorBlockAdvancedPage(void) {
             return value >= SGSponsorBlockPromptDurationInfinite ? SGL(@"Until end") : secondsText(value);
         });
 
-    SGModRow *resetAction = SGWithSymbol(SGFormerly(SGEraseRow(@"Reset SponsorBlock settings…", @"Server, durations, switches, categories and colors", ^{
+    SGModRow *resetAction = SGWithSymbol(SGFormerly(SGEraseRow(@"Reset SponsorBlock settings", @"Server, durations, switches, categories and colors", ^{
         UIAlertController *sheet = [UIAlertController alertControllerWithTitle:SGL(@"Reset what?")
                                                                         message:nil
                                                                  preferredStyle:UIAlertControllerStyleActionSheet];

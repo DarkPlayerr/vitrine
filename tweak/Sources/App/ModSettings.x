@@ -33,6 +33,7 @@
 #import "Shared/LiveActivity/LiveActivity.h"
 #import "Shared/ListeningStats/ListeningStats.h"
 #import "Shared/HeadGestures/HeadGestures.h"
+#import "Shared/VitrineDJ/VitrineDJ.h"
 #import "Shared/Player/PlayerSettings.h"
 #import "Shared/Sing/Sing.h"
 #import "Shared/Haptics/Haptics.h"
@@ -96,12 +97,12 @@ static UIViewController *modSettingsPage(void) {
 
     SGModRow *language = pageRow(@"Settings language", @"globe", SGColorRGB(kLookTile), ^UIViewController *{ return SGLanguagePage(); });
     language.value = ^NSString *{ return SGLanguageSummary(); };
-    [sections addObject:SGNotedSection(@"Look", @[
+    [sections addObject:SGSection(@"Look", @[
         SGRedesignedUIRow(),
         pageRow(@"Appearance", @"paintpalette.fill", SGColorRGB(kLookTile), ^UIViewController *{ return SGAppearancePage(); }),
         pageRow(@"Tab bar", @"rectangle.bottomthird.inset.filled", SGColorRGB(kLookTile), ^UIViewController *{ return SGNavbarPage(); }),
         language,
-    ], @"Off is Spotify's look, with your tweaks on it. Each look keeps its own settings.")];
+    ])];
 
     // Both looks have a Home, Library, Albums and Artists, each with pages of its own; only the stored look's rows show.
     SGModRow *(^screen)(SGModRow *, BOOL (^)(void)) = ^SGModRow *(SGModRow *row, BOOL (^shows)(void)) {
@@ -127,6 +128,8 @@ static UIViewController *modSettingsPage(void) {
     player.value = ^NSString *{ return redesigned() ? SGRPlayerBackgroundNames()[(NSUInteger)SGRPlayerBackground()] : @""; };
     SGModRow *lyrics = pageRow(@"Lyrics", @"quote.bubble.fill", SGColorRGB(kScreensTile), ^UIViewController *{ return SGLyricsSettingsPage(); });
     lyrics.value = ^NSString *{ return redesigned() ? SGRLyricsLookSummary() : @""; };
+    SGModRow *dj = pageRow(@"DJ", @"dot.radiowaves.left.and.right", SGColorRGB(kScreensTile), ^UIViewController *{ return SGDJSettingsPage(); });
+    dj.value = ^NSString *{ return onOrOff(SGFlag(SGKeyVitrineDJ, NO)); };
     [sections addObject:SGSection(@"Screens", @[
         screen(pageRow(@"Home", @"house.fill", SGColorRGB(kScreensTile), ^UIViewController *{ return SGRHomeSettingsPage(); }), redesigned),
         nativeHome,
@@ -140,7 +143,7 @@ static UIViewController *modSettingsPage(void) {
         screen(SGFormerly(pageRow(@"Artists", @"music.mic", SGColorRGB(kScreensTile), ^UIViewController *{ return SGArtistSettingsPage(); }), @"Artist"), native),
         player,
         lyrics,
-        pageRow(@"DJ", @"dot.radiowaves.left.and.right", SGColorRGB(kScreensTile), ^UIViewController *{ return SGDJSettingsPage(); }),
+        dj,
         pageRow(@"Podcasts", @"mic.badge.plus", SGColorRGB(kScreensTile), ^UIViewController *{ return SGPodcastsSettingsPage(); }),
     ])];
 

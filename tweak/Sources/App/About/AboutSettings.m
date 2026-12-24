@@ -68,7 +68,7 @@ static SGModRow *withSymbol(SGModRow *row, NSString *symbol) {
 // rows a build that is already installed has no way of telling its user that anything moved on.
 UIViewController *SGAboutPage(void) {
     SGModRow *reset = withSymbol(SGEraseRow(@"Reset all settings", nil, ^{ confirmReset(); }), @"trash");
-    SGModRow *clearKeys = withSymbol(SGFormerly(SGEraseRow(@"Delete saved keys…", @"API keys and your SponsorBlock ID", ^{ confirmClearKeychain(); }), @"Clear Keychain"), @"key");
+    SGModRow *clearKeys = withSymbol(SGFormerly(SGEraseRow(@"Delete saved keys", @"API keys and your SponsorBlock ID", ^{ confirmClearKeychain(); }), @"Clear Keychain"), @"key");
     NSString *spotify = SGSpotifyVersion();
     if ([SGSpotifyLikelyWorksVersions containsObject:spotify]) spotify = [NSString stringWithFormat:SGL(@"%@, likely works"), spotify];
     else if (![SGSpotifySupportedVersions containsObject:spotify]) spotify = [NSString stringWithFormat:SGL(@"%@, made for %@"), spotify, SGSpotifyMadeFor];

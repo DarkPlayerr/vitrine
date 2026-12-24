@@ -16,7 +16,7 @@ static UIViewController *adFlagsPage(void) {
     return [[SGModPage alloc] initWithTitle:@"Ad and offer flags" intro:SGRestartNote sections:SGKnownFlags(@[
         SGNotedSection(@"Ads", @[
             SGKillRow(@"Block the ad when the app opens", @"ios-feature-adonappopen.enabled"),
-            SGKillRow(@"Block its CTA card", @"ios-feature-adonappopen.cta_card_enabled"),
+            SGFormerly(SGKillRow(@"Block the opening ad's card", @"ios-feature-adonappopen.cta_card_enabled"), @"Block its CTA card"),
         ], @"Locked while Hide ads is on."),
         SGNotedSection(@"Offers", @[
             SGFormerly(SGKillRow(@"Hide the shuffle toggle offer", @"ios-feature-shuffletoggleupsell.is_enabled_pt2"), @"Hide the shuffle toggle upsell"),
@@ -45,13 +45,13 @@ static UIViewController *blockedPage(void) {
     NSMutableArray<SGModRow *> *counts = [NSMutableArray array];
     for (NSString *label in SGAdBlockLabels()) {
         // The counts are stored under the label, so only what the row says follows the switch's name.
-        BOOL offers = [label isEqualToString:@"Upsell services"];
-        SGModRow *row = SGStatRow(offers ? @"Offer services" : label, ^NSString *{
+        NSString *name = [label isEqualToString:@"Upsell services"] ? @"Offer services" : [label isEqualToString:@"Config rewrites"] ? @"Ad settings changed" : label;
+        SGModRow *row = SGStatRow(name, ^NSString *{
             NSUInteger checked = SGAdBlockChecked(label);
             return checked == NSNotFound ? @(SGAdBlockCount(label)).stringValue
                 : [NSString stringWithFormat:SGL(@"%lu of %lu"), (unsigned long)SGAdBlockCount(label), (unsigned long)checked];
         });
-        [counts addObject:offers ? SGFormerly(row, label) : row];
+        [counts addObject:name != label ? SGFormerly(row, label) : row];
     }
     [counts addObject:SGStatRow(@"Total", ^NSString *{
         return @(SGAdBlockCount(nil)).stringValue;

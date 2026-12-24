@@ -448,7 +448,7 @@ static NSString *summary(void) {
 }
 
 SGModRow *SGSavedLyricsRow(void) {
-    SGModRow *row = SGStatActionRow(@"Delete saved lyrics…", @"Songs played before show their lyrics without asking a source",
+    SGModRow *row = SGStatActionRow(@"Delete saved lyrics", @"Songs played before show their lyrics without asking a source",
                            ^NSString *{ return summary(); }, ^{
         if ([summary() isEqualToString:@"None"]) return;
         UIAlertController *alert = [UIAlertController alertControllerWithTitle:SGL(@"Delete saved lyrics?")

@@ -264,6 +264,9 @@ static const CGFloat kCardPadding = 16, kCoverSide = 64;
     [self leadWithPreview:self.showcase below:@[]];
 }
 
+// The card scrolls away with the page, which is long.
+- (BOOL)previewStays { return NO; }
+
 - (CGFloat)layOutHeaderForWidth:(CGFloat)width {
     CGFloat inset = self.tableView.layoutMargins.left;
     CGFloat cardWidth = width - inset - self.tableView.layoutMargins.right;

@@ -125,111 +125,6 @@ SGModRow *SGIndexedPageRow(NSString *title, UIViewController *(^page)(void)) {
     return row;
 }
 
-// The list a choice row opens: the names it was given, each over its note where it has one, a green
-// checkmark against the one set. Picking one writes the index, tells the row, and goes back, where the row
-// it came from reads the new name out and the page it sits on rebuilds around it.
-@interface SGChoicePage : SGPage
-- (instancetype)initWithTitle:(NSString *)title key:(NSString *)key choices:(NSArray<NSString *> *)choices notes:(NSArray<NSString *> *)notes
-                       footer:(NSString *)footer fallback:(NSInteger)fallback chosen:(void (^)(NSInteger index))chosen;
-@property (nonatomic) BOOL needsRestart;
-@property (nonatomic, copy) void (^willChange)(void);
-@end
-
-@implementation SGChoicePage {
-    NSString *_key;
-    NSArray<NSString *> *_choices, *_notes;
-    NSInteger _fallback;
-    void (^_chosen)(NSInteger index);
-    UIView *_footer;
-}
-
-- (instancetype)initWithTitle:(NSString *)title key:(NSString *)key choices:(NSArray<NSString *> *)choices notes:(NSArray<NSString *> *)notes
-                       footer:(NSString *)footer fallback:(NSInteger)fallback chosen:(void (^)(NSInteger index))chosen {
-    if (!(self = [super initWithStyle:UITableViewStyleInsetGrouped])) return nil;
-    self.title = SGL(title);
-    _key = key;
-    _choices = choices;
-    _notes = notes;
-    _fallback = fallback;
-    _chosen = chosen;
-    _footer = footer ? SGNote(footer) : nil;
-    return self;
-}
-
-- (void)viewDidLoad {
-    [super viewDidLoad];
-    self.tableView.tableFooterView = _footer;
-}
-
-- (void)viewWillLayoutSubviews {
-    [super viewWillLayoutSubviews];
-    if (_footer) SGFitNote(self.tableView, _footer, 8, 24);
-}
-
-
-- (void)viewDidLayoutSubviews {
-    [super viewDidLayoutSubviews];
-    SGInsetForBars(self.tableView);
-}
-
-- (NSInteger)tableView:(UITableView *)table numberOfRowsInSection:(NSInteger)section {
-    return (NSInteger)_choices.count;
-}
-
-- (CGFloat)tableView:(UITableView *)table heightForHeaderInSection:(NSInteger)section {
-    return CGFLOAT_MIN;
-}
-
-- (CGFloat)tableView:(UITableView *)table heightForFooterInSection:(NSInteger)section {
-    return CGFLOAT_MIN;
-}
-
-- (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)path {
-    UITableViewCell *cell = SGDequeueCell(table, @"choice");
-    NSUInteger index = (NSUInteger)path.row;
-    SGFillCell(cell, SGL(_choices[index]), index < _notes.count ? SGL(_notes[index]) : nil, nil, nil);
-    cell.selectionStyle = UITableViewCellSelectionStyleDefault;
-    // VoiceOver reads the checkmark as Selected; a reused cell is set on every row.
-    SGCheckCell(cell, path.row == SGInt(_key, _fallback), SGAccentMark());
-    return cell;
-}
-
-- (void)tableView:(UITableView *)table didSelectRowAtIndexPath:(NSIndexPath *)path {
-    [table deselectRowAtIndexPath:path animated:NO];
-    NSString *key = _key;
-    NSInteger fallback = _fallback;
-    if (self.needsRestart) SGRestartWillChange(key, ^id { return @(SGInt(key, fallback)); });
-    if (self.willChange) self.willChange();
-    SGSetInt(_key, path.row);
-    if (_chosen) _chosen(path.row);
-    [table reloadData];
-    [self.navigationController popViewControllerAnimated:YES];
-}
-
-@end
-
-// No key on the row: the key lives in the blocks, so the page draws the row as the link it is
-// rather than as a switch. The notes and the callback are read off the row when its list opens, so they
-// can be set after this returns.
-SGModRow *SGChoiceRow(NSString *title, NSString *subtitle, NSString *key, NSArray<NSString *> *choices, NSInteger fallback) {
-    SGModRow *row = [SGModRow new];
-    row.title = title;
-    row.subtitle = subtitle;
-    row.searchTerms = choices;
-    row.value = ^NSString *{
-        NSInteger index = SGInt(key, fallback);
-        return index >= 0 && index < (NSInteger)choices.count ? choices[(NSUInteger)index] : choices.firstObject;
-    };
-    __weak SGModRow *weakRow = row;
-    row.page = ^UIViewController *{
-        SGChoicePage *page = [[SGChoicePage alloc] initWithTitle:title key:key choices:choices notes:weakRow.choiceNotes footer:weakRow.choiceFooter fallback:fallback chosen:weakRow.chosen];
-        page.needsRestart = weakRow.needsRestart;
-        page.willChange = weakRow.willChange;
-        return page;
-    };
-    return row;
-}
-
 SGModRow *SGSliderRow(NSString *title, NSString *subtitle, double minimum, double maximum, double step,
                       double (^get)(void), void (^set)(double value), NSString *(^format)(double value)) {
     SGModRow *row = [SGModRow new];
@@ -324,12 +219,17 @@ void SGPickColor(NSString *title, NSInteger initial, void (^picked)(NSInteger rg
     UIBarButtonItem *done = [[UIBarButtonItem alloc] initWithImage:mark style:UIBarButtonItemStyleDone target:sheet action:@selector(confirm)];
     done.tintColor = UIColor.whiteColor;
     done.accessibilityLabel = SGL(@"Done");
+    done.tintColor = SGAccentMark();   // the white it inherits hides the checkmark
     picker.navigationItem.rightBarButtonItem = done;
     // Inside a navigation controller the picker drops its own close button, so the bar carries one.
     picker.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemClose target:sheet action:@selector(cancel)];
     UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:picker];
     nav.modalPresentationStyle = UIModalPresentationPageSheet;
     SGPresentDark(nav);
+    SGGlassSheet(nav);
+    // As tall as the picker: at full height the system draws a sheet solid.
+    nav.sheetPresentationController.detents = @[[UISheetPresentationControllerDetent customDetentWithIdentifier:@"color"
+        resolver:^CGFloat(id<UISheetPresentationControllerDetentResolutionContext> context) { return MIN(620, context.maximumDetentValue); }]];
     objc_setAssociatedObject(nav, @selector(confirm), sheet, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [SGTopController() presentViewController:nav animated:YES completion:nil];
 }
@@ -408,17 +308,8 @@ static NSString *stackedValue(SGModRow *row) {
     return row.subtitle.length ? [NSString stringWithFormat:@"%@\n%@", shownSubtitle(row), value] : value;
 }
 
-// The ⓘ before a row's switch, menu, value or chevron.
-@interface SGInfoBox : UIView
-@property (nonatomic, strong) UIView *end;
-@end
-
-@implementation SGInfoBox
-@end
-
 static UIView *endOf(UITableViewCell *cell) {
-    UIView *end = cell.accessoryView;
-    return [end isKindOfClass:SGInfoBox.class] ? ((SGInfoBox *)end).end : end;
+    return SGEndWithoutInfo(cell.accessoryView);
 }
 
 // A row whose value stands before a chevron: a page, or an editor.
@@ -694,7 +585,7 @@ static const CGFloat kSliderTop = 12, kSliderGap = 6, kSliderHeight = 28, kSlide
 }
 
 static const CGFloat kSegmentTop = 11, kSegmentSubGap = 3, kSegmentGap = 9, kSegmentBottom = 11;
-static const CGFloat kColorDotSize = 22, kTarget = 44;   // what the dot and the ⓘ answer a touch in
+static const CGFloat kColorDotSize = 22, kTarget = 44;   // what the dot answers a touch in
 
 // Drawn past the accent hooks on layer backgrounds (see SGColorRGB).
 static UIImage *colorDotImage(UIColor *fill, CGFloat side) {
@@ -865,11 +756,10 @@ static UIImage *colorDotImage(UIColor *fill, CGFloat side) {
 
 // A row's thumbnail, in the proportions of a phone's page and small enough for a row of one line.
 static const CGSize kThumbnail = {34, 46};
+// A drawing of the player's part a row is about, a little over the 13 pt title, and the column it is centered in.
+static const CGFloat kPartSymbol = 15, kPartSymbolBox = 22;
 
 #pragma mark - rows waiting on a switch
-
-// What a disabled control fades to, about the strength of the system's tertiary label.
-static const CGFloat kWaitingAlpha = 0.4;
 
 static NSArray<UIView *> *controlsIn(UITableViewCell *cell) {
     NSMutableArray<UIView *> *views = [NSMutableArray arrayWithArray:cell.contentView.subviews];
@@ -889,8 +779,8 @@ static void showDim(UITableViewCell *cell, BOOL dim) {
         content.secondaryTextProperties.color = UIColor.whiteColor;
         cell.contentConfiguration = content;   // before the fade: a new content view starts bright
     }
-    cell.contentView.alpha = dim ? kWaitingAlpha : 1;
-    SGSetEndAlpha(cell, dim ? kWaitingAlpha : 1);
+    cell.contentView.alpha = dim ? SGWaitingAlpha : 1;
+    SGSetEndAlpha(cell, dim ? SGWaitingAlpha : 1);
 }
 
 // A row waiting on a switch reads dimmed, the way a control that is off does, and its own switch, slider or
@@ -900,8 +790,10 @@ static void showWaiting(UITableViewCell *cell, BOOL waiting, NSString *switchTit
     cell.accessibilityHint = waiting && switchTitle ? [NSString stringWithFormat:SGL(@"Turn on %@ first."), SGL(switchTitle)] : nil;
     if (!waiting) return;
     for (UIControl *control in controlsIn(cell)) {
-        control.enabled = NO;
         control.userInteractionEnabled = NO;
+        // A button's own disabled gray on top of the row's fade would leave a menu's value far dimmer than its title.
+        if ([control isKindOfClass:UIButton.class]) control.accessibilityTraits |= UIAccessibilityTraitNotEnabled;
+        else control.enabled = NO;
     }
 }
 
@@ -1522,7 +1414,11 @@ BOOL SGModRowIsWaiting(SGModRow *row, NSArray<SGModSection *> *sections) {
 
 - (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)path {
     SGModRow *row = [self rowAt:path];
-    if (row.cell) return row.cell(table);
+    if (row.cell) {
+        UITableViewCell *cell = row.cell(table);
+        if (row.dimsWithout) cell.contentView.alpha = [self isDimmed:row] ? SGWaitingAlpha : 1;
+        return cell;
+    }
     if (row.number) {
         SGModSliderCell *cell = [table dequeueReusableCellWithIdentifier:@"slider"] ?: [[SGModSliderCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"slider"];
         cell.backgroundColor = SGCardBackground();
@@ -1564,12 +1460,12 @@ BOOL SGModRowIsWaiting(SGModRow *row, NSArray<SGModSection *> *sections) {
     BOOL tile = row.symbol && !row.color && self.tiles;
     if (tile) content.image = row.tint ? SGTileImageTinted(row.symbol, row.tint) : SGTileImage(row.symbol);
     else if (row.showsSymbol) {
-        content.image = [UIImage systemImageNamed:row.symbol withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:19 weight:UIImageSymbolWeightRegular]];
+        content.image = [UIImage systemImageNamed:row.symbol withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:kPartSymbol weight:UIImageSymbolWeightRegular]];
         content.imageProperties.tintColor = [UIColor colorWithWhite:1 alpha:0.85];
-        content.imageProperties.reservedLayoutSize = CGSizeMake(24, 0);
+        content.imageProperties.reservedLayoutSize = CGSizeMake(kPartSymbolBox, 0);
         content.imageToTextPadding = 12;
     } else if (!row.color) content.image = nil;
-    CGFloat inset = tile ? SGTileRowInset : row.showsSymbol ? 16 + 24 + 12 : row.symbol && row.color ? 48 : 16;
+    CGFloat inset = tile ? SGTileRowInset : row.showsSymbol ? 16 + kPartSymbolBox + 12 : row.symbol && row.color ? 48 : 16;
     if (row.thumbnail) {
         UIImage *thumbnail = row.drawn[@"thumbnail"];
         if (!thumbnail) row.drawn[@"thumbnail"] = thumbnail = row.thumbnail(kThumbnail);
@@ -1627,7 +1523,7 @@ BOOL SGModRowIsWaiting(SGModRow *row, NSArray<SGModSection *> *sections) {
         if (row.actionStyle == SGActionStyleLeave) [self setEnd:SGOutsideArrow() of:cell row:row];
         cell.selectionStyle = UITableViewCellSelectionStyleDefault;
     }
-    // SGChoicePage's checkmark.
+    // A list's checkmark.
     if (row.checked) SGCheckCell(cell, row.checked(), SGAccentMark());
     BOOL waiting = [self isWaiting:row];
     showWaiting(cell, waiting, [self switchFor:row].title);
@@ -1686,40 +1582,16 @@ BOOL SGModRowIsWaiting(SGModRow *row, NSArray<SGModSection *> *sections) {
         item.state = [name isEqualToString:current] ? UIMenuElementStateOn : UIMenuElementStateOff;
         [items addObject:item];
     }];
-    UIButtonConfiguration *look = [UIButtonConfiguration plainButtonConfiguration];
-    NSString *shown = SGAccessibilityTextSize() ? nil : SGL(current);   // under the title instead
-    look.attributedTitle = shown ? [[NSAttributedString alloc] initWithString:shown attributes:@{NSFontAttributeName: SGTitleFont()}] : nil;
-    look.image = [UIImage systemImageNamed:@"chevron.up.chevron.down" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:11 weight:UIImageSymbolWeightSemibold]];
-    look.imagePlacement = NSDirectionalRectEdgeTrailing;
-    look.imagePadding = 5;
-    look.baseForegroundColor = SGGrey();
-    look.contentInsets = NSDirectionalEdgeInsetsMake(14, 12, 14, 0);
-    UIButton *button = [UIButton buttonWithConfiguration:look primaryAction:nil];
-    button.menu = [UIMenu menuWithChildren:items];
-    button.showsMenuAsPrimaryAction = YES;
-    button.accessibilityLabel = SGL(row.title);
-    button.accessibilityValue = SGL(current);
-    [button sizeToFit];
-    return button;
+    return SGMenuButton(SGL(row.title), SGL(current), items);
 }
 
 // The ⓘ to the left of the switch (or of a choice's name and chevron), the gray of a subtitle. Its touch target
 // reaches up to the switch.
 - (UIView *)infoButtonBeside:(UIView *)toggle {
-    UIButton *info = [UIButton buttonWithType:UIButtonTypeSystem];
-    UIImageSymbolConfiguration *symbol = [UIImageSymbolConfiguration configurationWithPointSize:17 weight:UIImageSymbolWeightRegular];
-    [info setImage:[UIImage systemImageNamed:@"info.circle" withConfiguration:symbol] forState:UIControlStateNormal];
-    info.tintColor = SGGrey();
-    info.accessibilityLabel = SGL(@"About this setting");
-    [info addTarget:self action:@selector(infoTapped:) forControlEvents:UIControlEventTouchUpInside];
-    if ([toggle isKindOfClass:UIControl.class]) [toggle sizeToFit];
-    CGFloat side = kTarget, height = MAX(side, toggle.bounds.size.height);
-    SGInfoBox *box = [[SGInfoBox alloc] initWithFrame:CGRectMake(0, 0, side + toggle.bounds.size.width, height)];
-    info.frame = CGRectMake(0, (height - side) / 2, side, side);
-    toggle.frame = CGRectMake(side, (height - toggle.bounds.size.height) / 2, toggle.bounds.size.width, toggle.bounds.size.height);
-    [box addSubview:info];
-    if (toggle) [box addSubview:toggle];
-    box.end = toggle;
+    __weak typeof(self) weakSelf = self;
+    __block __weak UIView *weakBox;
+    UIView *box = SGWithInfo(toggle, ^{ [weakSelf infoTapped:weakBox.subviews.firstObject]; });
+    weakBox = box;
     return box;
 }
 

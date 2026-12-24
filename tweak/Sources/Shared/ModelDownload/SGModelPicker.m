@@ -40,7 +40,7 @@ static UIView *separator(void) {
     UISegmentedControl *_models;
     NSString *_name;
     UILabel *_summary, *_quality, *_word, *_status;
-    UIStackView *_qualityTitle, *_footer;
+    UIStackView *_card, *_qualityTitle, *_footer;
     UIView *_meter, *_removeLine, *_othersLine;
     NSArray<UIView *> *_pips;
     UIProgressView *_progress;
@@ -99,9 +99,8 @@ static UIView *separator(void) {
     _remove = [self redButton:@selector(removeTapped)];
     _others = [self redButton:@selector(removeOthersTapped)];
 
-    UIStackView *card = stack(UILayoutConstraintAxisVertical, 12, @[_summary, _meter, _progress, _footer, _removeLine, _remove, _othersLine, _others]);
+    UIStackView *card = _card = stack(UILayoutConstraintAxisVertical, 12, @[_summary, _meter, _progress, _footer, _removeLine, _remove, _othersLine, _others]);
     card.layoutMarginsRelativeArrangement = YES;
-    card.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(16, 16, 12, 16);
     // The separators sit against the 44pt buttons under them.
     [card setCustomSpacing:4 afterView:_removeLine];
     [card setCustomSpacing:4 afterView:_remove];
@@ -205,7 +204,7 @@ static UIView *separator(void) {
         symbol = @"arrow.down";
     }
     float progress = state == SGModelDownloading ? (float)_store.progress : 0;
-    UIFont *font = SGBoldTitleFont();
+    UIFont *font = SGTitleFont();
     BOOL large = SGAccessibilityTextSize();
 
     NSArray *shown = @[@(model), @(state), status, title, @(failed), @(removable), @(others), @(progress), font, @(large)];
@@ -242,7 +241,7 @@ static UIView *separator(void) {
 
     BOOL done = state == SGModelReady;
     UIButtonConfiguration *look = done ? [UIButtonConfiguration plainButtonConfiguration] : [UIButtonConfiguration filledButtonConfiguration];
-    look.attributedTitle = [[NSAttributedString alloc] initWithString:SGL(title) attributes:@{NSFontAttributeName: font}];
+    look.attributedTitle = [[NSAttributedString alloc] initWithString:SGL(title) attributes:@{NSFontAttributeName: done ? font : SGBoldTitleFont()}];
     look.image = [UIImage systemImageNamed:symbol withConfiguration:[UIImageSymbolConfiguration configurationWithFont:font scale:UIImageSymbolScaleSmall]];
     look.imagePadding = 6;
     look.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
@@ -255,6 +254,8 @@ static UIView *separator(void) {
 
     _remove.hidden = _removeLine.hidden = !removable;
     _others.hidden = _othersLine.hidden = others <= 0;
+    // Under a red button as over it, so its row is as tall as the page's others.
+    _card.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(16, 16, removable || others > 0 ? 4 : 12, 16);
     [self title:self.removeName on:_remove];
     [self title:[NSString stringWithFormat:@"%@ · %@", self.othersName, SGModelBytes(others)] on:_others];
 
@@ -270,7 +271,7 @@ static UIView *separator(void) {
 
 - (void)title:(NSString *)title on:(UIButton *)button {
     UIButtonConfiguration *look = button.configuration;
-    look.attributedTitle = [[NSAttributedString alloc] initWithString:title attributes:@{NSFontAttributeName: SGBoldTitleFont()}];
+    look.attributedTitle = [[NSAttributedString alloc] initWithString:title attributes:@{NSFontAttributeName: SGTitleFont()}];
     button.configuration = look;
 }
 
