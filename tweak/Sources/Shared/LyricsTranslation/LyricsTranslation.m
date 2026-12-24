@@ -2027,9 +2027,9 @@ NSArray<SGModRow *> *SGAITranslatorRows(void) {
     batchPromptRow.visible = aiChosen;
     batchPromptRow.actionStyle = SGActionStyleEdit;
     SGModRow *skipSavedRow = SGSwitchRow(@"Skip saved translations", @"Skip songs that already have a saved translation", SGKeyLyricsBatchSkipSaved);
-    NSArray<SGModRow *> *rows = @[provider, prompt, batchSizeRow, batchPromptRow, skipSavedRow];
+    NSArray<SGModRow *> *keyed = @[provider, prompt, batchSizeRow, batchPromptRow];
     // Any key will do: with one, a translator that has it can be picked.
-    BOOL keyed = anyKey();
-    for (SGModRow *row in rows) row.lacks = ^BOOL { return !keyed; };
-    return rows;
+    for (SGModRow *row in keyed) row.lacks = ^BOOL { return !anyKey(); };
+    // The iPhone's own translators need no key, and they skip saved songs too.
+    return [keyed arrayByAddingObject:skipSavedRow];
 }
