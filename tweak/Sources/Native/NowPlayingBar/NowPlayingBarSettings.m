@@ -6,10 +6,10 @@ UIViewController *SGNowPlayingBarSettingsPage(void) {
     return [[SGModPage alloc] initWithTitle:@"Mini player" intro:SGRestartNote sections:@[
         SGSection(nil, @[
             SGFormerly(SGShownRow(@"Device button", nil, SGHideBarConnect), @"Hide the device button"),
+            SGFormerly(SGShownFlagRow(@"Like button", @"ios-feature-nowplayingbar.add_button"), @"Save button"),
         ]),
         SGNotedSection(@"Spotify's own", @[
             SGFlagRow(@"Two lines of track info", @"ios-feature-nowplayingbar.two_lines_information_unit"),
-            SGFormerly(SGFlagRow(@"Like button", @"ios-feature-nowplayingbar.add_button"), @"Save button"),
             SGFlagRow(@"Queue badge", @"ios-feature-nowplayingbar.queue_badge"),
             SGFlagRow(@"Hold and drag to resize", @"ios-feature-nowplayingbar.hold_and_drag_to_resize"),
             SGFlagRow(@"Video in the mini player", @"ios-feature-nowplaying.video_in_miniplayer"),
