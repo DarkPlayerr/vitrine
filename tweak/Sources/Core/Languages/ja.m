@@ -200,7 +200,7 @@ const char *const SGLanguage_ja[] = {
     "Analog modeling", "アナログモデリング",
     "Animated", "アニメーション",
     "CD cover", "CDジャケット",
-    "A square cover with a disc of it that slides out from behind; an animated cover still fills the top", "正方形のジャケットの後ろから、同じ絵柄のディスクがスライドして出てきます。アニメーションジャケットは上部いっぱいに表示されます",
+    "Vinyl", "レコード",
     "Animated covers", "アニメーションジャケット",
     "Animated mini player cover", "ミニプレーヤーのジャケットを動かす",
     "Plays once when the album changes, up to 1 MB each", "アルバムが変わったときに1回再生、1枚につき最大1MB",

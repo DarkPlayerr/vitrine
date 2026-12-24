@@ -200,7 +200,7 @@ const char *const SGLanguage_ko[] = {
     "Analog modeling", "아날로그 모델링",
     "Animated", "애니메이션",
     "CD cover", "CD 커버",
-    "A square cover with a disc of it that slides out from behind; an animated cover still fills the top", "정사각형 커버 뒤에서 같은 그림의 디스크가 미끄러져 나옵니다. 애니메이션 커버는 그대로 상단을 채워요",
+    "Vinyl", "바이닐",
     "Animated covers", "애니메이션 커버",
     "Animated mini player cover", "미니 플레이어의 움직이는 커버",
     "Plays once when the album changes, up to 1 MB each", "앨범이 바뀔 때 한 번 재생돼요. 하나에 최대 1MB",

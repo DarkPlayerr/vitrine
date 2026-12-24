@@ -200,7 +200,7 @@ const char *const SGLanguage_nl[] = {
     "Analog modeling", "Analoge modellering",
     "Animated", "Geanimeerd",
     "CD cover", "Cd-hoes",
-    "A square cover with a disc of it that slides out from behind; an animated cover still fills the top", "Een vierkante hoes waarachter een cd met dezelfde afbeelding tevoorschijn schuift; een geanimeerde hoes vult nog steeds de bovenkant",
+    "Vinyl", "Vinyl",
     "Animated covers", "Geanimeerde hoezen",
     "Animated mini player cover", "Bewegende hoes in de miniplayer",
     "Plays once when the album changes, up to 1 MB each", "Speelt één keer als het album wisselt, tot 1 MB per stuk",

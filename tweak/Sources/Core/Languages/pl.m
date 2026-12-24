@@ -200,7 +200,7 @@ const char *const SGLanguage_pl[] = {
     "Analog modeling", "Modelowanie analogowe",
     "Animated", "Z animacją",
     "CD cover", "Okładka CD",
-    "A square cover with a disc of it that slides out from behind; an animated cover still fills the top", "Kwadratowa okładka, zza której wysuwa się płyta z tą samą grafiką; animowana okładka nadal wypełnia górę",
+    "Vinyl", "Winyl",
     "Animated covers", "Animowane okładki",
     "Animated mini player cover", "Animowana okładka w miniodtwarzaczu",
     "Plays once when the album changes, up to 1 MB each", "Odtwarzana raz po zmianie albumu, do 1 MB każda",

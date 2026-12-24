@@ -200,7 +200,7 @@ const char *const SGLanguage_fr[] = {
     "Analog modeling", "Modélisation analogique",
     "Animated", "Animé",
     "CD cover", "Pochette CD",
-    "A square cover with a disc of it that slides out from behind; an animated cover still fills the top", "Une pochette carrée derrière laquelle glisse un disque à son image ; une pochette animée remplit tout de même le haut",
+    "Vinyl", "Vinyle",
     "Animated covers", "Pochettes animées",
     "Animated mini player cover", "Pochette animée du mini-lecteur",
     "Plays once when the album changes, up to 1 MB each", "Jouée une fois quand l'album change, jusqu'à 1 Mo chacune",

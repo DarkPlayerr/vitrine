@@ -38,9 +38,7 @@
 // A header whose text begins nearer the top than this is one mid load, not one to measure the hero from;
 // and an artwork view narrower than this is a placeholder glyph rather than the cover.
 static const CGFloat kMinHero = 120, kMinCover = 80;
-// The CD cover (SGRKeyAlbumDisc): the disc's diameter against the square's side, how much of the disc shows beside
-// the square, and the least the pair keeps from the page's sides.
-static const CGFloat kDiscSize = 0.92, kDiscShows = 0.52, kDiscMargin = 16;
+// The CD cover (SGRKeyAlbumDisc; the disc and its place beside the square are the Kit's, SGRDiscView.h).
 // From the safe area's top to the pair: under the pinned back and ⋯ buttons, which the pair is wide enough to reach.
 static const CGFloat kDiscTop = 52;
 
@@ -184,7 +182,6 @@ static void watch(UIView *view, const void *key, void (^laidOut)(UIView *view)) 
     BOOL _motionOn;   // what the player was last asked, so a scroll's steps ask it nothing again
     BOOL _motionSeen; // whether the hero was on screen when the player was last asked
     SGRDiscView *_disc;   // the CD beside the square, in the content under it; nil unless the option is on
-    BOOL _discSlid;       // it has come out from behind the square
 }
 
 static void *kReadyContext = &kReadyContext;
@@ -366,23 +363,6 @@ static void *kReadyContext = &kReadyContext;
     [self setNeedsLayout];
 }
 
-// Once, from behind the square, when there is a cover printed on it. Only the drawing moves: the frame is where the
-// disc ends, so a pull or a scroll meanwhile takes it along.
-- (void)sgr_slideDiscFrom:(CGFloat)x {
-    if (_discSlid || !_disc.artwork || !self.window || _disc.bounds.size.width < 1) return;
-    _discSlid = YES;
-    if (SGRReduceMotion()) return;
-    CABasicAnimation *slide = [CABasicAnimation animationWithKeyPath:@"transform.translation.x"];
-    slide.fromValue = @(x - _disc.center.x);
-    slide.toValue = @0;
-    slide.duration = 0.7;
-    // After the page has come in.
-    slide.beginTime = [_disc.layer convertTime:CACurrentMediaTime() fromLayer:nil] + 0.25;
-    slide.fillMode = kCAFillModeBackwards;
-    slide.timingFunction = [CAMediaTimingFunction functionWithControlPoints:0.23 :1 :0.32 :1];
-    [_disc.layer addAnimation:slide forKey:@"slide"];
-}
-
 // nil puts Spotify's cover back. Apple's animated cover would show over the picture, so an own picture has none; an own
 // video goes through the same player, under the same gates (sgr_updateMotion) and the switch for animated covers.
 - (void)setOwn:(UIImage *)image clip:(NSURL *)clip {
@@ -482,12 +462,8 @@ static void *kReadyContext = &kReadyContext;
             if (over > 0 && over < square.size.height / 2) {
                 square = CGRectMake(square.origin.x + over / 2, square.origin.y + over, square.size.width - over, square.size.height - over);
             }
-            // The square and what shows of the disc are centered together, as far as the margins let the disc out.
-            CGFloat across = square.size.width * kDiscSize;
-            CGFloat shows = MAX(0, MIN(across * kDiscShows, bounds.size.width - square.size.width - 2 * kDiscMargin));
-            square.origin.x -= shows / 2;
-            _disc.frame = CGRectMake(CGRectGetMaxX(square) + shows - across, CGRectGetMidY(square) - across / 2, across, across);
-            [self sgr_slideDiscFrom:CGRectGetMidX(square)];
+            _disc.frame = SGRDiscBeside(&square, bounds.size.width);
+            [_disc slideOutFrom:CGRectGetMidX(square)];
         }
         holder.frame = square;
         holder.layer.cornerRadius = SGRRadiusHeaderCover;
@@ -561,6 +537,8 @@ static void *kReadyContext = &kReadyContext;
 // screen or come back to it. A hero with no clip, which most album pages have, costs the scroll nothing more.
 - (void)listDidScroll {
     if (_player && [self sgr_seen] != _motionSeen) [self sgr_updateMotion];
+    // The hero goes up with the list, and pulled down its top stays while it grows.
+    if (_disc && self.window) [_disc turnForScroll:-[self convertPoint:CGPointZero toView:nil].y - self.stretch];
 }
 
 - (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary *)change context:(void *)context {

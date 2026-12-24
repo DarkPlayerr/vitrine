@@ -200,7 +200,7 @@ const char *const SGLanguage_vi[] = {
     "Analog modeling", "Mô phỏng analog",
     "Animated", "Động",
     "CD cover", "Ảnh bìa kèm đĩa CD",
-    "A square cover with a disc of it that slides out from behind; an animated cover still fills the top", "Ảnh bìa vuông, phía sau trượt ra một chiếc đĩa in cùng hình; ảnh bìa động vẫn lấp đầy phần trên",
+    "Vinyl", "Đĩa than",
     "Animated covers", "Ảnh bìa động",
     "Animated mini player cover", "Ảnh bìa động ở trình phát thu nhỏ",
     "Plays once when the album changes, up to 1 MB each", "Phát một lần khi đổi album, tối đa 1 MB mỗi ảnh",

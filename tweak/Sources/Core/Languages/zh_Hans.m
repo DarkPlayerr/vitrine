@@ -200,7 +200,7 @@ const char *const SGLanguage_zh_Hans[] = {
     "Analog modeling", "模拟建模",
     "Animated", "动画",
     "CD cover", "CD 封面",
-    "A square cover with a disc of it that slides out from behind; an animated cover still fills the top", "正方形封面背后滑出一张印着同一图案的唱片；动态封面仍会铺满顶部",
+    "Vinyl", "黑胶唱片",
     "Animated covers", "动态封面",
     "Animated mini player cover", "迷你播放器动态封面",
     "Plays once when the album changes, up to 1 MB each", "切换专辑时播放一次，每个最大 1 MB",
