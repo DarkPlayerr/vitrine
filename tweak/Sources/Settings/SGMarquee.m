@@ -145,22 +145,31 @@ static BOOL readsRightToLeft(NSString *text) {
     NSArray<NSNumber *> *away = @[@0, @(edge), @(1 - edge), @1];
     NSArray<NSNumber *> *atStart = _rightToLeft ? @[@0, @(edge), @1, @1] : @[@0, @0, @(1 - edge), @1];
     _fade.locations = atStart;
-    CFTimeInterval total = kRest + turn / kSpeed;
+    CFTimeInterval glide = turn / kSpeed;
     // One way round: the copy arrives where the text began, so the jump back shows nothing.
-    CAKeyframeAnimation *scroll = [CAKeyframeAnimation animationWithKeyPath:@"transform.translation.x"];
-    scroll.values = @[@0, @0, @(-travel)];
-    scroll.keyTimes = @[@0, @(kRest / total), @1];
+    CABasicAnimation *scroll = [CABasicAnimation animationWithKeyPath:@"transform.translation.x"];
+    scroll.fromValue = @0;
+    scroll.toValue = @(-travel);
     CAKeyframeAnimation *start = [CAKeyframeAnimation animationWithKeyPath:@"locations"];
-    start.values = @[atStart, atStart, away, away, atStart];
-    start.keyTimes = @[@0, @(kRest / total), @((kRest + kStartFade) / total), @(1 - kStartFade / total), @1];
-    for (CAKeyframeAnimation *animation in @[scroll, start]) {
-        animation.duration = total;
-        animation.repeatCount = HUGE_VALF;
+    start.values = @[atStart, away, away, atStart];
+    start.keyTimes = @[@0, @(kStartFade / glide), @(1 - kStartFade / glide), @1];
+    // Nothing is drawn during the rest: each turn is an animation of its own that begins after it, and its end asks for
+    // the next one.
+    __weak UIView *weakSelf = self;
+    [CATransaction begin];
+    [CATransaction setCompletionBlock:^{
+        if (UIApplication.sharedApplication.applicationState != UIApplicationStateBackground) [weakSelf setNeedsLayout];
+    }];
+    CFTimeInterval begin = [self.layer convertTime:CACurrentMediaTime() fromLayer:nil] + kRest;
+    for (CAAnimation *animation in @[scroll, start]) {
+        animation.beginTime = begin;
+        animation.duration = glide;
         // A text's scroll needs no more than the display's base rate.
         if (@available(iOS 15.0, *)) animation.preferredFrameRateRange = CAFrameRateRangeMake(30, 60, 60);
     }
     [_strip.layer addAnimation:scroll forKey:kScroll];
     [_fade addAnimation:start forKey:kScroll];
+    [CATransaction commit];
 }
 
 @end
