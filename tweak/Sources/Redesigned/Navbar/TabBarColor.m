@@ -73,13 +73,19 @@ void SGRTintBarGlass(UIView *pane) {
     [UIView animateWithDuration:pane.window ? 0.25 : 0 animations:^{ glass.effect = effect; }];
 }
 
+void (^SGRPlatterTinted)(void);
+
 UIColor *SGRTabBarGlassTint(UIView *platter) {
     UIColor *picked = SGRTabBarColor();
+    if (picked && platter) SGRStopBehind(platter);
     if (picked || !SGRBarTint()) return picked;
     static UIColor *dark;
     static dispatch_once_t once;
     dispatch_once(&once, ^{ dark = [UIColor colorWithWhite:0 alpha:SGRBarDim]; });
-    return SGRBrightBehind(platter, ^(UIView *view) { SGRTintTabBarPlatter(view); }) ? dark : nil;
+    return SGRBrightBehind(platter, ^(UIView *view) {
+        SGRTintTabBarPlatter(view);
+        if (SGRPlatterTinted) SGRPlatterTinted();
+    }) ? dark : nil;
 }
 
 UIView *SGRTabBarPlatter(UIView *bar) {

@@ -32,3 +32,6 @@ UIColor *SGRTabBarGlassTint(UIView *platter);
 UIView *SGRTabBarPlatter(UIView *bar);
 // Tints the glass of a platter, or takes the tint off again. Cheap when nothing changed: it runs on the bar's layout passes.
 void SGRTintTabBarPlatter(UIView *platter);
+// Called when a platter's glass has changed for what is behind it, outside a layout pass. Set while another platter shows
+// the same glass.
+extern void (^SGRPlatterTinted)(void);

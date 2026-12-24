@@ -32,7 +32,6 @@
 #import "Redesigned/Theme/PlayerSkin.h"
 #import "Core/SGLegacyGlass.h"
 #import "Redesigned/Navbar/Navbar.h"
-#import "Redesigned/Navbar/TabBarColor.h"
 
 @interface SPTBarOverlayPresentationTransition : NSObject
 - (id<UIViewControllerContextTransitioning>)transitioningContext;
