@@ -345,7 +345,7 @@ const char *const SGLanguage_es[] = {
     "Clean shared links", "Limpiar enlaces compartidos",
     "Clear", "Transparente",
     "Clear Keychain", "Borrar Llavero",
-    "Clear lets more of the page through. It can make text harder to read. The tab bar keeps the system's glass. Its color is on the Tab bar page.", "Transparente deja ver más de la página. Puede hacer que el texto cueste más de leer. La barra de pestañas mantiene el cristal del sistema. Su color se elige en la página Barra de pestañas.",
+    "Clear lets more of the page through. It can make text harder to read. The tab bar keeps the system's glass. Its color is on the Tab bar & mini player page.", "Transparente deja ver más de la página. Puede hacer que el texto cueste más de leer. La barra de pestañas mantiene el cristal del sistema. Su color se elige en la página Barra de pestañas y minirreproductor.",
     "Close settings search", "Cerrar búsqueda de ajustes",
     "Color", "Color",
     "Color behind Top picks", "Color detrás de Destacados",

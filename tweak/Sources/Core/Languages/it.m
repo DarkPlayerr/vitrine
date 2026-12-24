@@ -345,7 +345,7 @@ const char *const SGLanguage_it[] = {
     "Clean shared links", "Pulisci i link condivisi",
     "Clear", "Trasparente",
     "Clear Keychain", "Svuota Portachiavi",
-    "Clear lets more of the page through. It can make text harder to read. The tab bar keeps the system's glass. Its color is on the Tab bar page.", "Trasparente lascia vedere di più la pagina. Può rendere il testo più difficile da leggere. La barra delle schede mantiene il vetro del sistema. Il suo colore si sceglie nella pagina Barra delle schede.",
+    "Clear lets more of the page through. It can make text harder to read. The tab bar keeps the system's glass. Its color is on the Tab bar & mini player page.", "Trasparente lascia vedere di più la pagina. Può rendere il testo più difficile da leggere. La barra delle schede mantiene il vetro del sistema. Il suo colore si sceglie nella pagina Barra delle schede e mini player.",
     "Close settings search", "Chiudi ricerca impostazioni",
     "Color", "Colore",
     "Color behind Top picks", "Colore dietro Scelte top",

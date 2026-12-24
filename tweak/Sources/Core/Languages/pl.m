@@ -345,7 +345,7 @@ const char *const SGLanguage_pl[] = {
     "Clean shared links", "Oczyszczaj udostępniane linki",
     "Clear", "Przezroczyste",
     "Clear Keychain", "Wyczyść pęk kluczy",
-    "Clear lets more of the page through. It can make text harder to read. The tab bar keeps the system's glass. Its color is on the Tab bar page.", "„Przezroczyste” przepuszcza więcej strony. Może to utrudnić czytanie tekstu. Pasek kart zachowuje szkło systemowe. Jego kolor wybierzesz na stronie „Pasek kart”.",
+    "Clear lets more of the page through. It can make text harder to read. The tab bar keeps the system's glass. Its color is on the Tab bar & mini player page.", "„Przezroczyste” przepuszcza więcej strony. Może to utrudnić czytanie tekstu. Pasek kart zachowuje szkło systemowe. Jego kolor wybierzesz na stronie „Pasek kart i miniodtwarzacz”.",
     "Close settings search", "Zamknij wyszukiwanie ustawień",
     "Color", "Kolor",
     "Color behind Top picks", "Kolor za najlepszymi propozycjami",

@@ -345,7 +345,7 @@ const char *const SGLanguage_zh_Hans[] = {
     "Clean shared links", "清理分享链接",
     "Clear", "透明",
     "Clear Keychain", "清除钥匙串",
-    "Clear lets more of the page through. It can make text harder to read. The tab bar keeps the system's glass. Its color is on the Tab bar page.", "“透明”会透出更多页面内容，文字可能更难阅读。标签栏保留系统自带的玻璃。可在“标签栏”页面选择它的颜色。",
+    "Clear lets more of the page through. It can make text harder to read. The tab bar keeps the system's glass. Its color is on the Tab bar & mini player page.", "“透明”会透出更多页面内容，文字可能更难阅读。标签栏保留系统自带的玻璃。可在“标签栏和迷你播放器”页面选择它的颜色。",
     "Close settings search", "关闭设置搜索",
     "Color", "颜色",
     "Color behind Top picks", "“精选推荐”后面的颜色",

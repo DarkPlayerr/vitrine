@@ -345,7 +345,7 @@ const char *const SGLanguage_de[] = {
     "Clean shared links", "Geteilte Links bereinigen",
     "Clear", "Klar",
     "Clear Keychain", "Schlüsselbund leeren",
-    "Clear lets more of the page through. It can make text harder to read. The tab bar keeps the system's glass. Its color is on the Tab bar page.", "Klar lässt mehr von der Seite durchscheinen. Text kann dadurch schwerer zu lesen sein. Die Tab-Leiste behält das Glas des Systems. Ihre Farbe steht auf der Seite „Tab-Leiste“.",
+    "Clear lets more of the page through. It can make text harder to read. The tab bar keeps the system's glass. Its color is on the Tab bar & mini player page.", "Klar lässt mehr von der Seite durchscheinen. Text kann dadurch schwerer zu lesen sein. Die Tab-Leiste behält das Glas des Systems. Ihre Farbe steht auf der Seite „Tab-Leiste und Mini-Player“.",
     "Close settings search", "Einstellungssuche schließen",
     "Color", "Farbe",
     "Color behind Top picks", "Farbe hinter Top-Auswahl",

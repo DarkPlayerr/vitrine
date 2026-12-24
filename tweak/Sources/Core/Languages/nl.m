@@ -345,7 +345,7 @@ const char *const SGLanguage_nl[] = {
     "Clean shared links", "Gedeelde links opschonen",
     "Clear", "Helder",
     "Clear Keychain", "Keychain wissen",
-    "Clear lets more of the page through. It can make text harder to read. The tab bar keeps the system's glass. Its color is on the Tab bar page.", "Helder laat meer van de pagina door. Tekst kan daardoor moeilijker te lezen zijn. De tabbalk houdt het glas van het systeem. De kleur ervan kies je op de pagina Tabbalk.",
+    "Clear lets more of the page through. It can make text harder to read. The tab bar keeps the system's glass. Its color is on the Tab bar & mini player page.", "Helder laat meer van de pagina door. Tekst kan daardoor moeilijker te lezen zijn. De tabbalk houdt het glas van het systeem. De kleur ervan kies je op de pagina Tabbalk en miniplayer.",
     "Close settings search", "Sluit zoeken in instellingen",
     "Color", "Kleur",
     "Color behind Top picks", "Kleur achter Topkeuzes",

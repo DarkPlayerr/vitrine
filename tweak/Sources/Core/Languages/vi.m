@@ -345,7 +345,7 @@ const char *const SGLanguage_vi[] = {
     "Clean shared links", "Làm sạch liên kết chia sẻ",
     "Clear", "Trong",
     "Clear Keychain", "Xóa Chuỗi khóa",
-    "Clear lets more of the page through. It can make text harder to read. The tab bar keeps the system's glass. Its color is on the Tab bar page.", "Trong cho thấy nhiều hơn phần trang bên dưới. Chữ có thể khó đọc hơn. Thanh tab giữ kính của hệ thống. Chọn màu của thanh ở trang Thanh tab.",
+    "Clear lets more of the page through. It can make text harder to read. The tab bar keeps the system's glass. Its color is on the Tab bar & mini player page.", "Trong cho thấy nhiều hơn phần trang bên dưới. Chữ có thể khó đọc hơn. Thanh tab giữ kính của hệ thống. Chọn màu của thanh ở trang Thanh tab và trình phát thu nhỏ.",
     "Close settings search", "Đóng tìm kiếm cài đặt",
     "Color", "Màu",
     "Color behind Top picks", "Màu nền Gợi ý hàng đầu",

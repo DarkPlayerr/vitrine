@@ -346,7 +346,7 @@ const char *const SGLanguage_ru[] = {
     "Clean shared links", "Очищать ссылки при отправке",
     "Clear", "Прозрачное",
     "Clear Keychain", "Очистить связку ключей",
-    "Clear lets more of the page through. It can make text harder to read. The tab bar keeps the system's glass. Its color is on the Tab bar page.", "Режим «Прозрачное» сильнее пропускает фон страницы, из-за чего текст может читаться хуже. Панель вкладок сохраняет системное стекло. Её цвет выбирается на странице «Панель вкладок».",
+    "Clear lets more of the page through. It can make text harder to read. The tab bar keeps the system's glass. Its color is on the Tab bar & mini player page.", "Режим «Прозрачное» сильнее пропускает фон страницы, из-за чего текст может читаться хуже. Панель вкладок сохраняет системное стекло. Её цвет выбирается на странице «Панель вкладок и мини-плеер».",
     "Close settings search", "Закрыть поиск по настройкам",
     "Color", "Цвет",
     "Color behind Top picks", "Цветной фон под «Лучшим выбором»",

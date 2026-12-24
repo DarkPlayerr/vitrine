@@ -345,7 +345,7 @@ const char *const SGLanguage_ko[] = {
     "Clean shared links", "공유 링크 정리",
     "Clear", "투명",
     "Clear Keychain", "키체인 지우기",
-    "Clear lets more of the page through. It can make text harder to read. The tab bar keeps the system's glass. Its color is on the Tab bar page.", "투명은 페이지가 더 많이 비쳐 보여요. 글자를 읽기 어려워질 수 있어요. 탭 바는 시스템의 유리를 유지해요. 색상은 탭 바 페이지에서 고를 수 있어요.",
+    "Clear lets more of the page through. It can make text harder to read. The tab bar keeps the system's glass. Its color is on the Tab bar & mini player page.", "투명은 페이지가 더 많이 비쳐 보여요. 글자를 읽기 어려워질 수 있어요. 탭 바는 시스템의 유리를 유지해요. 색상은 ‘탭 바 및 미니 플레이어’ 페이지에서 고를 수 있어요.",
     "Close settings search", "설정 검색 닫기",
     "Color", "색상",
     "Color behind Top picks", "인기 추천 뒤의 색상",

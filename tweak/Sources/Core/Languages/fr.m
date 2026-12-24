@@ -345,7 +345,7 @@ const char *const SGLanguage_fr[] = {
     "Clean shared links", "Nettoyer les liens partagés",
     "Clear", "Transparent",
     "Clear Keychain", "Effacer le trousseau",
-    "Clear lets more of the page through. It can make text harder to read. The tab bar keeps the system's glass. Its color is on the Tab bar page.", "Transparent laisse davantage passer la page. Le texte peut devenir plus difficile à lire. La barre d'onglets garde le verre du système. Sa couleur se choisit sur la page Barre d'onglets.",
+    "Clear lets more of the page through. It can make text harder to read. The tab bar keeps the system's glass. Its color is on the Tab bar & mini player page.", "Transparent laisse davantage passer la page. Le texte peut devenir plus difficile à lire. La barre d'onglets garde le verre du système. Sa couleur se choisit sur la page Barre d'onglets et mini-lecteur.",
     "Close settings search", "Fermer la recherche des réglages",
     "Color", "Couleur",
     "Color behind Top picks", "Couleur derrière la Sélection",

@@ -345,7 +345,7 @@ const char *const SGLanguage_ja[] = {
     "Clean shared links", "共有リンクを整理",
     "Clear", "クリア",
     "Clear Keychain", "キーチェーンを消去",
-    "Clear lets more of the page through. It can make text harder to read. The tab bar keeps the system's glass. Its color is on the Tab bar page.", "クリアにするとページがより透けて見えます。文字が読みにくくなることがあります。タブバーはシステムのガラスのままです。色は「タブバー」ページで選べます。",
+    "Clear lets more of the page through. It can make text harder to read. The tab bar keeps the system's glass. Its color is on the Tab bar & mini player page.", "クリアにするとページがより透けて見えます。文字が読みにくくなることがあります。タブバーはシステムのガラスのままです。色は「タブバーとミニプレーヤー」ページで選べます。",
     "Close settings search", "設定の検索を閉じる",
     "Color", "色",
     "Color behind Top picks", "トップピックの背景色",
