@@ -771,8 +771,6 @@ static UIImage *colorDotImage(UIColor *fill, CGFloat side) {
 }
 @end
 
-// A row's thumbnail, in the proportions of a phone's page and small enough for a row of one line.
-static const CGSize kThumbnail = {34, 46};
 // A drawing of the player's part a row is about, a little over the 13 pt title, and the column it is centered in.
 static const CGFloat kPartSymbol = 15, kPartSymbolBox = 22;
 
@@ -1059,6 +1057,7 @@ static SGModRow *switchForRow(SGModRow *row, NSArray<SGModSection *> *sections) 
 
 // Follow chained switches, with a depth limit for cycles.
 BOOL SGModRowIsWaiting(SGModRow *row, NSArray<SGModSection *> *sections) {
+    if (row.lacks && row.lacks()) return YES;
     SGModRow *at = row;
     for (int step = 0; step < 4 && at.waitsOn; step++) {
         SGModRow *on = switchForRow(at, sections);
@@ -1483,13 +1482,6 @@ BOOL SGModRowIsWaiting(SGModRow *row, NSArray<SGModSection *> *sections) {
         content.imageToTextPadding = 12;
     } else if (!row.color) content.image = nil;
     CGFloat inset = tile ? SGTileRowInset : row.showsSymbol ? 16 + kPartSymbolBox + 12 : row.symbol && row.color ? 48 : 16;
-    if (row.thumbnail) {
-        UIImage *thumbnail = row.drawn[@"thumbnail"];
-        if (!thumbnail) row.drawn[@"thumbnail"] = thumbnail = row.thumbnail(kThumbnail);
-        content.image = thumbnail;
-        content.imageToTextPadding = 13;
-        inset = 16 + kThumbnail.width + 13;
-    }
     cell.contentConfiguration = content;
     SGSeparatorFrom(cell, inset);
 

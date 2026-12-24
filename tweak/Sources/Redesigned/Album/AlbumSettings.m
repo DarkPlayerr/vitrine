@@ -5,11 +5,6 @@
 #import "Redesigned/Kit/SGRMiniatures.h"
 #import "Album.h"
 
-static SGModRow *drawn(SGModRow *row, SGRMiniature kind) {
-    row.thumbnail = ^UIImage *(CGSize size) { return SGRMiniatureImage(kind, size); };
-    return row;
-}
-
 UIViewController *SGRAlbumSettingsPage(void) {
     // An album without the disc has the cover picked on the Appearance page.
     SGRMiniature cover = SGEnabled(SGRKeyFullBleedCovers) ? SGRMiniatureFullCover : SGRMiniatureSquareCover;
@@ -20,12 +15,12 @@ UIViewController *SGRAlbumSettingsPage(void) {
         ]),
         SGNotedSection(@"Apple Music", @[
             SGSwitchRow(@"Animated covers", @"At the top of an album that has one, about 5 MB each", SGRKeyAlbumMotion),
-            drawn(SGSwitchRow(@"Album notes", @"What Apple Music writes about an album, above its tracks, and its genre", SGRKeyAlbumNotes), SGRMiniatureNote),
+            SGRWithLooks(SGSwitchRow(@"Album notes", @"What Apple Music writes about an album, above its tracks, and its genre", SGRKeyAlbumNotes), SGRMiniatureNoNote, SGRMiniatureNote),
             SGAppliesAtOnce(SGOptionRow(@"Download in Low Data Mode", @"Also for the player and the lock screen", SGKeyMotionLowData)),
         ], @"Only the album's name is sent to Apple Music. A cover stays still in Low Power Mode."),
         SGSection(@"Tracks", @[
-            drawn(SGSwitchRow(@"Track numbers", @"The number of each track, before its title", SGRKeyAlbumTrackNumbers), SGRMiniatureTrackNumbers),
-            drawn(SGAppliesAtOnce(SGOptionRow(@"Play counts", @"How often each track was played on Spotify, under its title", SGRKeyAlbumPlayCounts)), SGRMiniaturePlayCounts),
+            SGRWithLooks(SGSwitchRow(@"Track numbers", @"The number of each track, before its title", SGRKeyAlbumTrackNumbers), SGRMiniatureTracks, SGRMiniatureTrackNumbers),
+            SGRWithLooks(SGAppliesAtOnce(SGOptionRow(@"Play counts", @"How often each track was played on Spotify, under its title", SGRKeyAlbumPlayCounts)), SGRMiniatureTracks, SGRMiniaturePlayCounts),
             SGFormerly(SGHiddenAtFirstRow(@"Artist under every track", @"Even when it is the album's own", SGRKeyAlbumHideTrackArtists), @"Repeated track artists"),
         ]),
         SGNotedSection(@"Under an album's tracks", @[

@@ -1984,6 +1984,11 @@ static void presentPromptEditor(UINavigationController *nav) {
     [SGTopController() presentViewController:nav animated:YES completion:nil];
 }
 
+static BOOL anyKey(void) {
+    for (NSUInteger i = 0; i < kProviderCount; i++) if (storedSecret(&kProviders[i], kKeyAccount)) return YES;
+    return NO;
+}
+
 NSArray<SGModRow *> *SGAITranslatorRows(void) {
     NSMutableArray<NSString *> *names = [NSMutableArray array];
     for (NSUInteger i = 0; i < kProviderCount; i++) [names addObject:kProviders[i].name];
@@ -2022,5 +2027,9 @@ NSArray<SGModRow *> *SGAITranslatorRows(void) {
     batchPromptRow.visible = aiChosen;
     batchPromptRow.actionStyle = SGActionStyleEdit;
     SGModRow *skipSavedRow = SGSwitchRow(@"Skip saved translations", @"Skip songs that already have a saved translation", SGKeyLyricsBatchSkipSaved);
-    return @[provider, prompt, batchSizeRow, batchPromptRow, skipSavedRow];
+    NSArray<SGModRow *> *rows = @[provider, prompt, batchSizeRow, batchPromptRow, skipSavedRow];
+    // Any key will do: with one, a translator that has it can be picked.
+    BOOL keyed = anyKey();
+    for (SGModRow *row in rows) row.lacks = ^BOOL { return !keyed; };
+    return rows;
 }

@@ -2135,7 +2135,6 @@ const char *const SGLanguage_fr[] = {
     "Alignment", "Alignement",
     "Left", "Gauche",
     "A language brings Musixmatch's community translations to lyrics that have none, which sends Musixmatch each song's ID. Any shows the first translation the lyrics come with. It is also the language the lyrics' translate menu translates into, offered only for songs in another one; with Any, the iPhone's own language.", "Une langue ajoute les traductions de la communauté Musixmatch aux paroles qui n'en ont pas, ce qui envoie à Musixmatch l'identifiant de chaque titre. Toutes affiche la première traduction fournie avec les paroles. C'est aussi la langue du menu de traduction des paroles, proposé seulement pour les titres dans une autre langue ; avec Toutes, celle de l'iPhone.",
-    "Explanations from Genius. Tap the bubble after a line, or hold the line.", "Explications de Genius. Touchez la bulle après une ligne, ou maintenez la ligne.",
     "Delete saved lyrics?", "Supprimer les paroles enregistrées ?",
     "Songs played before ask the sources for their lyrics again, and the sources you picked for songs are forgotten.", "Les titres déjà écoutés redemandent leurs paroles aux sources, et les sources que vous avez choisies pour des titres sont oubliées.",
     "Apple Music word timing", "Mot à mot d'Apple Music",

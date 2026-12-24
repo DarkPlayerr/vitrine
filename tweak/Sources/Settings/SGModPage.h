@@ -61,6 +61,9 @@ typedef NS_ENUM(NSInteger, SGActionStyle) {
 // The key of a switch row on the same page this row works under: while that switch is off the row stays
 // where it is, grayed out, and a tap on it nudges the switch.
 @property (nonatomic, copy) NSString *waitsOn;
+// The row is grayed out, and does nothing, while this answers YES: something set on another page is missing. The section's
+// note says what.
+@property (nonatomic, copy) BOOL (^lacks)(void);
 // The key of a switch row on the same page: the row is grayed out while that switch is off, but can be set all the same.
 @property (nonatomic, copy) NSString *dimsWithout;
 // Spotify runs with what the switch or the choice held at launch, so a change counts in the restart bar (SGRestartBar.h).
@@ -88,8 +91,6 @@ typedef NS_ENUM(NSInteger, SGActionStyle) {
 @property (nonatomic, copy) NSArray<NSString *> *menu;
 @property (nonatomic, copy) NSString *menuKey;
 @property (nonatomic) NSInteger menuFallback;
-// A drawing at the leading edge of a switch, choice or menu row, in place of its symbol.
-@property (nonatomic, copy) UIImage *(^thumbnail)(CGSize size);
 // A picture row's (SGPictureRow), with `segments`, `segmentIndex` and `setSegmentIndex`: the drawing on each card.
 @property (nonatomic, copy) UIImage *(^picture)(NSInteger index, CGSize size);
 // A picture row whose pictures are app icons: small squares with a home screen icon's corners, their names in small type.
@@ -101,7 +102,7 @@ typedef NS_ENUM(NSInteger, SGActionStyle) {
 @property (nonatomic) CGSize pictureSize;
 // What a picture row's drawings follow besides their index: each is drawn again when this answers something new.
 @property (nonatomic, copy) NSString *(^pictureState)(void);
-// What `thumbnail` and `picture` have drawn for this row, so each is drawn once.
+// What `picture` has drawn for this row, so each is drawn once.
 @property (nonatomic, readonly) NSMutableDictionary<NSString *, UIImage *> *drawn;
 // The row's own cell, asked for each time the row is drawn, in place of everything else the page would draw. The cell
 // sizes itself with constraints.
