@@ -1,3 +1,4 @@
+#import <CoreText/CoreText.h>
 #import "SGMarquee.h"
 
 // Points a second the text moves at, the fade over an edge it runs past, the room between its end and the copy that
@@ -8,12 +9,26 @@ static const CFTimeInterval kRest = 3;
 static const CFTimeInterval kStartFade = 0.25;
 static NSString *const kScroll = @"sg.marquee";
 
+// Whether the text reads right to left, by its own letters as the label lays it out and not by the phone's language. A mark
+// put before it takes the line's direction, where a number would stay left to right.
+static BOOL readsRightToLeft(NSString *text) {
+    CTLineRef line = CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)
+        [[NSAttributedString alloc] initWithString:[@"!" stringByAppendingString:text ?: @""]]);
+    BOOL reversed = NO;
+    for (id run in (__bridge NSArray *)CTLineGetGlyphRuns(line)) {
+        if (CTRunGetStringRange((__bridge CTRunRef)run).location == 0) reversed = CTRunGetStatus((__bridge CTRunRef)run) & kCTRunStatusRightToLeft;
+    }
+    CFRelease(line);
+    return reversed;
+}
+
 @implementation SGMarqueeLabel {
     UIView *_strip;           // what moves: the text, and the copy that follows it
     UILabel *_label, *_copy;
     CAGradientLayer *_fade;
     CGFloat _scrolled;        // how far the running animation travels, 0 while still
     CGFloat _measuredWidth;   // cached label width, -1 when text or font changed
+    BOOL _rightToLeft;        // read along with it
     NSAttributedString *_given;
 }
 
@@ -96,18 +111,20 @@ static NSString *const kScroll = @"sg.marquee";
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGSize size = self.bounds.size;
-    if (_measuredWidth < 0) _measuredWidth = ceil([_label sizeThatFits:CGSizeMake(CGFLOAT_MAX, CGFLOAT_MAX)].width);
+    if (_measuredWidth < 0) {
+        _measuredWidth = ceil([_label sizeThatFits:CGSizeMake(CGFLOAT_MAX, CGFLOAT_MAX)].width);
+        _rightToLeft = readsRightToLeft(_label.text);
+    }
     CGFloat textWidth = _measuredWidth;
     CGFloat overflow = textWidth - size.width;
     BOOL scrolls = overflow > 0.5 && !UIAccessibilityIsReduceMotionEnabled() && self.window;
-    BOOL mirrored = self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
     NSLineBreakMode breaks = scrolls ? NSLineBreakByClipping : NSLineBreakByTruncatingTail;
     if (_label.lineBreakMode != breaks) _label.lineBreakMode = _copy.lineBreakMode = breaks;
     CGFloat width = scrolls ? textWidth : size.width;
-    CGRect frame = CGRectMake(scrolls && mirrored ? size.width - width : 0, 0, width, size.height);
+    CGRect frame = CGRectMake(scrolls && _rightToLeft ? size.width - width : 0, 0, width, size.height);
     if (!CGRectEqualToRect(_label.frame, frame)) _label.frame = frame;
     CGFloat turn = textWidth + kGap;
-    CGRect after = CGRectOffset(frame, mirrored ? -turn : turn, 0);
+    CGRect after = CGRectOffset(frame, _rightToLeft ? -turn : turn, 0);
     if (!CGRectEqualToRect(_copy.frame, after)) _copy.frame = after;
     _copy.hidden = !scrolls;
     // Its own bounds are never used: the labels are placed in this view's coordinates.
@@ -117,7 +134,7 @@ static NSString *const kScroll = @"sg.marquee";
     if (self.layer.mask != wantMask) self.layer.mask = wantMask;
     if (scrolls && !CGRectEqualToRect(_fade.frame, self.bounds)) _fade.frame = self.bounds;
 
-    CGFloat travel = scrolls ? (mirrored ? -turn : turn) : 0;
+    CGFloat travel = scrolls ? (_rightToLeft ? -turn : turn) : 0;
     if (travel == _scrolled && (!scrolls || [_strip.layer animationForKey:kScroll])) return;
     _scrolled = travel;
     [_strip.layer removeAnimationForKey:kScroll];
@@ -126,7 +143,7 @@ static NSString *const kScroll = @"sg.marquee";
     CGFloat edge = MIN(kFade / size.width, 0.2);
     // At rest only the edge the text runs past fades, and its start stays crisp; moving, both do.
     NSArray<NSNumber *> *away = @[@0, @(edge), @(1 - edge), @1];
-    NSArray<NSNumber *> *atStart = mirrored ? @[@0, @(edge), @1, @1] : @[@0, @0, @(1 - edge), @1];
+    NSArray<NSNumber *> *atStart = _rightToLeft ? @[@0, @(edge), @1, @1] : @[@0, @0, @(1 - edge), @1];
     _fade.locations = atStart;
     CFTimeInterval total = kRest + turn / kSpeed;
     // One way round: the copy arrives where the text began, so the jump back shows nothing.
