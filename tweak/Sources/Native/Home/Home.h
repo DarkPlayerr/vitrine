@@ -29,4 +29,4 @@ NSInteger SGHomeChoiceDefault(SGHomeChoice choice);
 NSInteger SGHomeChoiceValue(SGHomeChoice choice);
 
 UIViewController *SGHomeSettingsPage(void);
-UIViewController *SGHomeGradientPage(void);
+UIViewController *SGLibrarySettingsPage(void);   // Spotify's own flags for Your Library

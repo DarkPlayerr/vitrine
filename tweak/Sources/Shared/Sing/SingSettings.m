@@ -64,7 +64,7 @@ UIViewController *SGSingSettingsPage(void) {
     SGModRow *sing = SGOptionRow(@"Karaoke", nil, SGKeySing);
     sing.changed = ^(BOOL on) { SGSetSingOn(on); };
     // Only the redesign's lyrics have the mic.
-    SGModRow *button = SGSwitchRow(@"Toggle from lyrics", @"The mic in the corner of the lyrics", SGKeySingButton);
+    SGModRow *button = SGFormerly(SGSwitchRow(@"Karaoke button in the lyrics", @"The mic in the corner of the lyrics", SGKeySingButton), @"Toggle from lyrics");
     button.defaultOn = SGSingOSSupported();
     button.changed = ^(BOOL on) { [NSNotificationCenter.defaultCenter postNotificationName:SGSingButtonDidChangeNotification object:nil]; };
     button.visible = ^BOOL { return SGRedesignedUIStored(); };
@@ -109,9 +109,9 @@ UIViewController *SGSingSettingsPage(void) {
     stage.value = ^NSString *{ return SGStageOn() ? @"On" : @"Off"; };
     // A fact about the iPhone, which does not change while the page shows.
     stage.visible = ^BOOL { return SGSingOSSupported(); };
-    SGModRow *units = SGChoiceRow(@"Runs on", nil, SGKeySingComputeUnits, SGSingComputeUnitNames(), 0);
+    SGModRow *units = SGPickRow(@"Runs on", nil, SGKeySingComputeUnits, SGSingComputeUnitNames(), 0);
     units.choiceNotes = @[@"The Neural Engine, the fastest, with the CPU while it loads", @"Slower and warmer, and a little less memory"];
-    units.choiceFooter = @"Karaoke loads the voice model on the CPU first and starts with it. On Automatic a second copy then loads on "
+    units.info = @"Karaoke loads the voice model on the CPU first and starts with it. On Automatic a second copy then loads on "
                          @"the Neural Engine and takes over, in the background too. The iPhone prepares it the first time after Vitrine "
                          @"is installed or updated, for a minute or so, and Karaoke runs on the CPU until then, unless Prepare after "
                          @"updates did it already. If it does not load, "

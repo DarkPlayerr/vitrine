@@ -399,7 +399,7 @@ static NSString *correctionName(NSString *path) {
                    remembered ? [NSString stringWithFormat:SGL(@"%@ while it plays"), current] : [NSString stringWithFormat:SGL(@"Remember %@ for this output"), current], nil, nil);
         cell.selectionStyle = UITableViewCellSelectionStyleNone;
         UISwitch *toggle = [UISwitch new];
-        toggle.onTintColor = SGGreen();
+        toggle.onTintColor = SGAccentFill();
         toggle.on = remembered;
         [toggle addTarget:self action:@selector(useToggled:) forControlEvents:UIControlEventValueChanged];
         cell.accessoryView = toggle;

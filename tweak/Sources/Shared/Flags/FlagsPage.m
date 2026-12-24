@@ -104,7 +104,7 @@ static NSString *flagState(const SGFlagDef *flag, id value) {
 
     SGFillCell(cell, [key substringFromIndex:dot + 1],
              [NSString stringWithFormat:@"%@ · %@", [key substringToIndex:dot], flagState(flag, value)],
-             value ? SGGreen() : nil, nil);
+             value ? SGAccentMark() : nil, nil);
     cell.backgroundColor = UIColor.clearColor;
     cell.selectionStyle = UITableViewCellSelectionStyleDefault;
 
@@ -152,7 +152,7 @@ static NSString *flagState(const SGFlagDef *flag, id value) {
         field.keyboardType = flag->type == SGFlagInt ? UIKeyboardTypeNumbersAndPunctuation : UIKeyboardTypeDefault;
     }];
     [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
-    [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Auto") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *a) {
+    [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Auto") style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
         [self store:nil forKey:key row:path.row];
     }]];
     [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Force") style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {

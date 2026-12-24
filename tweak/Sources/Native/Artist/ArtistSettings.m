@@ -31,12 +31,12 @@ UIViewController *SGArtistSettingsPage(void) {
             SGShownRow(@"Appears on", nil, SGHideArtistAppearsOn),
             SGShownRow(@"Discovered on", nil, SGHideArtistDiscoveredOn),
         ], @"Works only with Spotify in English."),
-        SGSection(@"Spotify's own", @[
+        SGNotedSection(@"Spotify's own", @[
             SGFlagRow(@"Share button in the header", @"ios-creator-impl.share_in_action_row_enabled_artist"),
             SGFlagRow(@"More options in the navigation bar", @"ios-creator-impl.context_menu_in_navigation_bar_enabled_artist"),
             SGFlagRow(@"Top collaborators", @"ios-creator-impl.is_top_collaborators_enabled"),
             SGFlagRow(@"Artist facts", @"ios-creator-impl.is_artist_facts_enabled"),
-        ]),
+        ], @"Off leaves it to Spotify."),
     ];
-    return [[SGModPage alloc] initWithTitle:@"Artist" intro:nil sections:sections footer:nil];
+    return [[SGModPage alloc] initWithTitle:@"Artists" intro:nil sections:sections footer:nil];
 }

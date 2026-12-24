@@ -8,7 +8,7 @@
 
 NSArray<SGModRow *> *SGRNowPlayingBarRows(void) {
     // The tab bar reads the switch as each scroll goes; a bar minimized when it goes off grows back at once.
-    SGModRow *minimize = SGSwitchRow(@"Apple Music style", @"Between two tabs as a page scrolls down", SGRKeyNavbarMinimize);
+    SGModRow *minimize = SGFormerly(SGSwitchRow(@"Minimize on scroll", @"The bar shrinks in between two tabs as you scroll down", SGRKeyNavbarMinimize), @"Apple Music style");
     minimize.changed = ^(BOOL on) {
         if (!on) {
             SGRSetTabBarScrollSquish(0, NO);
@@ -27,13 +27,13 @@ NSArray<SGModRow *> *SGRNowPlayingBarRows(void) {
     progressBar.changed = ^(BOOL on) {
         SGRRefreshNowPlayingBar();
     };
-    SGModRow *compactBar = SGOptionRow(@"Compact mini player", @"48 pt pill with 32 pt artwork; shrinks the minimized tab bar to 48 pt circles", SGRKeyBarCompact);
+    SGModRow *compactBar = SGOptionRow(@"Compact mini player", @"A slimmer bar with smaller artwork. Also makes the minimized tab bar smaller", SGRKeyBarCompact);
     SGRWithLooks(compactBar, SGRMiniatureBar, SGRMiniatureBarCompact);
     compactBar.changed = ^(BOOL on) {
         SGRRefreshTabBar();
         SGRRefreshNowPlayingBar();
     };
-    SGModRow *artworkShape = SGChoiceRow(@"Artwork shape", @"Cover art shape on the mini player",
+    SGModRow *artworkShape = SGPickRow(@"Artwork shape", @"Cover art shape on the mini player",
                                          SGRKeyBarArtworkShape,
                                          @[@"Rounded square", @"Circle"],
                                          SGRBarArtworkShapeCircle);

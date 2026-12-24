@@ -89,7 +89,7 @@ static NSString *songsNote(void) {
         case SGArtistSectionSwitch: {
             SGFillCell(cell, SGL(@"Skip blocked artists"), nil, nil, nil);
             UISwitch *toggle = [UISwitch new];
-            toggle.onTintColor = SGGreen();
+            toggle.onTintColor = SGAccentFill();
             toggle.on = SGFlag(SGKeyArtistBlock, NO);
             [toggle addTarget:self action:@selector(toggled:) forControlEvents:UIControlEventValueChanged];
             cell.accessoryView = toggle;
@@ -100,7 +100,7 @@ static NSString *songsNote(void) {
             SGFillCell(cell, SGL(featured ? @"Main or featured" : @"The main artist"),
                        SGL(featured ? @"Any credit on the track" : @"The first name on the track"), nil, nil);
             cell.selectionStyle = UITableViewCellSelectionStyleDefault;
-            SGCheckCell(cell, featured == SGFlag(SGKeyArtistBlockFeatured, NO), SGGreen());
+            SGCheckCell(cell, featured == SGFlag(SGKeyArtistBlockFeatured, NO), SGAccentMark());
             break;
         }
         case SGArtistSectionAdd:

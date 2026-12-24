@@ -97,7 +97,7 @@ static void presentStyleSheet(UIViewController *owner) {
     for (NSUInteger i = 2; i < rows.count; i++) rows[i].neutral = @1;   // Apple Music's
     NSString *footer = @"Blur is how much the lines away from the one sung soften. Glow and Wave are how strongly a held "
                        @"word glows and its letters rise. 100% is Apple Music's.";
-    SGRLyricsStyleSheet *page = [[SGRLyricsStyleSheet alloc] initWithTitle:@"Lyrics Style" intro:nil
+    SGRLyricsStyleSheet *page = [[SGRLyricsStyleSheet alloc] initWithTitle:@"Adjust style" intro:nil
                                                                  sections:@[SGNotedSection(nil, rows, footer)] footer:nil];
     sheetPage = page;
     page.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemClose
@@ -271,5 +271,12 @@ static UIButtonConfiguration *chipConfiguration(NSString *title, NSString *symbo
 @end
 
 UIViewController *SGRLyricsSettingsPage(NSString *title, NSArray<SGModSection *> *sections) {
-    return [[SGRLyricsPage alloc] initWithTitle:title sections:sections];
+    __block __weak SGRLyricsPage *weakPage;
+    // The button after the presets says nothing in words, and scrolls out of sight.
+    SGModRow *adjust = SGStatActionRow(@"Adjust style", nil, ^NSString *{ return SGRLyricsLookSummary(); }, ^{ if (weakPage) presentStyleSheet(weakPage); });
+    adjust.searchTerms = @[@"Lyrics Style", @"Text size", @"Line spacing", @"Blur", @"Glow", @"Wave"];
+    SGRLyricsPage *page = [[SGRLyricsPage alloc] initWithTitle:title
+        sections:[@[SGSection(nil, @[SGWithStyle(adjust, SGActionStyleEdit)])] arrayByAddingObjectsFromArray:sections]];
+    weakPage = page;
+    return page;
 }

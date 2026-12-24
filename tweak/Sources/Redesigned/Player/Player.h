@@ -315,7 +315,7 @@ NSArray<SGModRow *> *SGRPlayerCoverRows(void (^changed)(void));
 // The redesign's Player page: a card of the player over the background chosen and the control that picks
 // it, the background's rows and the Mini player section under it, then `more`, the sections either look
 // shares (App/Pages.m).
-UIViewController *SGRPlayerSettingsPage(NSArray *more);
+UIViewController *SGRPlayerSettingsPage(NSArray *beforeControls, id onPlayer, NSArray *more);
 
 // Alpha 0, no touches, hidden from accessibility, set again on every call: for Spotify's Swift views,
 // which SGRSuppress cannot keep (PlayerControls.x).

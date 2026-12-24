@@ -142,7 +142,7 @@ static NSArray<SGUpdateRelease *> *releasesToShow(void) {
     [groups addObject:group(nil, top)];
 
     SGUpdateRow *notice = [SGUpdateRow new];
-    notice.title = SGL(@"Auto check updates");
+    notice.title = SGL(@"Check automatically");
     notice.symbol = @"bell";
     notice.key = SGKeyUpdateNotice;
     [groups addObject:group(nil, @[notice])];
@@ -284,7 +284,7 @@ static NSArray<SGUpdateRelease *> *releasesToShow(void) {
     cell.separatorInset = UIEdgeInsetsMake(0, row.symbol ? 58 : 16, 0, 0);
     if (row.key) {
         UISwitch *toggle = [UISwitch new];
-        toggle.onTintColor = SGGreen();
+        toggle.onTintColor = SGAccentFill();
         toggle.on = SGEnabled(row.key);
         toggle.accessibilityLabel = row.title;
         [toggle addTarget:self action:@selector(toggled:) forControlEvents:UIControlEventValueChanged];

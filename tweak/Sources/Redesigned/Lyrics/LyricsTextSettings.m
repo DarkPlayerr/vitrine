@@ -13,7 +13,7 @@
 
 - (instancetype)init {
     if (!(self = [super initWithStyle:UITableViewStyleInsetGrouped])) return nil;
-    self.title = SGL(@"Text sizes");
+    self.title = SGL(@"Text size order");
     return self;
 }
 
@@ -88,5 +88,7 @@
 @end
 
 SGModRow *SGRLyricsTextSizesRow(void) {
-    return SGPageRow(@"Text sizes", ^UIViewController *{ return [SGRLyricsTextPage new]; });
+    SGModRow *row = SGPageRow(@"Text size order", ^UIViewController *{ return [SGRLyricsTextPage new]; });
+    row.subtitle = @"Which is largest: lyrics, pronunciation or translation";
+    return SGFormerly(row, @"Text sizes");
 }

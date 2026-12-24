@@ -1,6 +1,6 @@
 // The look of every page of the mod's, in the dark appearance: cards of #1C1C1E on black, 13pt titles over 11pt
-// gray subtitles in Spotify's typeface, 11pt uppercase section headers and notes, a white symbol on a colored
-// rounded square leading a row, white chevrons, switches in the look's accent color. The text follows Dynamic
+// gray subtitles in Spotify's typeface, 11pt section headers and notes as they are written, a white symbol on a colored
+// rounded square leading a row, gray chevrons, switches in the look's accent color. The text follows Dynamic
 // Type through the accessibility sizes, and the app font of Shared/Fonts.
 #import <UIKit/UIKit.h>
 
@@ -8,11 +8,13 @@ UIColor *SGGrey(void);   // the secondary label's gray
 UIColor *SGGreen(void);
 UIColor *SGOnAccent(void); // black or white text on the accent
 CGFloat SGLuminance(UIColor *color);   // relative, in sRGB
-UIColor *SGAccentMark(void); // a visible accent mark on a dark card
+UIColor *SGAccentMark(void); // an accent mark or text on a dark card: white when the accent is too dark to see there
+UIColor *SGAccentFill(void); // a switch's or slider's track: the accent, lightened when it is too dark, as a white one would hide the white knob
 UIColor *SGRed(void);
 UIColor *SGPageBackground(void);
 UIColor *SGCardBackground(void);
 UIFont *SGTitleFont(void);      // a row's title and value, 13pt
+UIFont *SGBoldTitleFont(void);  // the same size in bold, for buttons and for names inside a drawing
 UIFont *SGSubtitleFont(void);   // subtitles, section headers, footers and notes, 11pt
 UIFont *SGHintFont(void);       // a line of help under a drawing, 15pt
 // Both grow through the accessibility sizes with no cap. A control beside a row's title, or text inside a
@@ -37,6 +39,11 @@ UIImage *SGTileImageTinted(NSString *symbol, UIColor *color);
 UIImage *SGTileImage(NSString *symbol);
 // The chevron of a row that opens a page, in the tertiary label's gray.
 UIImageView *SGChevronView(void);
+// The gray value of a row that opens something, before that chevron.
+UIView *SGValueAndChevron(NSString *value);
+// The same at the end of a cell SGFillCell filled; at the accessibility text sizes the value goes under the title.
+void SGEndWithValue(UITableViewCell *cell, NSString *value);
+void SGSetEndAlpha(UITableViewCell *cell, CGFloat alpha);   // of its accessory view, which the cell sets back to 1 by itself
 // The separator inset of a row led by a tile, so the hairline starts under the title as in Settings.
 extern const CGFloat SGTileRowInset;
 // A gray note in a wrapper view, for a table header or footer; SGFitNote sizes it to its text.
@@ -83,6 +90,8 @@ void SGCheckCell(UITableViewCell *cell, BOOL checked, UIColor *color);
 void SGOpenURL(NSString *url);
 extern NSString *const SGRepoURL;
 // The controller on top of the key window, through whatever is presented over it.
+// Asks before `then` erases something: `button` in red beside Cancel. The texts are in the app language already.
+void SGAskToErase(NSString *title, NSString *message, NSString *button, void (^then)(void));
 UIViewController *SGTopController(void);
 // The share sheet for `file`, presented by the top controller, its popover anchored on that controller's view.
 // `done`, when given, is the sheet's completionWithItemsHandler.

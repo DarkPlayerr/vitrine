@@ -1,4 +1,4 @@
-// The App language page: which language the mod's settings pages are written in (Core/SGLanguage.h).
+// The Settings language page: which language the mod's settings pages are written in (Core/SGLanguage.h).
 #import "Core/SGCore.h"
 #import "Settings/SGModPage.h"
 #import "Settings/SGPageStyle.h"
@@ -40,7 +40,7 @@ UIViewController *SGLanguagePage(void) {
                        @"A language model wrote these translations and nobody has checked them. Text with no translation is shown in English."),
     ]];
     if (SGRepoURL) [sections addObject:SGSection(nil, @[SGLinkRow(@"Help translate", @"Correct a translation or add a language on GitHub", SGRepoURL)])];
-    SGModPage *made = [[SGModPage alloc] initWithTitle:@"App language"
+    SGModPage *made = [[SGModPage alloc] initWithTitle:@"Settings language"
                                       intro:@"The language of Vitrine settings. Alerts, menus, a few pages of their own design and the mod's text outside Vitrine settings stay in English."
                                    sections:sections footer:nil];
     page = made;

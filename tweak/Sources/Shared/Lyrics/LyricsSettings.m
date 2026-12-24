@@ -8,10 +8,10 @@
 #import "Shared/LyricsSources/LyricsSources.h"
 
 SGModSection *SGLyricsSourcesSection(BOOL namingSource) {
-    SGModRow *sources = SGPageRow(@"Sources", ^UIViewController *{ return SGLyricsSourcesPage(); });
+    SGModRow *sources = SGFormerly(SGPageRow(@"Lyrics sources", ^UIViewController *{ return SGLyricsSourcesPage(); }), @"Sources");
     NSMutableArray<NSString *> *providerNames = [NSMutableArray array];
     for (SGLyricsProvider *provider in SGLyricsAllProviders()) if (provider.name.length) [providerNames addObject:provider.name];
-    sources.searchAliases = providerNames;
+    sources.searchAliases = [providerNames arrayByAddingObjectsFromArray:sources.searchAliases];
     sources.value = ^NSString *{
         // The first one asked and how many follow it, short enough to sit beside the title.
         NSArray<NSString *> *order = SGLyricsOrder();
@@ -24,7 +24,7 @@ SGModSection *SGLyricsSourcesSection(BOOL namingSource) {
         NSUInteger count = SGImportedLRCFiles().count;
         return count ? @(count).stringValue : @"None";
     };
-    SGModRow *words = SGAppliesAtOnce(SGOptionRow(@"Prefer word-by-word timing", @"Asks down the order past lines timed by the line", SGKeyLyricsPreferWordTiming));
+    SGModRow *words = SGAppliesAtOnce(SGOptionRow(@"Prefer word-by-word timing", @"Tries every source for it before settling for whole lines", SGKeyLyricsPreferWordTiming));
     words.changed = ^(BOOL on) { SGLyricsWordTimingChanged(); };
     SGModRow *starred = SGAppliesAtOnce(SGSwitchRow(@"Fill in censored words", @"Takes starred-out words from another source", SGKeyLyricsFillWords));
     starred.changed = ^(BOOL on) { SGLyricsFillWordsChanged(); };
@@ -99,7 +99,7 @@ SGModRow *SGLyricsRhymesRow(void) {
 
 // Only the redesign's lyrics view sweeps words.
 SGModRow *SGLyricsWordTimingRow(void) {
-    return SGNeedsRestart(SGOptionRow(@"Simulate word timing", nil, SGKeyLyricsSimulateWords));
+    return SGNeedsRestart(SGOptionRow(@"Simulate word timing", @"Estimates each word when a song only has line timing", SGKeyLyricsSimulateWords));
 }
 
 // Read wherever lines are timed, so it applies as the thumb moves.

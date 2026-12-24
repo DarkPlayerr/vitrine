@@ -128,7 +128,7 @@ static UIView *tipsCard(NSArray<UIView *> *rows) {
     self.clipsToBounds = YES;
     self.layer.cornerRadius = kCardRadius;
     self.layer.cornerCurve = kCACornerCurveContinuous;
-    self.layer.borderColor = SGGreen().CGColor;
+    self.layer.borderColor = SGAccentMark().CGColor;
     [self addSubview:_glass];
     [self addSubview:row];
     [NSLayoutConstraint activateConstraints:@[
@@ -164,7 +164,7 @@ static UIView *tipsCard(NSArray<UIView *> *rows) {
     [super setSelected:selected];
     _check.image = [UIImage systemImageNamed:selected ? @"checkmark.circle.fill" : @"circle"
                            withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:22 weight:UIImageSymbolWeightRegular]];
-    _check.tintColor = selected ? SGGreen() : SGGrey();
+    _check.tintColor = selected ? SGAccentMark() : SGGrey();
     self.layer.borderWidth = selected && !_sharedGlass ? 2 : 0;
     if (_check) self.accessibilityTraits = UIAccessibilityTraitButton | (selected ? UIAccessibilityTraitSelected : 0);
 }
@@ -392,7 +392,7 @@ static BOOL adFree(void) {
 
     UIButtonConfiguration *config = [UIButtonConfiguration plainButtonConfiguration];
     config.contentInsets = NSDirectionalEdgeInsetsMake(4, 32, 4, 0);
-    config.baseForegroundColor = SGGreen();
+    config.baseForegroundColor = SGAccentMark();
     config.attributedTitle = [[NSAttributedString alloc] initWithString:@"Report a bug" attributes:@{NSFontAttributeName: [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold]}];
     _report = [UIButton buttonWithConfiguration:config primaryAction:[UIAction actionWithHandler:^(UIAction *action) {
         SGOpenURL([SGRepoURL stringByAppendingString:@"/issues"]);
@@ -434,8 +434,8 @@ static BOOL adFree(void) {
 
 // What people miss in Mod Settings, as pointers only: the tour has no way into a page but holding Home.
 - (UIView *)tipsView {
-    UIStackView *split = cardRow(@"rectangle.split.2x1", @"Split Tabs",
-                                 @"Any tab, Queue for one, on a bar of its own at the trailing end.\nVitrine settings > Tab bar > Split Tabs", nil);
+    UIStackView *split = cardRow(@"rectangle.split.2x1", @"Split tabs",
+                                 @"Any tab, Queue for one, on a bar of its own at the trailing end.\nVitrine settings > Tab bar > Split tabs", nil);
     _splitTip = split;
     UIStackView *lyrics = cardRow(@"quote.bubble", @"Lyrics", @"", nil);
     // The row's text stack is its last arranged view, the gray line that stack's; updateNote writes the look's.
@@ -470,7 +470,7 @@ static BOOL adFree(void) {
     NSString *redesign = glass ? @"Looks like Apple Music. Better lyrics, Live Activity."
                                : [NSString stringWithFormat:@"Looks like Apple Music. Untested on iOS %@.", UIDevice.currentDevice.systemVersion];
     _redesigned = [[SGLookCard alloc] initWithSymbol:@"sparkles" title:@"Redesigned" subtitle:redesign];
-    _legacy = [[SGLookCard alloc] initWithSymbol:@"slider.horizontal.3" title:@"Legacy" subtitle:@"More options, still looks like Spotify."];
+    _legacy = [[SGLookCard alloc] initWithSymbol:@"slider.horizontal.3" title:@"Spotify's look" subtitle:@"More options, still looks like Spotify."];
     for (SGLookCard *card in @[_redesigned, _legacy]) [card addTarget:self action:@selector(picked:) forControlEvents:UIControlEventTouchUpInside];
     // The first launch offers the redesign where it is at home; below iOS 26 it waits to be asked for.
     // The tour again from the About page shows the stored look.
@@ -483,7 +483,7 @@ static BOOL adFree(void) {
     if (!glass) {
         BOOL supported = SGLegacyGlassAvailable();
         _legacyGlass = [UISwitch new];
-        _legacyGlass.onTintColor = SGGreen();
+        _legacyGlass.onTintColor = SGAccentFill();
         // On a replay the switch shows what is stored (off unless set), so Finish changes nothing by itself.
         _legacyGlass.on = supported && SGFlag(SGKeyLegacyGlass, !SGFlag(SGKeyOnboardingSeen, NO));
         _legacyGlass.enabled = supported;
@@ -518,7 +518,7 @@ static BOOL adFree(void) {
     // Spotify without its ads: one switch for Hide ads, Hide upsells and Spoof Premium. Off leaves each as it
     // is; the tour again shows on only while all three are.
     _ads = [UISwitch new];
-    _ads.onTintColor = SGGreen();
+    _ads.onTintColor = SGAccentFill();
     _ads.on = adFree();
     _adsCard = [[SGLookCard alloc] initWithSymbol:@"speaker.slash" title:@"No ads"
                                          subtitle:@"No ads, no Premium upsells, and Premium spoofed." accessory:_ads];
@@ -539,7 +539,7 @@ static BOOL adFree(void) {
     adsNote.layoutMarginsRelativeArrangement = YES;
 
     _sponsorBlock = [UISwitch new];
-    _sponsorBlock.onTintColor = SGGreen();
+    _sponsorBlock.onTintColor = SGAccentFill();
     _sponsorBlock.on = SGHidden(SGKeySponsorBlockEnabled);
     _sponsorBlockCard = [[SGLookCard alloc] initWithSymbol:@"shield.lefthalf.filled" title:@"SponsorBlock"
                                                   subtitle:@"Skip sponsored segments and filler in podcasts." accessory:_sponsorBlock];
@@ -553,7 +553,7 @@ static BOOL adFree(void) {
     UILabel *sponsorBlockText = [UILabel new];
     sponsorBlockText.text = @"Skips segments submitted by listeners to sponsor.ajay.app, with an Undo banner after each skip. "
                             @"Newer or less common episodes may not be marked yet. "
-                            @"Categories and behavior live in Vitrine settings > Premium, ads & privacy.";
+                            @"Categories and behavior live in Vitrine settings > Podcasts.";
     UIStackView *sponsorBlockNote = noteLine(SGSymbolView(@"info.circle.fill", 15, UIImageSymbolWeightSemibold, 22), sponsorBlockText);
     sponsorBlockNote.arrangedSubviews.firstObject.tintColor = SGGrey();
     sponsorBlockNote.layoutMargins = UIEdgeInsetsMake(4, 4, 0, 4);
@@ -579,7 +579,7 @@ static BOOL adFree(void) {
         _redesignGroupGlass.clipsToBounds = YES;
         _redesignGroupGlass.layer.cornerRadius = kCardRadius;
         _redesignGroupGlass.layer.cornerCurve = kCACornerCurveContinuous;
-        _redesignGroupGlass.layer.borderColor = SGGreen().CGColor;
+        _redesignGroupGlass.layer.borderColor = SGAccentMark().CGColor;
         _redesignGroupGlass.layer.borderWidth = redesigned ? 2 : 0;
         group.translatesAutoresizingMaskIntoConstraints = NO;
         [_redesignGroupGlass addSubview:group];

@@ -186,7 +186,7 @@ typedef NS_ENUM(NSInteger, SGRSplitSection) {
 
 - (instancetype)init {
     if (!(self = [super initWithStyle:UITableViewStyleInsetGrouped])) return nil;
-    self.title = SGL(@"Split Tabs");
+    self.title = SGL(@"Split tabs");
     return self;
 }
 
@@ -259,7 +259,7 @@ typedef NS_ENUM(NSInteger, SGRSplitSection) {
 - (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)path {
     UITableViewCell *cell = SGDequeueCell(table, @"split");
     if (path.section == SGRSplitSectionAdd) {
-        SGFillCell(cell, SGL(@"Add a tab"), nil, SGRAccent(), nil);
+        SGFillCell(cell, SGL(@"Add a tab"), nil, SGAccentMark(), nil);
         cell.accessibilityTraits = UIAccessibilityTraitButton;
     } else if (path.section == SGRSplitSectionApart) {
         NSDictionary *listed = _split[(NSUInteger)path.row];
@@ -650,10 +650,10 @@ static const CGFloat kPictureHeight = 76;
 - (void)setSelected:(BOOL)selected {
     [super setSelected:selected];
     _picture.layer.borderWidth = selected ? 2 : 0;
-    _picture.layer.borderColor = SGRAccent().CGColor;
+    _picture.layer.borderColor = SGAccentMark().CGColor;
     UIImageSymbolConfiguration *size = [UIImageSymbolConfiguration configurationWithPointSize:22 weight:UIImageSymbolWeightRegular];
     _check.image = [UIImage systemImageNamed:selected ? @"checkmark.circle.fill" : @"circle" withConfiguration:size];
-    _check.tintColor = selected ? SGRAccent() : SGGrey();
+    _check.tintColor = selected ? SGAccentMark() : SGGrey();
     self.accessibilityTraits = UIAccessibilityTraitButton | (selected ? UIAccessibilityTraitSelected : 0);
 }
 
@@ -845,7 +845,7 @@ typedef NS_ENUM(NSInteger, SGRNavbarSection) {
     if (section == SGRNavbarSectionSwitch && !SGEnabled(SGRKeyNavbar))
         return SGL(@"With Custom tab bar off, the bar shows Spotify's own tabs in Spotify's order. Your list is kept for when it is on again.");
     if (section == SGRNavbarSectionCompact)
-        return SGL(@"Sizes the minimized tab bar to Apple Music's 48 pt Liquid Glass circles and optionally sets Search apart on the right to sandwich the mini player. Pair with Apple Music style and Compact mini player in Vitrine settings > Player.");
+        return SGL(@"Works together with Minimize on scroll and Compact mini player, on the Player page.");
     if (section == SGRNavbarSectionTabs)
         return SGL(SGRLegacyTabBarOn() ? @"Drag a tab to move it. Tap one you added to rename it or change its icon, or one of Spotify's to hide it."
                                        : @"Drag a tab to move it. Tap a tab to rename it or change its icon. The check mark shows or hides it.");
@@ -924,7 +924,7 @@ typedef NS_ENUM(NSInteger, SGRNavbarSection) {
     }
     UIImageSymbolConfiguration *size = [UIImageSymbolConfiguration configurationWithPointSize:22 weight:UIImageSymbolWeightRegular];
     [cell.check setImage:[UIImage systemImageNamed:hidden ? @"circle" : @"checkmark.circle.fill" withConfiguration:size] forState:UIControlStateNormal];
-    cell.check.tintColor = hidden ? SGGrey() : SGRAccent();
+    cell.check.tintColor = hidden ? SGGrey() : SGAccentMark();
     cell.check.accessibilityLabel = [NSString stringWithFormat:SGL(@"Show %@ on the bar"), SGRNavbarShownTitle(entry)];
     cell.check.accessibilityValue = SGL(hidden ? @"Off" : @"On");
     return cell;
@@ -943,7 +943,7 @@ typedef NS_ENUM(NSInteger, SGRNavbarSection) {
                 NSString *subtitle = SGL(@"Keep the split tab separate with three tabs or fewer");
                 SGFillCell(cell, title, subtitle, nil, nil);
                 UISwitch *toggle = [UISwitch new];
-                toggle.onTintColor = SGGreen();
+                toggle.onTintColor = SGAccentFill();
                 toggle.on = SGHidden(SGRKeyNavbarKeepShortTabsSplit);
                 toggle.accessibilityLabel = title;
                 toggle.accessibilityHint = subtitle;
@@ -952,9 +952,9 @@ typedef NS_ENUM(NSInteger, SGRNavbarSection) {
                 break;
             }
             if (path.row == 2) {
-                SGFillCell(cell, SGL(@"Apple-style icons"), SGL(@"SF Symbols in place of Spotify's glyphs"), nil, nil);
+                SGFillCell(cell, SGL(@"Apple-style icons"), SGL(@"Apple's icons in place of Spotify's"), nil, nil);
                 UISwitch *toggle = [UISwitch new];
-                toggle.onTintColor = SGGreen();
+                toggle.onTintColor = SGAccentFill();
                 toggle.on = SGHidden(SGRKeyTabBarAppleIcons);
                 [toggle addTarget:self action:@selector(appleIconsToggled:) forControlEvents:UIControlEventValueChanged];
                 cell.accessoryView = toggle;
@@ -963,7 +963,7 @@ typedef NS_ENUM(NSInteger, SGRNavbarSection) {
             if (path.row == 1 && !SGRLegacyTabBarOn()) {
                 SGFillCell(cell, SGL(@"Fade under the bar"), SGL(@"Pages fade to black under the tab bar"), nil, nil);
                 UISwitch *toggle = [UISwitch new];
-                toggle.onTintColor = SGGreen();
+                toggle.onTintColor = SGAccentFill();
                 toggle.on = SGEnabled(SGRKeyTabBarFade);
                 [toggle addTarget:self action:@selector(fadeToggled:) forControlEvents:UIControlEventValueChanged];
                 cell.accessoryView = toggle;
@@ -972,7 +972,7 @@ typedef NS_ENUM(NSInteger, SGRNavbarSection) {
             if (path.row == 1) {
                 SGFillCell(cell, SGL(@"Tabs in the accent"), SGL(@"Icons and names glow only inside the tab lens; white outside"), nil, nil);
                 UISwitch *toggle = [UISwitch new];
-                toggle.onTintColor = SGGreen();
+                toggle.onTintColor = SGAccentFill();
                 toggle.on = SGFlag(SGRKeyTabAccent, NO);
                 [toggle addTarget:self action:@selector(accentToggled:) forControlEvents:UIControlEventValueChanged];
                 cell.accessoryView = toggle;
@@ -980,7 +980,7 @@ typedef NS_ENUM(NSInteger, SGRNavbarSection) {
             }
             SGFillCell(cell, SGL(@"Custom tab bar"), SGL(@"Your order, hidden tabs and tabs you add"), nil, nil);
             UISwitch *toggle = [UISwitch new];
-            toggle.onTintColor = SGGreen();
+            toggle.onTintColor = SGAccentFill();
             toggle.on = SGEnabled(SGRKeyNavbar);
             [toggle addTarget:self action:@selector(customToggled:) forControlEvents:UIControlEventValueChanged];
             cell.accessoryView = toggle;
@@ -990,11 +990,11 @@ typedef NS_ENUM(NSInteger, SGRNavbarSection) {
             BOOL isCompactRow = path.row == 0;
             NSString *title = SGL(isCompactRow ? @"Compact tab bar" : @"Split Search when minimized");
             NSString *subtitle = SGL(isCompactRow
-                ? @"48 pt circles and scaled glyphs when minimized"
-                : @"Set Search apart on the right to sandwich the mini player");
+                ? @"Smaller buttons while minimized, as in Apple Music"
+                : @"Search on the right, the mini player in between");
             SGFillCell(cell, title, subtitle, nil, nil);
             UISwitch *toggle = [UISwitch new];
-            toggle.onTintColor = SGGreen();
+            toggle.onTintColor = SGAccentFill();
             toggle.on = SGHidden(isCompactRow ? SGRKeyNavbarCompact : SGRKeyNavbarAutoSplit);
             toggle.accessibilityLabel = title;
             toggle.accessibilityHint = subtitle;
@@ -1003,16 +1003,17 @@ typedef NS_ENUM(NSInteger, SGRNavbarSection) {
             break;
         }
         case SGRNavbarSectionLinks:
-            // Links in the accent color, as the system's own actions in a list are.
-            SGFillCell(cell, SGL(path.row == 0 ? @"Add a tab" : @"Use Spotify's tabs"), nil, SGRAccent(), nil);
+            // Adding in the accent color, as an action is; going back to Spotify's tabs drops the ones added.
+            SGFillCell(cell, SGL(path.row == 0 ? @"Add a tab" : @"Use Spotify's tabs"), nil, path.row == 0 ? SGAccentMark() : SGRed(), nil);
             cell.selectionStyle = UITableViewCellSelectionStyleDefault;
             cell.accessibilityTraits = UIAccessibilityTraitButton;
             break;
         default:
-            if (path.row == 1) SGFillCell(cell, SGL(@"Start page"), SGStartPageName(SGRNavbarShownTabs()), nil, @"house");
-            else if (path.row == 2) SGFillCell(cell, SGL(@"Double tap and hold"), SGL(@"On the tabs and the now playing bar"), nil, @"hand.tap");
-            else SGFillCell(cell, SGL(@"Split tabs"), SGL(@"Place chosen tabs apart on the right"), nil, @"rectangle.split.2x1");
-            cell.accessoryView = SGSymbolView(@"chevron.right", 13, UIImageSymbolWeightSemibold, 16);
+            if (path.row == 1) SGFillCell(cell, SGL(@"Start page"), nil, nil, nil);
+            else if (path.row == 2) SGFillCell(cell, SGL(@"Double tap and hold"), SGL(@"On the tabs and the mini player"), nil, nil);
+            else SGFillCell(cell, SGL(@"Split tabs"), SGL(@"Place chosen tabs apart on the right"), nil, nil);
+            if (path.row == 1) SGEndWithValue(cell, SGStartPageName(SGRNavbarShownTabs()));
+            else cell.accessoryView = SGChevronView();
             cell.selectionStyle = UITableViewCellSelectionStyleDefault;
             break;
     }

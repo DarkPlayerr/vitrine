@@ -30,7 +30,7 @@ static NSString *const kSettingsSearchHistory = @"spotifyglass.settingsSearch.vi
     _field.font = [[UIFontMetrics metricsForTextStyle:UIFontTextStyleBody] scaledFontForFont:[UIFont systemFontOfSize:17] maximumPointSize:24];
     _field.adjustsFontForContentSizeCategory = YES;
     _field.textColor = UIColor.whiteColor;
-    _field.tintColor = SGGreen();
+    _field.tintColor = SGAccentMark();
     _field.attributedPlaceholder = [[NSAttributedString alloc] initWithString:SGL(@"Search")
         attributes:@{NSForegroundColorAttributeName: SGGrey()}];
     _field.autocorrectionType = UITextAutocorrectionTypeNo;

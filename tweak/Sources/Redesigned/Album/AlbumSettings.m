@@ -21,7 +21,7 @@ UIViewController *SGRAlbumSettingsPage(void) {
         SGNotedSection(@"Apple Music", @[
             SGSwitchRow(@"Animated covers", @"At the top of an album that has one, about 5 MB each", SGRKeyAlbumMotion),
             drawn(SGSwitchRow(@"Album notes", @"What Apple Music writes about an album, above its tracks, and its genre", SGRKeyAlbumNotes), SGRMiniatureNote),
-            SGAppliesAtOnce(SGOptionRow(@"Download in Low Data Mode", nil, SGKeyMotionLowData)),
+            SGAppliesAtOnce(SGOptionRow(@"Download in Low Data Mode", @"Also for the player and the lock screen", SGKeyMotionLowData)),
         ], @"Only the album's name is sent to Apple Music. A cover stays still in Low Power Mode."),
         SGSection(@"Tracks", @[
             drawn(SGSwitchRow(@"Track numbers", @"The number of each track, before its title", SGRKeyAlbumTrackNumbers), SGRMiniatureTrackNumbers),
@@ -35,7 +35,6 @@ UIViewController *SGRAlbumSettingsPage(void) {
             SGHiddenAtFirstRow(@"Merch", nil, SGRKeyAlbumHideMerch),
             SGHiddenAtFirstRow(@"You might also like", nil, SGRKeyAlbumHideYouMightLike),
             SGHiddenAtFirstRow(@"Everything else", @"Any other section Spotify sends", SGRKeyAlbumHideOther),
-        ], @"Sections are told apart by their English names. With Spotify in another language, Everything else "
-           @"covers them all."),
+        ], @"Vitrine recognizes sections by their English names. With Spotify in another language, Everything else controls them all."),
     ] footer:nil];
 }

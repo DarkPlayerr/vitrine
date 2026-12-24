@@ -193,7 +193,7 @@ static UITableViewCell *tiledCell(UITableView *table, NSString *title, NSString 
     BOOL chosen = [name isEqualToString:SGDSPString(fileKeyOf(_kind))];
     SGFillCell(cell, name, nil, nil, nil);
     cell.selectionStyle = UITableViewCellSelectionStyleDefault;
-    SGCheckCell(cell, chosen, SGGreen());
+    SGCheckCell(cell, chosen, SGAccentMark());
     return cell;
 }
 

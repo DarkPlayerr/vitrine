@@ -1227,7 +1227,6 @@ static BOOL sweeps(SGKaraokeLine *run, BOOL sweepsEstimates) {
             UIAlertController *alert = [UIAlertController alertControllerWithTitle:title
                                                                            message:error preferredStyle:UIAlertControllerStyleAlert];
             // Over the player, which is dark whatever the system's appearance.
-            SGPresentDark(alert);
             if (needsDownload) {
                 [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
                 UIAlertAction *open = [UIAlertAction actionWithTitle:@"Open Settings" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
@@ -1245,6 +1244,7 @@ static BOOL sweeps(SGKaraokeLine *run, BOOL sweepsEstimates) {
             } else {
                 [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleCancel handler:nil]];
             }
+            SGPresentDark(alert);
             [SGTopController() presentViewController:alert animated:YES completion:nil];
         }
     });

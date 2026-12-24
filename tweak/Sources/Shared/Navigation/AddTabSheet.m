@@ -52,7 +52,7 @@ static UIView *previewOf(NSString *name, BOOL symbols, CGFloat size) {
 }
 
 static UIView *withChevron(UIView *view) {
-    UIImageView *chevron = SGSymbolView(@"chevron.right", 13, UIImageSymbolWeightSemibold, 16);
+    UIImageView *chevron = SGChevronView();
     CGFloat height = MAX(view.bounds.size.height, chevron.bounds.size.height);
     UIView *box = [[UIView alloc] initWithFrame:CGRectMake(0, 0, view.bounds.size.width + 8 + chevron.bounds.size.width, height)];
     view.center = CGPointMake(view.bounds.size.width / 2, height / 2);
@@ -82,7 +82,7 @@ static void showProblem(UIViewController *page, NSString *title, NSString *messa
 
 - (instancetype)initWithDraft:(SGTabDraft *)draft presets:(NSArray<NSDictionary *> *)presets {
     if (!(self = [super initWithStyle:UITableViewStyleInsetGrouped])) return nil;
-    self.title = SGL(@"Choose a Link");
+    self.title = SGL(@"Choose a link");
     _draft = draft;
     _presets = presets;
     return self;
@@ -120,7 +120,7 @@ static void showProblem(UIViewController *page, NSString *title, NSString *messa
         SGFillCell(cell, tab[SGTabTitle], tab[SGTabURI], nil, nil);
         cell.accessoryView = current ? SGSymbolView(@"checkmark", 15, UIImageSymbolWeightSemibold, 24) : previewOf(tab[SGTabIcon], NO, 24);
     } else {
-        SGFillCell(cell, SGL(@"Enter a custom link…"), nil, nil, @"link");
+        SGFillCell(cell, SGL(@"Enter a custom link…"), nil, SGAccentMark(), nil);
     }
     cell.selectionStyle = UITableViewCellSelectionStyleDefault;
     return cell;
@@ -194,7 +194,7 @@ static void showProblem(UIViewController *page, NSString *title, NSString *messa
 
 - (instancetype)initWithDraft:(SGTabDraft *)draft {
     if (!(self = [super initWithStyle:UITableViewStyleInsetGrouped])) return nil;
-    self.title = SGL(@"Choose an Icon");
+    self.title = SGL(@"Choose an icon");
     _draft = draft;
     return self;
 }
@@ -380,7 +380,7 @@ typedef NS_ENUM(NSInteger, SGAddTabSection) {
 // The same sheet over a tab already on the bar: its name, link and icon filled in, Save in place of Add.
 - (instancetype)initWithTab:(NSDictionary *)tab presets:(NSArray<NSDictionary *> *)presets save:(void (^)(NSDictionary *tab))save remove:(void (^)(void))remove {
     if (!(self = [self initWithPresets:presets add:save])) return nil;
-    self.title = SGL(@"Edit Tab");
+    self.title = SGL(@"Edit tab");
     _draft.title = tab[SGTabTitle];
     _draft.uri = tab[SGTabURI];
     _stock = !tab[SGTabURI];
@@ -395,7 +395,7 @@ typedef NS_ENUM(NSInteger, SGAddTabSection) {
 
 - (instancetype)initWithPresets:(NSArray<NSDictionary *> *)presets add:(void (^)(NSDictionary *tab))add {
     if (!(self = [super initWithStyle:UITableViewStyleInsetGrouped])) return nil;
-    self.title = SGL(@"Add a Tab");
+    self.title = SGL(@"Add a tab");
     _draft = [SGTabDraft new];
     _draft.icon = @"star";
     _add = [add copy];
@@ -415,7 +415,7 @@ typedef NS_ENUM(NSInteger, SGAddTabSection) {
     save.tintColor = SGGreen();
     UIColor *ink = SGBelowiOS26() ? SGGreen() : SGOnAccent();
     for (NSNumber *state in @[@(UIControlStateNormal), @(UIControlStateHighlighted)])
-        [save setTitleTextAttributes:@{NSForegroundColorAttributeName: ink, NSFontAttributeName: SGTitleFont()} forState:state.unsignedIntegerValue];
+        [save setTitleTextAttributes:@{NSForegroundColorAttributeName: ink, NSFontAttributeName: SGBoldTitleFont()} forState:state.unsignedIntegerValue];
     self.navigationItem.rightBarButtonItem = save;
     self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeInteractive;
 
@@ -509,21 +509,24 @@ typedef NS_ENUM(NSInteger, SGAddTabSection) {
     }
     if (path.section == SGAddTabSectionRemove) {
         UITableViewCell *cell = SGDequeueCell(table, @"remove");
-        SGFillCell(cell, SGL(_stock ? @"Reset" : @"Remove Tab"), nil, _stock ? nil : SGRed(), nil);
+        SGFillCell(cell, SGL(_stock ? @"Reset" : @"Remove Tab"), nil, SGRed(), nil);
         cell.selectionStyle = UITableViewCellSelectionStyleDefault;
         cell.accessibilityTraits = UIAccessibilityTraitButton;
         return cell;
     }
     UITableViewCell *cell = SGDequeueCell(table, @"customize");
     if (path.row == 1 && _stock) {
-        SGFillCell(cell, SGL(@"Use Spotify's icon"), nil, nil, @"arrow.uturn.backward");
+        SGFillCell(cell, SGL(@"Use Spotify's icon"), nil, SGAccentMark(), nil);
         cell.accessoryView = nil;
     } else if (path.row == 0 && !_stock) {
-        SGFillCell(cell, SGL(@"Link"), _draft.uri ?: SGL(@"Choose a page or paste a link"), nil, @"link");
-        cell.accessoryView = SGSymbolView(@"chevron.right", 13, UIImageSymbolWeightSemibold, 16);
+        SGFillCell(cell, SGL(@"Link"), _draft.uri ? nil : SGL(@"Choose a page or paste a link"), nil, nil);
+        if (_draft.uri) SGEndWithValue(cell, _draft.uri);
+        else cell.accessoryView = SGChevronView();
     } else {
-        SGFillCell(cell, SGL(@"Icon"), _draft.icon ? iconSummary(_draft) : SGL(@"Spotify's icon"), nil, @"square.grid.2x2");
-        cell.accessoryView = withChevron(_draft.icon ? previewOf(_draft.icon, _draft.symbols, 24) : [[UIView alloc] initWithFrame:CGRectZero]);
+        SGFillCell(cell, SGL(@"Icon"), nil, nil, nil);
+        cell.accessibilityValue = _draft.icon ? iconSummary(_draft) : nil;
+        if (_draft.icon) cell.accessoryView = withChevron(previewOf(_draft.icon, _draft.symbols, 24));
+        else SGEndWithValue(cell, SGL(@"Spotify's icon"));
     }
     cell.selectionStyle = UITableViewCellSelectionStyleDefault;
     return cell;
@@ -536,9 +539,7 @@ typedef NS_ENUM(NSInteger, SGAddTabSection) {
             [self confirmRemove];
             return;
         }
-        void (^reset)(void) = _remove;
-        [self.presentingViewController dismissViewControllerAnimated:YES completion:nil];
-        if (reset) reset();
+        SGAskToErase(SGL(@"Reset this tab?"), SGL(@"Its name and icon go back to Spotify's."), SGL(@"Reset"), ^{ [self remove]; });
         return;
     }
     if (path.section != SGAddTabSectionCustomize) {
@@ -557,20 +558,16 @@ typedef NS_ENUM(NSInteger, SGAddTabSection) {
     [self.navigationController pushViewController:page animated:YES];
 }
 
+- (void)remove {
+    void (^remove)(void) = _remove;
+    [self.presentingViewController dismissViewControllerAnimated:YES completion:nil];
+    if (remove) remove();
+}
+
 // The tab, its link and its icon go with it, so the sheet asks first.
 - (void)confirmRemove {
     NSString *name = _draft.title.length ? _draft.title : SGL(@"this tab");
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:nil message:[NSString stringWithFormat:SGL(@"Remove %@ from the tab bar?"), name]
-                                                            preferredStyle:UIAlertControllerStyleActionSheet];
-    [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Remove Tab") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
-        void (^remove)(void) = self->_remove;
-        [self.presentingViewController dismissViewControllerAnimated:YES completion:nil];
-        if (remove) remove();
-    }]];
-    [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
-    alert.popoverPresentationController.sourceView = [self.tableView cellForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:SGAddTabSectionRemove]];
-    SGPresentDark(alert);
-    [self presentViewController:alert animated:YES completion:nil];
+    SGAskToErase([NSString stringWithFormat:SGL(@"Remove %@ from the tab bar?"), name], nil, SGL(@"Remove Tab"), ^{ [self remove]; });
 }
 
 @end

@@ -575,7 +575,7 @@ static NSString *requestProblem(NSString *who, NSDictionary *reply, NSInteger st
     NSString *says = string(dig(reply, @[@"error", @"message"])) ?: string(reply[@"error"]);
     if (error) {
         return error.code == NSURLErrorTimedOut
-            ? [NSString stringWithFormat:@"%@ timed out. Try a longer timeout or a faster model in Vitrine settings > API keys.", who]
+            ? [NSString stringWithFormat:@"%@ timed out. Try a longer wait or a faster model in Vitrine settings > API keys.", who]
             : [NSString stringWithFormat:@"%@ could not be reached.", who];
     }
     if (status == 401 || status == 403 || (status == 400 && [says localizedCaseInsensitiveContainsString:@"API key"])) {
@@ -715,7 +715,7 @@ static NSString *machineProblem(const SGAIProvider *p, NSDictionary *reply, NSIn
     NSString *says = string(dig(reply, @[@"error", @"message"])) ?: string(reply[@"message"]);
     BOOL limit = [says localizedCaseInsensitiveContainsString:@"quota"] || [says localizedCaseInsensitiveContainsString:@"limit"];
     if (error) {
-        return error.code == NSURLErrorTimedOut ? [NSString stringWithFormat:@"%@ timed out. Try a longer timeout in Vitrine settings > API keys.", who]
+        return error.code == NSURLErrorTimedOut ? [NSString stringWithFormat:@"%@ timed out. Try a longer wait in Vitrine settings > API keys.", who]
                                                 : [NSString stringWithFormat:@"%@ could not be reached.", who];
     }
     // DeepL's 456: the plan's characters for the period are spent.
@@ -1496,7 +1496,6 @@ static void askForKey(const SGAIProvider *p) {
     NSString *message = [NSString stringWithFormat:@"%@\n\n%@", SGL(p->keyNote), how];
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:[NSString stringWithFormat:SGL(@"%@ API key"), p->name]
                                                                    message:message preferredStyle:UIAlertControllerStyleAlert];
-    alert.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;   // over the dark settings, whatever the system's
     __weak UIAlertController *weakAlert = alert;
     OSStatus (^saveServer)(void) = ^OSStatus {
         if (!server) return errSecSuccess;
@@ -1720,7 +1719,6 @@ static void askForModel(const SGAIProvider *p) {
     NSString *example = p->models[1] ?: p->models[0] ?: SGL(@"gpt-6-astra, or a model your server lists");
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:[NSString stringWithFormat:SGL(@"%@ model"), p->name]
         message:[NSString stringWithFormat:SGL(@"A model id, such as %@."), example] preferredStyle:UIAlertControllerStyleAlert];
-    alert.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     __weak UIAlertController *weakAlert = alert;
     UIAlertAction *save = [UIAlertAction actionWithTitle:SGL(@"Save") style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
         NSString *modelID = modelIDIn(weakAlert.textFields.firstObject.text, p);
@@ -1923,10 +1921,10 @@ static SGModRow *modelRow(const SGAIProvider *p) {
 }
 
 static SGModRow *keyRow(const SGAIProvider *p) {
-    return SGStatActionRow(p->name, nil, ^NSString *{
-        if (!storedSecret(p, kKeyAccount)) return @"Off";
-        return isOpenAI(p) && !serverHost() ? @"Server not usable" : @"Set";
-    }, ^{ askForKey(p); });
+    return SGWithStyle(SGStatActionRow(p->name, isOpenAI(p) ? @"Any server that speaks OpenAI's API" : nil, ^NSString *{
+        if (!storedSecret(p, kKeyAccount)) return @"Add key";
+        return isOpenAI(p) && !serverHost() ? @"Server not usable" : @"Key saved";
+    }, ^{ askForKey(p); }), SGActionStyleEdit);
 }
 
 static SGModRow *thinkingRow(void) {
@@ -1945,13 +1943,13 @@ SGModRow *SGAITimeoutRow(void) {
     NSArray<NSNumber *> *timeoutSeconds = @[@30, @60, @90, @(kDefaultAITimeout), @180, @240, @300];
     NSMutableArray<NSString *> *timeouts = [NSMutableArray array];
     for (NSNumber *seconds in timeoutSeconds) [timeouts addObject:[NSString stringWithFormat:@"%@ s", seconds]];
-    return SGMenuRow(@"Timeout", timeouts, ^NSString *{
+    return SGFormerly(SGMenuRow(@"Wait for an answer", timeouts, ^NSString *{
         return [NSString stringWithFormat:@"%ld s", (long)aiTimeout()];
     }, ^(NSInteger index) {
         NSInteger seconds = timeoutSeconds[index].integerValue;
         if (seconds == kDefaultAITimeout) [NSUserDefaults.standardUserDefaults removeObjectForKey:SGKeyAITimeout];
         else [NSUserDefaults.standardUserDefaults setInteger:seconds forKey:SGKeyAITimeout];
-    });
+    }), @"Timeout");
 }
 
 NSArray<SGModSection *> *SGAIKeySections(BOOL translators) {
@@ -1989,6 +1987,7 @@ NSArray<SGModRow *> *SGAITranslatorRows(void) {
         [SGTopController() presentViewController:nav animated:YES completion:nil];
     });
     prompt.visible = aiChosen;
+    prompt.actionStyle = SGActionStyleEdit;
     NSArray<NSNumber *> *batchSizes = @[@10, @20, @30, @40, @50, @0];
     NSArray<NSString *> *batchSizeOptions = @[@"10 songs", @"20 songs", @"30 songs", @"40 songs", @"50 songs", @"All at once"];
     SGModRow *batchSizeRow = SGMenuRow(@"Songs per batch", batchSizeOptions, ^NSString *{
@@ -2009,6 +2008,7 @@ NSArray<SGModRow *> *SGAITranslatorRows(void) {
         [SGTopController() presentViewController:nav animated:YES completion:nil];
     });
     batchPromptRow.visible = aiChosen;
+    batchPromptRow.actionStyle = SGActionStyleEdit;
     SGModRow *skipSavedRow = SGSwitchRow(@"Skip saved translations", @"Skip songs that already have a saved translation", SGKeyLyricsBatchSkipSaved);
     return @[provider, prompt, batchSizeRow, batchPromptRow, skipSavedRow];
 }

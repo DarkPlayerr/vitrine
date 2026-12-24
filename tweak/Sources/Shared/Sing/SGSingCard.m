@@ -198,7 +198,7 @@ static CGFloat height(float rms) {
     _rest = [CAShapeLayer layer];
     _rest.strokeColor = [UIColor colorWithWhite:1 alpha:0.38].CGColor;
     _vocals = [CAShapeLayer layer];
-    _vocals.strokeColor = SGGreen().CGColor;
+    _vocals.strokeColor = SGAccentMark().CGColor;
     _vocals.lineWidth = 2.5;
     _rest.lineWidth = 1.5;
     for (CAShapeLayer *line in @[_rest, _vocals]) {
@@ -326,7 +326,7 @@ static CGFloat height(float rms) {
     }
     if (SGSingStatusDetail()) words = [words stringByAppendingString:@"  ⓘ"];
     if (![_state.text isEqualToString:words]) _state.text = words;
-    _state.textColor = state == SGSingStateSinging ? SGGreen() : state == SGSingStateFailed || state == SGSingStateHot ? UIColor.systemOrangeColor : SGGrey();
+    _state.textColor = state == SGSingStateSinging ? SGAccentMark() : state == SGSingStateFailed || state == SGSingStateHot ? UIColor.systemOrangeColor : SGGrey();
 
     BOOL playing = player && !player.isPaused;
     if (![_play imageForState:UIControlStateNormal] || _play.tag != playing) {
@@ -414,7 +414,7 @@ static CGFloat height(float rms) {
     [CATransaction setDisableActions:!settle];
     if (settle) [CATransaction setAnimationDuration:0.4];
     // Calm also in color: the vocals' line dims while there is nothing to trace.
-    _vocals.strokeColor = [SGGreen() colorWithAlphaComponent:heard ? 1 : 0.35].CGColor;
+    _vocals.strokeColor = [SGAccentMark() colorWithAlphaComponent:heard ? 1 : 0.35].CGColor;
     _vocals.path = [self pathFor:vocals count:kHistory + 1 step:step].CGPath;
     _rest.path = [self pathFor:rest count:kHistory + 1 step:step].CGPath;
     for (CAShapeLayer *line in @[_rest, _vocals]) line.transform = CATransform3DMakeTranslation(atRest, 0, 0);

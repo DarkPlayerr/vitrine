@@ -108,7 +108,7 @@ static NSString *cellLabel(SGGestureAction action) {
 
 - (instancetype)init {
     if (!(self = [super initWithStyle:UITableViewStyleInsetGrouped])) return nil;
-    self.title = SGL(@"Gestures");
+    self.title = SGL(@"Double tap the player");
     return self;
 }
 
@@ -196,7 +196,7 @@ static NSString *cellLabel(SGGestureAction action) {
         case 0: {
             SGFillCell(cell, SGL(@"Double tap the player"), SGL(@"Tap a cell to set it"), nil, nil);
             UISwitch *toggle = [UISwitch new];
-            toggle.onTintColor = SGGreen();
+            toggle.onTintColor = SGAccentFill();
             toggle.on = SGFlag(SGKeyGestures, NO);
             [toggle addTarget:self action:@selector(toggled:) forControlEvents:UIControlEventValueChanged];
             cell.accessoryView = toggle;
@@ -209,11 +209,11 @@ static NSString *cellLabel(SGGestureAction action) {
                                     : [NSString stringWithFormat:SGL(@"%@ seconds"), SGGestureStepChoices()[(NSUInteger)path.row]];
             SGFillCell(cell, title, nil, nil, nil);
             cell.selectionStyle = UITableViewCellSelectionStyleDefault;
-            SGCheckCell(cell, path.row == (split ? SGGestureSplit() : SGGestureStepChoice()), SGGreen());
+            SGCheckCell(cell, path.row == (split ? SGGestureSplit() : SGGestureStepChoice()), SGAccentMark());
             break;
         }
         default:
-            SGFillCell(cell, SGL(@"Start over"), nil, nil, @"arrow.uturn.backward");
+            SGFillCell(cell, SGL(@"Reset gestures…"), nil, SGRed(), nil);
             cell.selectionStyle = UITableViewCellSelectionStyleDefault;
             break;
     }
@@ -224,8 +224,13 @@ static NSString *cellLabel(SGGestureAction action) {
     [table deselectRowAtIndexPath:path animated:YES];
     if (path.section == 1) SGSetInt(SGKeyGestureSplit, path.row);
     else if (path.section == 2) SGSetInt(SGKeyGestureStep, path.row);
-    else if (path.section == 3) SGResetGestureZones();
-    else return;
+    else if (path.section == 3) {
+        SGAskToErase(SGL(@"Reset gestures?"), SGL(@"Every zone goes back to its first gesture."), SGL(@"Reset"), ^{
+            SGResetGestureZones();
+            [self refresh];
+        });
+        return;
+    } else return;
     [self refresh];
 }
 

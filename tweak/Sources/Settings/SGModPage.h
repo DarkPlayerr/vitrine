@@ -8,6 +8,17 @@
 // with a value reads one out on the right and is asked again while the page is open; a page row
 // with a value reads it out too, next to the chevron, and is asked when the page appears. A row
 // with an action runs it when tapped.
+// What a tap on a row with an `action` does, which is how the row looks: its title in the accent color for something that
+// happens now, white with a chevron for an editor (a sheet or a text field), the accent with an arrow for a link that
+// leaves Spotify, red for what erases, and white alone for a row that is no such thing (a search result).
+typedef NS_ENUM(NSInteger, SGActionStyle) {
+    SGActionStyleDo,
+    SGActionStyleEdit,
+    SGActionStyleLeave,
+    SGActionStyleErase,
+    SGActionStylePlain,
+};
+
 @interface SGModRow : NSObject
 @property (nonatomic, copy) NSString *title;
 @property (nonatomic, copy) NSString *subtitle;
@@ -25,18 +36,22 @@
 @property (nonatomic, copy) NSArray<NSString *> *searchTerms;
 @property (nonatomic, copy) NSString *(^value)(void);
 @property (nonatomic, copy) void (^action)(void);
+@property (nonatomic) SGActionStyle actionStyle;
 @property (nonatomic, copy) NSString *warning;
 @property (nonatomic, copy) void (^changed)(BOOL on);   // after the switch is stored; the page reloads
 @property (nonatomic, strong) UIColor *color;   // title, subtitle and symbol, for a warning row
 @property (nonatomic, copy) NSString *symbol;
+@property (nonatomic) BOOL showsSymbol; // The symbol alone, white before the title: it stands for the part the row is about.
 @property (nonatomic) BOOL forceTile; // Show a tile for this row independently of the page.
 @property (nonatomic, strong) UIColor *tint;   // the square under the symbol, gray when nil (SGWithTile)
 // A switch row that changes the whole app draws SGGlowSwitch instead of a UISwitch.
 @property (nonatomic) BOOL glows;
 // The switch shows the opposite of what is stored under its key (SGShownRow, SGHiddenAtFirstRow).
 @property (nonatomic) BOOL inverted;
-// An ⓘ button beside the row's switch, whose tap reads this out under the row's title.
+// An ⓘ button beside the row's switch, menu, value or chevron, whose tap reads this out under the row's title.
 @property (nonatomic, copy) NSString *info;
+// What the ⓘ does in place of reading `info` out: a sheet of its own.
+@property (nonatomic, copy) void (^help)(void);
 // What a switch row changes, drawn: its ⓘ shows the two pictures, Off and On, in place of `info`, and a tap on one
 // sets the switch.
 @property (nonatomic, copy) UIImage *(^looks)(BOOL on, CGSize size);
@@ -47,6 +62,8 @@
 // The key of a switch row on the same page this row works under: while that switch is off the row stays
 // where it is, grayed out, and a tap on it nudges the switch.
 @property (nonatomic, copy) NSString *waitsOn;
+// The key of a switch row on the same page: the row is grayed out while that switch is off, but can be set all the same.
+@property (nonatomic, copy) NSString *dimsWithout;
 // Spotify runs with what the switch or the choice held at launch, so a change counts in the restart bar (SGRestartBar.h).
 // Set for every row of a page or a section whose note is SGRestartNote but those that apply at once; a flag row always
 // counts. Whatever else writes such a setting (a menu row's block, a page of its own) calls SGRestartWillChange itself.
@@ -68,8 +85,11 @@
 @property (nonatomic, copy) NSString *(^format)(double value);
 // The number that changes nothing, when it is not at an end: a dot under the track marks it, and the thumb catches there.
 @property (nonatomic, copy) NSNumber *neutral;
-// A menu row's (SGMenuRow): the names its pull-down menu offers, the current one being whichever `value` reads.
+// A menu row's (SGMenuRow): the names its pull-down menu offers, the current one being whichever `value` reads. Its
+// `choiceNotes` are the small line under each. With a `menuKey` (SGPickRow) a pick stores its index there.
 @property (nonatomic, copy) NSArray<NSString *> *menu;
+@property (nonatomic, copy) NSString *menuKey;
+@property (nonatomic) NSInteger menuFallback;
 // A drawing at the leading edge of a switch, choice or menu row, in place of its symbol.
 @property (nonatomic, copy) UIImage *(^thumbnail)(CGSize size);
 // A picture row's (SGPictureRow), with `segments`, `segmentIndex` and `setSegmentIndex`: the drawing on each card.
@@ -159,7 +179,9 @@ SGModRow *SGFlagRow(NSString *title, NSString *key);   // forces one of Spotify'
 SGModRow *SGKillRow(NSString *title, NSString *key);   // forces a flag Spotify ships on off
 SGModRow *SGShownFlagRow(NSString *title, NSString *key);   // the same, for a part that shows: off forces the flag off
 SGModRow *SGStatRow(NSString *title, NSString *(^value)(void));
-SGModRow *SGActionRow(NSString *title, NSString *subtitle, void (^action)(void));
+SGModRow *SGActionRow(NSString *title, NSString *subtitle, void (^action)(void));   // something that happens now
+SGModRow *SGEraseRow(NSString *title, NSString *subtitle, void (^action)(void));    // red; the action asks first (SGAskToErase)
+SGModRow *SGWithStyle(SGModRow *row, SGActionStyle style);
 // Red, with a warning symbol: something is wrong and tapping the row says what to do about it.
 SGModRow *SGWarningRow(NSString *title, NSString *subtitle, void (^action)(void));
 SGModRow *SGPageRow(NSString *title, UIViewController *(^page)(void));
@@ -185,6 +207,9 @@ SGModRow *SGPictureRow(NSString *title, NSArray<NSString *> *choices, NSInteger 
 // lists `choices`, a checkmark against the one `value` reads, and picking one runs `chosen` with its index,
 // after which the page reads every row again.
 SGModRow *SGMenuRow(NSString *title, NSArray<NSString *> *choices, NSString *(^value)(void), void (^chosen)(NSInteger index));
+// A choice row whose list is short enough to open in place: `choices` in a pull-down menu, each over its `choiceNotes`
+// line, the index stored under `key`. It takes `chosen`, `willChange` and SGNeedsRestart as a choice row does.
+SGModRow *SGPickRow(NSString *title, NSString *subtitle, NSString *key, NSArray<NSString *> *choices, NSInteger fallback);
 // The system color picker in a page sheet, opaque colors only: the checkmark hands 0xRRGGBB to `picked`,
 // closing or swiping the sheet away keeps what was there.
 void SGPickColor(NSString *title, NSInteger initial, void (^picked)(NSInteger rgb));
@@ -195,6 +220,8 @@ SGModSection *SGSection(NSString *title, NSArray<SGModRow *> *rows);
 SGModSection *SGNotedSection(NSString *title, NSArray<SGModRow *> *rows, NSString *footer);
 // Gives a row its leading symbol, drawn on a gray tile unless the row has a color of its own.
 SGModRow *SGWithSymbol(SGModRow *row, NSString *symbol);
+// The symbol alone, drawn before the title: the row is about the part it stands for.
+SGModRow *SGWithPartSymbol(SGModRow *row, NSString *symbol);
 // The same on a tile of `color`, the way Settings colors the icon of each of its rows.
 SGModRow *SGWithTile(SGModRow *row, NSString *symbol, UIColor *color);
 SGModRow *SGNeedsRestart(SGModRow *row);

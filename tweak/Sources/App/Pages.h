@@ -5,6 +5,8 @@
 
 @class SGModRow;
 
+#define SGLookTile 0x5E5CE6   // the tiles of the main page's Look group
+
 // Redesigned UI, the one switch between the two looks, and what its ⓘ reads out.
 void SGSetRedesignedUI(BOOL on);
 extern NSString *const SGRedesignedUIInfo;
@@ -20,7 +22,7 @@ UIViewController *SGDJSettingsPage(void);
 UIViewController *SGLyricsSettingsPage(void);   // with Sing (Shared/Sing) on it
 UIViewController *SGAPIKeysPage(void);          // every key the user brings, whatever uses it
 UIViewController *SGNavbarPage(void);       // the tab editor of whichever look is stored
-// App language: the language of the mod's settings pages (Core/SGLanguage.h), and the name of the one chosen.
+// Settings language: the language of the mod's settings pages (Core/SGLanguage.h), and the name of the one chosen.
 UIViewController *SGLanguagePage(void);
 NSString *SGLanguageSummary(void);
 // Mod Settings' main page marks the pages a release added something to with a "New" capsule until they are

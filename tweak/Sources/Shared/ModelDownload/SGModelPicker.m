@@ -207,7 +207,7 @@ static UIView *separator(void) {
         symbol = @"arrow.down";
     }
     float progress = state == SGModelDownloading ? (float)_store.progress : 0;
-    UIFont *font = SGTitleFont();
+    UIFont *font = SGBoldTitleFont();
     BOOL large = SGAccessibilityTextSize();
 
     NSArray *shown = @[@(model), @(state), status, title, @(failed), @(removable), @(others), @(progress), font, @(large)];
@@ -226,7 +226,7 @@ static UIView *separator(void) {
     _word.text = [self wordOf:model];
     _meter.accessibilityValue = _word.text;
     [_pips enumerateObjectsUsingBlock:^(UIView *pip, NSUInteger i, BOOL *stop) {
-        pip.backgroundColor = (NSInteger)i < steps ? SGGreen() : emptyTrack();
+        pip.backgroundColor = (NSInteger)i < steps ? SGAccentFill() : emptyTrack();
     }];
 
     for (UILabel *each in @[_summary, _quality, _word]) each.font = font;
@@ -239,7 +239,7 @@ static UIView *separator(void) {
     _footer.alignment = large ? UIStackViewAlignmentLeading : UIStackViewAlignmentCenter;
 
     _progress.hidden = state != SGModelDownloading;
-    _progress.progressTintColor = SGGreen();
+    _progress.progressTintColor = SGAccentFill();
     [_progress setProgress:progress animated:!UIAccessibilityIsReduceMotionEnabled() && progress > _progress.progress];
 
     BOOL done = state == SGModelReady;
@@ -269,7 +269,7 @@ static UIView *separator(void) {
 // content viewer read it whole.
 - (void)fitTitles {
     static const CGFloat kSmallest = 11, kPadding = 20;   // a segment's own, both sides
-    UIFont *font = SGCappedFont(SGTitleFont(), 17);
+    UIFont *font = SGCappedFont(SGBoldTitleFont(), 17);
     CGFloat width = 0, room = self.contentView.bounds.size.width - kPadding * _models.numberOfSegments;
     for (NSUInteger i = 0; i < _models.numberOfSegments; i++) width += [[_models titleForSegmentAtIndex:i] sizeWithAttributes:@{NSFontAttributeName: font}].width;
     if (room > 0 && width > room) font = [font fontWithSize:fmax(kSmallest, floor(font.pointSize * room / width))];
@@ -285,7 +285,7 @@ static UIView *separator(void) {
 
 - (void)title:(NSString *)title on:(UIButton *)button {
     UIButtonConfiguration *look = button.configuration;
-    look.attributedTitle = [[NSAttributedString alloc] initWithString:title attributes:@{NSFontAttributeName: SGTitleFont()}];
+    look.attributedTitle = [[NSAttributedString alloc] initWithString:title attributes:@{NSFontAttributeName: SGBoldTitleFont()}];
     button.configuration = look;
 }
 

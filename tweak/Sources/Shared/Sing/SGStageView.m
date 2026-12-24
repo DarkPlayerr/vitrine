@@ -84,7 +84,7 @@ static CGFloat boothSide(CGFloat size) { return size < 1 ? 46 : 62; }
     if (place == SGStageVoice) _booth = [self drawnBooth];
     _name = [UILabel new];
     _name.text = [self title];
-    _name.font = SGCappedFont(SGTitleFont(), 15);
+    _name.font = SGCappedFont(SGBoldTitleFont(), 15);
     _name.textColor = UIColor.whiteColor;
     _name.isAccessibilityElement = NO;   // the part says it
     // Over a light the letters keep a dark edge.

@@ -339,7 +339,7 @@ static UIFont *tabular(UIFont *font) {
     _title.font = SGTitleFont();
     _value.font = tabular(SGTitleFont());
     _title.text = SGL(row.title);
-    _slider.minimumTrackTintColor = SGGreen();
+    _slider.minimumTrackTintColor = SGAccentFill();
     _slider.minimumValue = (float)range.min;
     _slider.maximumValue = (float)range.max;
     _slider.spokenStep = (float)(count > 0 && count <= 40 ? range.step : snapped(range, range.min + (range.max - range.min) / 20) - range.min);
@@ -443,7 +443,7 @@ static UIFont *tabular(UIFont *font) {
     UITableViewCell *cell = SGDequeueCell(table, @"choice");
     SGFillCell(cell, SGL(_row.names[(NSUInteger)path.row]), nil, nil, nil);
     cell.selectionStyle = UITableViewCellSelectionStyleDefault;
-    SGCheckCell(cell, path.row == choiceIndex(_row), SGGreen());
+    SGCheckCell(cell, path.row == choiceIndex(_row), SGAccentMark());
     return cell;
 }
 
@@ -626,7 +626,7 @@ static UIFont *tabular(UIFont *font) {
 
 - (UISwitch *)switchOn:(BOOL)on action:(SEL)action tag:(NSInteger)tag {
     UISwitch *toggle = [UISwitch new];
-    toggle.onTintColor = SGGreen();
+    toggle.onTintColor = SGAccentFill();
     toggle.on = on;
     toggle.tag = tag;
     [toggle addTarget:self action:action forControlEvents:UIControlEventValueChanged];

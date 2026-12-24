@@ -18,7 +18,8 @@ static UIFont *scaled(UIFontTextStyle style, CGFloat size, BOOL bold) {
     return [[UIFontMetrics metricsForTextStyle:style] scaledFontForFont:font];
 }
 
-UIFont *SGTitleFont(void) { return scaled(UIFontTextStyleBody, 13, YES); }
+UIFont *SGTitleFont(void) { return scaled(UIFontTextStyleBody, 13, NO); }
+UIFont *SGBoldTitleFont(void) { return scaled(UIFontTextStyleBody, 13, YES); }
 UIFont *SGHintFont(void) { return scaled(UIFontTextStyleSubheadline, 15, NO); }
 UIFont *SGSubtitleFont(void) { return scaled(UIFontTextStyleFootnote, 11, NO); }
 UIFont *SGCappedFont(UIFont *font, CGFloat largest) {
@@ -229,9 +230,23 @@ UIColor *SGOnAccent(void) {
     return (light + 0.05) / 0.05 >= 1.05 / (light + 0.05) ? UIColor.blackColor : UIColor.whiteColor;
 }
 
+static BOOL showsOnCard(UIColor *color, CGFloat least) {
+    return (SGLuminance(color) + 0.05) / (SGLuminance(SGCardBackground()) + 0.05) >= least;
+}
+
 UIColor *SGAccentMark(void) {
-    CGFloat contrast = (SGLuminance(SGGreen()) + 0.05) / (SGLuminance(SGCardBackground()) + 0.05);
-    return contrast >= (UIAccessibilityDarkerSystemColorsEnabled() ? 4.5 : 3) ? SGGreen() : UIColor.whiteColor;
+    return showsOnCard(SGGreen(), UIAccessibilityDarkerSystemColorsEnabled() ? 4.5 : 3) ? SGGreen() : UIColor.whiteColor;
+}
+
+UIColor *SGAccentFill(void) {
+    UIColor *accent = SGGreen();
+    CGFloat r = 0, g = 0, b = 0, a = 0;
+    [accent getRed:&r green:&g blue:&b alpha:&a];
+    for (CGFloat white = 0; white < 1; white += 0.05) {
+        UIColor *fill = white == 0 ? accent : [UIColor colorWithRed:r + (1 - r) * white green:g + (1 - g) * white blue:b + (1 - b) * white alpha:1];
+        if (showsOnCard(fill, 3)) return fill;
+    }
+    return accent;
 }
 
 // The dark appearance's system red, and its grouped background and the cards on it, whichever look runs.
@@ -266,7 +281,30 @@ UIImage *SGTileImage(NSString *symbol) {
 }
 
 UIImageView *SGChevronView(void) {
-    return SGSymbolView(@"chevron.right", 13, UIImageSymbolWeightBold, 16);
+    UIImageView *view = SGSymbolView(@"chevron.right", 13, UIImageSymbolWeightSemibold, 16);
+    // The dark appearance's tertiary label, whatever appearance the view inherits.
+    view.tintColor = [UIColor colorWithRed:0xEB / 255.0 green:0xEB / 255.0 blue:0xF5 / 255.0 alpha:UIAccessibilityDarkerSystemColorsEnabled() ? 0.55 : 0.3];
+    return view;
+}
+
+static const CGFloat kValueMaxWidth = 170;
+
+UIView *SGValueAndChevron(NSString *text) {
+    UILabel *label = [UILabel new];
+    label.font = SGTitleFont();
+    label.textColor = SGGrey();
+    label.text = text;
+    label.lineBreakMode = NSLineBreakByTruncatingTail;
+    [label sizeToFit];
+    if (label.bounds.size.width > kValueMaxWidth) label.bounds = CGRectMake(0, 0, kValueMaxWidth, label.bounds.size.height);
+    UIImageView *chevron = SGChevronView();
+    CGFloat height = MAX(label.bounds.size.height, chevron.bounds.size.height);
+    UIView *box = [[UIView alloc] initWithFrame:CGRectMake(0, 0, label.bounds.size.width + 6 + chevron.bounds.size.width, height)];
+    label.center = CGPointMake(label.bounds.size.width / 2, height / 2);
+    chevron.center = CGPointMake(box.bounds.size.width - chevron.bounds.size.width / 2, height / 2);
+    [box addSubview:label];
+    [box addSubview:chevron];
+    return box;
 }
 
 CGFloat SGSectionHeaderHeight(void) { return MAX(38, ceil(SGSubtitleFont().lineHeight) + 14); }
@@ -275,13 +313,16 @@ const CGFloat SGSectionGap = 20;
 // The system stands the switch, the value or the chevron 20pt in on wider iPhones: on the 16pt of the rest of the page here.
 // A plain table's cells go under the notch of a phone on its side, which the safe area leaves out.
 @interface SGPageCell : UITableViewCell
+@property (nonatomic) CGFloat endAlpha;
 @end
 
 @implementation SGPageCell
 - (void)layoutSubviews {
     [super layoutSubviews];
     UIView *end = self.accessoryView;
-    if (!end || self.editing) return;
+    if (!end) return;
+    if (end.alpha != self.endAlpha) end.alpha = self.endAlpha;
+    if (self.editing) return;
     CGRect frame = end.frame;
     BOOL mirrored = self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
     frame.origin.x = mirrored ? self.safeAreaInsets.left + 16 : self.bounds.size.width - self.safeAreaInsets.right - 16 - frame.size.width;
@@ -289,7 +330,12 @@ const CGFloat SGSectionGap = 20;
 }
 @end
 
-// Every page below draws the same row: a bold 13pt white title over an 11pt gray subtitle in Spotify's typeface,
+void SGSetEndAlpha(UITableViewCell *cell, CGFloat alpha) {
+    if ([cell isKindOfClass:SGPageCell.class]) ((SGPageCell *)cell).endAlpha = alpha;
+    cell.accessoryView.alpha = alpha;
+}
+
+// Every page below draws the same row: a 13pt white title over an 11pt gray subtitle in Spotify's typeface,
 // with an optional symbol in the leading slot.
 void SGFillCell(UITableViewCell *cell, NSString *title, NSString *subtitle, UIColor *color, NSString *symbolName) {
     UIListContentConfiguration *content = [UIListContentConfiguration subtitleCellConfiguration];
@@ -320,7 +366,7 @@ UIView *SGSectionHeader(UITableView *table, NSString *title) {
 
 UIView *SGSectionHeaderAsIs(UITableView *table, NSString *title) {
     UILabel *label = [UILabel new];
-    label.text = title.uppercaseString;
+    label.text = title;
     label.font = SGSubtitleFont();
     label.adjustsFontForContentSizeCategory = YES;
     label.textColor = SGGrey();
@@ -364,8 +410,21 @@ CGFloat SGSectionFooterHeight(UITableView *table, NSString *text) {
 }
 
 UITableViewCell *SGDequeueCell(UITableView *table, NSString *identifier) {
-    return [table dequeueReusableCellWithIdentifier:identifier]
+    SGPageCell *cell = [table dequeueReusableCellWithIdentifier:identifier]
         ?: [[SGPageCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:identifier];
+    if ([cell isKindOfClass:SGPageCell.class]) cell.endAlpha = 1;
+    return cell;
+}
+
+void SGEndWithValue(UITableViewCell *cell, NSString *value) {
+    if (!SGAccessibilityTextSize()) {
+        cell.accessoryView = SGValueAndChevron(value);
+        return;
+    }
+    UIListContentConfiguration *content = (UIListContentConfiguration *)cell.contentConfiguration;
+    content.secondaryText = content.secondaryText.length ? [NSString stringWithFormat:@"%@\n%@", value, content.secondaryText] : value;
+    cell.contentConfiguration = content;
+    cell.accessoryView = SGChevronView();
 }
 
 void SGCheckCell(UITableViewCell *cell, BOOL checked, UIColor *color) {
@@ -418,6 +477,14 @@ UIViewController *SGTopController(void) {
     }
     while (top.presentedViewController) top = top.presentedViewController;
     return top;
+}
+
+void SGAskToErase(NSString *title, NSString *message, NSString *button, void (^then)(void)) {
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:title message:message preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:button style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) { then(); }]];
+    [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
+    SGPresentDark(alert);
+    [SGTopController() presentViewController:alert animated:YES completion:nil];
 }
 
 void SGShareFile(NSURL *file, UIActivityViewControllerCompletionWithItemsHandler done) {

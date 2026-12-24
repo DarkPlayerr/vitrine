@@ -101,6 +101,11 @@ typedef NS_ENUM(NSInteger, SGSourcesSection) {
     // The asked ones are numbered, so the order reads as an order rather than a list.
     NSString *title = on ? [NSString stringWithFormat:@"%ld. %@", (long)path.row + 1, SGL(provider.name)] : SGL(provider.name);
     SGFillCell(cell, title, SGL(provider.detail), on ? nil : SGGrey(), on ? @"checkmark.circle.fill" : @"circle");
+    if (on) {
+        UIListContentConfiguration *content = (UIListContentConfiguration *)cell.contentConfiguration;
+        content.imageProperties.tintColor = SGAccentMark();
+        cell.contentConfiguration = content;
+    }
     cell.selectionStyle = UITableViewCellSelectionStyleDefault;
     // VoiceOver reads the filled circle as Selected.
     cell.accessibilityTraits = UIAccessibilityTraitButton | (on ? UIAccessibilityTraitSelected : 0);

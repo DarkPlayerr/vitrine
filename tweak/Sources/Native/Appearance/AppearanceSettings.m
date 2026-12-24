@@ -49,7 +49,7 @@ NSArray<SGModRow *> *SGNativeAppearanceRows(void) {
     });
     colour.swatch = ^UIColor *{ return SGColorRGB(SGAccentRGB()); };
     return @[
-        SGWithSymbol(SGOptionRow(@"AMOLED background", nil, SGKeyAmoled), @"moon"),
+        SGWithSymbol(SGFormerly(SGOptionRow(@"Black background", nil, SGKeyAmoled), @"AMOLED background"), @"moon"),
         SGWithSymbol(menu, @"paintpalette"),
         SGWithSymbol(colour, @"eyedropper"),
     ];

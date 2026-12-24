@@ -13,10 +13,10 @@
 // own lock screen artwork stay on the All flags page: the Artwork section is the mod's.
 UIViewController *SGLockScreenWidgetPage(void) {
     SGModRow *likes = SGFlagRow(@"Like and dislike buttons", @"ios-feature-lockscreen.like_dislike_enabled");
-    likes.subtitle = @"Off and locked while Switch with the star is on: the star takes their place";
-    SGModRow *video = SGShownRow(@"Video available", @"Spotify's label for a song or episode with a video", SGKeyHideLockScreenVideoLabel);
+    likes.subtitle = @"Off while Star button switches artwork and lyrics is on: the star takes their place";
+    SGModRow *video = SGFormerly(SGShownRow(@"“Video available” label", @"Spotify's label for a song or episode with a video", SGKeyHideLockScreenVideoLabel), @"Video available");
     return [[SGModPage alloc] initWithTitle:@"Lock screen" intro:SGRestartNote sections:@[
-        SGSection(@"Widget", @[SGLockScreenLyricsRow(), SGLockScreenArtistInTitleRow(), SGLockScreenTranslationRow(), likes, video]),
+        SGSection(@"Player", @[SGLockScreenLyricsRow(), SGLockScreenArtistInTitleRow(), SGLockScreenTranslationRow(), likes, video]),
         SGSection(@"Artwork", SGLockScreenMotionRows()),
     ] footer:nil];
 }
@@ -44,10 +44,7 @@ SGModSection *SGDJSettingsSection(void) {
     action.appliesAtOnce = YES;
     action.choiceNotes = @[@"Skip the remaining tracks and start the next DJ segment without sending a request.",
                            @"Ask DJ for another set using one neutral English suggested request."];
-    return SGNotedSection(@"DJ", @[queue, button, action],
-        @"DJ queue shows the DJ's upcoming songs so you can reorder or remove them; restart Spotify after changing this switch. "
-        @"The Next DJ Set button and its action update immediately. By default, Next DJ Set skips to the next DJ segment "
-        @"without a request. Let DJ pick (request) instead sends one neutral English suggestion: "
-        @"“Surprise me with a new mix based on my taste.” It waits for a new set before changing your queue order. "
-        @"Spotify's native Let DJ pick button is unchanged.");
+    action.info = @"By default, Next DJ Set skips to the next DJ segment without a request. Let DJ pick (request) instead sends one neutral English suggestion: "
+                  @"“Surprise me with a new mix based on my taste.” It waits for a new set before changing your queue order.";
+    return SGNotedSection(@"Spotify's DJ", @[queue, button, action], @"Reorder or remove the DJ's upcoming songs in the queue.");
 }
