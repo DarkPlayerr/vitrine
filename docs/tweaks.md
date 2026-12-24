@@ -595,9 +595,9 @@ Shared:
                   the switch only answers whether the player's video surface allows it, which Spotify leaves to a server
                   flag on the iPhone and refuses for music videos on the iPad. It applies from the next video. The lyrics' own
                   window is LyricsPiP/.
-                  Full screen cover hidden (spotifyglass.hide.fullScreenCover) stops a tap on the cover from opening
+                  Tap the cover for full screen, off (spotifyglass.hide.fullScreenCover), stops a tap on the cover from opening
                   Spotify's full screen cover, under either look: each look's handleTap hook on CoverArtTiltView
-                  (PlayerGestures.x) returns before Spotify's, as it does while Gestures is on. Spotify's own flag
+                  (PlayerGestures.x) returns before Spotify's, as it does while Double tap the player is on. Spotify's own flag
                   (cover_art_tilt_enabled) is left alone: with it off the cover is built without CoverArtTiltView,
                   and every hook on that view (the redesign's rounding and shadow, the hold to 2x) has nothing to reach.
                   The sleep timer (SleepTimer.m, set from the Live Activity, PlayerMenu.m's Sleep Timer menu, or
@@ -1047,7 +1047,7 @@ Redesigned:
                   bars the pages fade to half black (SGRBarFade, the stock bar's own subview), unless the Navbar page's Fade under the bar is off (on by default; iOS 26's glass bar only, the capsule bar below iOS 26 keeps SGRLegacyBottomFade; the bar's next layout drops the fade, and Spotify's own stays hidden, so no fade at all). A page scrolled down
                   minimizes the bar to two circles, the first or current tab and the last, with the now playing card
                   between them, and a scroll back up, its top or another tab brings it back
-                  (TabBarMinimize.x, MinimizeStep.h; the Player page's Apple Music style). It stays minimized while the
+                  (TabBarMinimize.x, MinimizeStep.h; the Player page's Minimize on scroll). It stays minimized while the
                   player opens and closes; upright with Stay minimized in player off or under Reduce Motion, and always at an iPad's
                   width, the player brings it back too (SGRTabBarKeepsMinimized). On a phone on its side the bar is
                   minimized as soon as the app turns, whatever the tab bar switches say, so the bar and the card take one
@@ -1074,7 +1074,7 @@ Redesigned:
                   glass stays on the track and Spotify's Jam strip gets a pane of the same glass above it, and the fade under
                   the bars reaches above the strip while the card is above the bar; in the minimized row the card docks as it does outside a Jam and the strip
                   rides above it at its width (harness/tabbar/, jam). Another hat on the bar keeps the card above the tab bar.
-                  Follow the cover (Player/PlayerCoverAccent.x) paints the card's lit device and like buttons too
+                  Buttons in the cover's color (Player/PlayerCoverAccent.x) paints the card's lit device and like buttons too
                   In a wide window (an iPad on its side, where it stands beside the tab bar, and an iPhone Duo open on its side)
                   the card is up to 530 pt wide and has previous, next and the queue (SGRWideCardWidth, checked by
                   harness/tabbar/wide-card-check.c); upright it is Spotify's width with today's buttons
@@ -2192,7 +2192,7 @@ build's app changes, or files left behind by Chroma, another mod (`SGEnvironment
 A search field in glass (`App/ModSearchPage.m`) floats over the foot of the page in both looks, above the player and tab
 bars and the restart bar, and rises with the keyboard. It lies in the navigation controller's view and not in the list, because
 a table scrolls a focused field in it above the keyboard and takes its rows along. In the redesign it is as wide as the
-now playing bar, and moves down with it, on its spring, as Apple Music style takes the bar into the minimized tab bar's
+now playing bar, and moves down with it, on its spring, as Minimize on scroll takes the bar into the minimized tab bar's
 row (`SGPlayerBarMoved` in `Settings/SGPageStyle.h`, which the restart bar follows too). The list's bottom inset stays as
 it is with the bar expanded, or the end of the list would move under the scroll that minimized it. Under each result it shows the page and
 section of the setting. Close puts the page back where it was.
@@ -2349,13 +2349,13 @@ and deleted there) and Headphones (AutoEq's corrections, searched and applied to
 output playing now> keeping the pick for that output and the remembered outputs listed, a swipe removing one), either of which
 turns the effects on, then a card per effect, each opening out into its sliders, choices, curve or file library
 while its switch is on (Reverb has its Room and its Amount, the amount the player's ⋯ menu also sets; Ambient sound its Sound and its Level), everything
-applying as it changes; Output control's Balance slider (L 100 to R 100, catching on Center) is for the output playing now, named under it; the row reads out Off, On or how many effects are on. In the native look only: Home, with
+applying as it changes; Output control's Balance slider (L 100 to R 100, catching on Center) is for the output playing now, named under it; the row reads out Off, On or how many effects are on. The native look's own pages: Home, with
 the gradient (the wash behind the top of Home, its color, at three strengths and four heights), a switch for each part of
-Home, on while it shows, and the Home flags; Playlists, the same for the playlist header, buttons and pills; and Library, its
-flags. The DJ button and its badge are on the DJ page. Podcasts, under either look, has SponsorBlock and its SponsorBlock settings page, and Trim
+Home, on while it shows, and the Home flags; Playlists, the same for the playlist header, buttons and pills; Albums and Artists, the same for
+their parts; and Library, its flags. The DJ button and its badge are on the DJ page. Podcasts, under either look, has SponsorBlock and its SponsorBlock settings page, and Trim
 silence and the time it saved. Then Premium, ads & privacy
 (EeveeSpotify's Hide ads and its Hide upsells, here Hide Premium offers, in the native look hiding the video carousel in Search, and
-an Ad and offer flags page under them, every switch there forcing a flag Spotify ships on to off;
+an Ad and offer flags page under them, every switch there but Reduce interventions forcing a flag Spotify ships on to off;
 Spoof Premium; Block telemetry; Clean shared links; then Blocked so far, a page of what the ad
 blocking and the telemetry blocking have stopped) and Labs (features Spotify built and did not ship,
 AI Chat (Martini) first). Last, All flags, Spotify's remote-config flags with a search field and an

@@ -67,7 +67,7 @@ static NSString *titleOf(NSString *subject, SGDJWord word) {
         NSString *name = words[subject][@"name"], *word = titleOf(subject, [words[subject][@"word"] integerValue]);
         [told addObject:SGWithStyle(SGStatActionRow(nameOf(subject, name), nil, ^NSString *{ return SGL(word); }, ^{ [page ask:subject name:name]; }), SGActionStyleEdit)];
     }
-    [told addObject:SGWithSymbol(SGActionRow(@"Add an artist", nil, ^{ [page askArtist]; }), @"plus")];
+    [told addObject:SGActionRow(@"Add an artist", nil, ^{ [page askArtist]; })];
 
     NSMutableArray<SGModSection *> *sections = [NSMutableArray arrayWithArray:@[
         SGNotedSection(nil, @[SGSwitchRow(@"Learn from what I play", nil, SGKeyVitrineDJLearns)],
