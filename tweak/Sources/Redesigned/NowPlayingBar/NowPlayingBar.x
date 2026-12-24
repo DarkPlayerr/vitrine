@@ -658,6 +658,7 @@ static void placeStripGlass(UIView *host, UIView *strip, CGRect card, BOOL above
     UIView *film = SGRGlassFilm(host, &kStripFilmKey, pane, radius);
     if (!made) film.alpha = 0;
     if (!paneShown(pane)) SGRAnimate(SGRMotionRespond, ^{ SGRShowGlass(pane, YES); film.alpha = 1; }, nil);
+    SGRTintBarGlass(pane);
 }
 
 // The bar's left and right edges in its superview, set through the constants of the constraints that hold

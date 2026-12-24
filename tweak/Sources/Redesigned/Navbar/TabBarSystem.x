@@ -316,7 +316,7 @@ static void colorPlatters(UITabBarController *container) {
         SGRTintTabBarPlatter(platter);
         glass = ((id (*)(id, SEL))objc_msgSend)(platter, get);
     }
-    if (!SGRTabBarGlassTint()) glass = nil;
+    if (!SGRTabBarColor() && !SGRBarTint()) glass = nil;
     for (UIView *platter in clear) {
         if (glass == objc_getAssociatedObject(platter, &kGlassKey)) continue;
         ((void (*)(id, SEL, id))objc_msgSend)(platter, set, glass);
