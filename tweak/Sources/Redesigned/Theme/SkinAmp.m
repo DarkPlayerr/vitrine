@@ -97,6 +97,7 @@ static void skip(CGContextRef context, CGFloat x, CGFloat y, int way) {
 
     for (SGRSkinButton *button in @[self.close, self.more, self.previous, self.play, self.next, self.like, self.lyrics, self.device, self.queue]) [self bare:button];
     _scope = [self spot:SGL(@"Visualizer") tap:^(SGRSkinRetro *skin) { [skin pickVisualization:skin.pick + 1]; }];
+    _scope.swipeable = YES;
     self.shuffle.alpha = self.repeat.alpha = 0;   // the little player of then had them elsewhere
     [self addVolume:SGRHex(0xd6c61a, 1) empty:SGRHex(0x3a2014, 1)];
 
@@ -112,6 +113,7 @@ static void skip(CGContextRef context, CGFloat x, CGFloat y, int way) {
 - (void (^)(CGContextRef))page {
     CGFloat top = self.top, less = self.less, height = self.bounds.size.height / self.unit;
     BOOL volume = self.volume != nil;
+    CGFloat lyricsAlpha = self.lyricsAlpha;
     NSString *artwork = SGL(@"Artwork").uppercaseString, *lyrics = SGL(@"Lyrics").uppercaseString;
     NSString *device = SGL(@"Devices").uppercaseString, *queue = SGL(@"Queue").uppercaseString;
     return ^(CGContextRef context) {
@@ -145,7 +147,7 @@ static void skip(CGContextRef context, CGFloat x, CGFloat y, int way) {
             key(context, CGRectMake(x, 882 - less, 136, 40));
             flat(context, CGRectMake(x + 12, 897 - less, 10, 10), 0x31503a);
             CGFloat dot = MIN(2, 96 / MAX(1, SGRPixelWidth(names[(NSUInteger)i], 1)));
-            SGRPixel(context, names[(NSUInteger)i], x + 78, 902 - less - 3.5 * dot, dot, SGRHex(kInk, 1), 0);
+            SGRPixel(context, names[(NSUInteger)i], x + 78, 902 - less - 3.5 * dot, dot, SGRHex(kInk, i ? 1 : lyricsAlpha), 0);
         }
     };
 }
@@ -175,7 +177,7 @@ static void skip(CGContextRef context, CGFloat x, CGFloat y, int way) {
 
     CGFloat room = 262 - less - top;
     self.art.frame = [self x:220 - room / 2 y:469 + top w:room h:room];
-    UIFont *small = [UIFont systemFontOfSize:16 * unit];
+    UIFont *small = [UIFont systemFontOfSize:SGRSkinTextSize(16 * unit, 1.2)];
     [self line:self.elapsed font:small x:20 y:296 + top w:90];
     [self line:self.remaining font:small x:420 y:296 + top w:-90];
     [self chorusAt:296 + top above:16 below:14];
@@ -228,12 +230,13 @@ static void skip(CGContextRef context, CGFloat x, CGFloat y, int way) {
 - (void)showCrawl {
     double seconds = SGPlayerState().duration;
     NSString *line = [NSString stringWithFormat:@"%@ - %@ (%ld:%02ld)  ***  ", self.artistNames, self.songTitle, (long)seconds / 60, (long)seconds % 60];
-    NSString *what = [NSString stringWithFormat:@"%@ %.3f", line, self.unit];
+    CGFloat dot = SGRSkinTextSize(3, 1.25);
+    NSString *what = [NSString stringWithFormat:@"%@ %.3f %.2f", line, self.unit, dot];
     if ([what isEqualToString:_crawling]) return;
     _crawling = what;
-    CGFloat wide = SGRPixelWidth(line, 3) + 3, unit = self.unit;
+    CGFloat wide = SGRPixelWidth(line, dot) + dot, unit = self.unit;
     UIImage *image = [self face:CGSizeMake(wide * 2, 30) draw:^(CGContextRef context) {
-        for (int i = 0; i < 2; i++) SGRPixel(context, line, wide * i, 4, 3, SGRHex(kGreen, 1), -1);
+        for (int i = 0; i < 2; i++) SGRPixel(context, line, wide * i, (29 - 7 * dot) / 2, dot, SGRHex(kGreen, 1), -1);
     }];
     [CATransaction begin];
     [CATransaction setDisableActions:YES];

@@ -21,11 +21,18 @@
 - (void)showFaces;
 // The state was changed by a button: lay out and draw again.
 - (void)toggleMaximized;
+// What VoiceOver has once, with its state, however many places of the page do the same.
+@property (nonatomic, strong) SGRSkinButton *fullScreen;
+- (void)unspoken:(NSArray<UIView *> *)twins;
+// How the page draws the word Lyrics: faint for a song without any.
+@property (nonatomic, readonly) CGFloat lyricsAlpha;
 
 // A touch area over the page, named for VoiceOver.
 - (SGRSkinButton *)spot:(NSString *)label tap:(void (^)(SGRSkinRetro *skin))tapped;
 // A button that opens a menu, built as it opens.
 - (UIButton *)menu:(NSString *)label items:(NSArray<UIMenuElement *> *(^)(SGRSkinRetro *skin))items;
+// The visualizations by name, in the order of -visualizations:key:, to pick one.
+- (NSArray<UIMenuElement *> *)visItems:(NSArray<NSString *> *)names;
 // The player styles, to pick another from the player itself.
 - (NSArray<UIMenuElement *> *)styleItems;
 - (UIAction *)item:(NSString *)title on:(BOOL)on tap:(void (^)(SGRSkinRetro *skin))tapped;

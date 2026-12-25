@@ -97,10 +97,17 @@ static NSArray<NSString *> *visNames(void) {
     return @[SGL(@"Ripples"), SGL(@"Whirlpool"), SGL(@"Sound waves"), SGL(@"Bars")];
 }
 
+// The menu bar's words and where each stands, one after another in the listener's language.
+static NSArray<NSString *> *menuNames(void) { return @[SGL(@"View"), SGL(@"Play"), SGL(@"Tools")]; }
+static UIFont *menuFont(void) { return SGRNarrowFont(13, NO); }
+static const CGFloat kMenuGap = 18, kMenuMost = 100;
+static CGFloat menuWidth(NSString *name) { return MIN(kMenuMost, ceil([name sizeWithAttributes:@{NSFontAttributeName: menuFont()}].width)); }
+
 @implementation SGRSkinMedia9 {
     SGRSkinButton *_minimize, *_maximize, *_restore, *_pane, *_back, *_forward, *_full, *_list;
     SGRSkinButton *_tabQueue, *_rewind, *_onward, *_picture;
     UIButton *_chooser, *_styles, *_playing, *_extra;
+    NSArray<UIButton *> *_menus;
 }
 
 - (void)build {
@@ -123,30 +130,32 @@ static NSArray<NSString *> *visNames(void) {
     _forward = [self spot:SGL(@"Next visualization") tap:^(SGRSkinRetro *skin) { [skin pickVisualization:skin.pick + 1]; }];
     _picture = [self spot:SGL(@"Visualizer") tap:^(SGRSkinRetro *skin) { [skin pickVisualization:skin.pick + 1]; }];
     _picture.pressColor = nil;
+    _picture.swipeable = YES;
     void (^queue)(SGRSkinRetro *) = ^(SGRSkinRetro *skin) { [skin fire:@"QueueButtonNowPlaying"]; };
     _list = [self spot:SGL(@"Queue") tap:queue];
     _tabQueue = [self spot:SGL(@"Queue") tap:queue];
     _rewind = [self spot:SGL(@"Back 10 seconds") tap:^(SGRSkinRetro *skin) { [skin seekBy:-10]; }];
     _onward = [self spot:SGL(@"Forward 10 seconds") tap:^(SGRSkinRetro *skin) { [skin seekBy:10]; }];
+    NSArray<UIMenuElement *> *(^view)(SGRSkinRetro *) = ^(SGRSkinRetro *skin) {
+        return [[skin visItems:visNames()] arrayByAddingObject:[skin item:SGL(@"Full screen") on:skin.maximized tap:^(SGRSkinRetro *s) { [s toggleMaximized]; }]];
+    };
     _chooser = [self menu:SGL(@"Player style") items:^(SGRSkinRetro *skin) { return [skin styleItems]; }];
     _styles = [self menu:SGL(@"Player style") items:^(SGRSkinRetro *skin) { return [skin styleItems]; }];
-    _extra = [self menu:SGL(@"Visualizer") items:^(SGRSkinRetro *skin) {
-        NSMutableArray<UIMenuElement *> *items = [NSMutableArray array];
-        NSArray<NSString *> *names = visNames();
-        for (NSInteger i = 0; i < (NSInteger)names.count; i++) {
-            [items addObject:[skin item:names[(NSUInteger)i] on:i == skin.pick tap:^(SGRSkinRetro *s) { [s pickVisualization:i]; }]];
-        }
-        [items addObject:[skin item:SGL(@"Full screen") on:skin.maximized tap:^(SGRSkinRetro *s) { [s toggleMaximized]; }]];
-        return (NSArray<UIMenuElement *> *)items;
-    }];
-    _playing = [self menu:SGL(@"Visualizer") items:^(SGRSkinRetro *skin) {
-        NSMutableArray<UIMenuElement *> *items = [NSMutableArray array];
-        NSArray<NSString *> *names = visNames();
-        for (NSInteger i = 0; i < (NSInteger)names.count; i++) {
-            [items addObject:[skin item:names[(NSUInteger)i] on:i == skin.pick tap:^(SGRSkinRetro *s) { [s pickVisualization:i]; }]];
-        }
-        return (NSArray<UIMenuElement *> *)items;
-    }];
+    _extra = [self menu:SGL(@"Visualizer") items:view];
+    _playing = [self menu:SGL(@"Visualizer") items:^(SGRSkinRetro *skin) { return [skin visItems:visNames()]; }];
+    _menus = @[[self menu:SGL(@"View") items:view],
+               [self menu:SGL(@"Play") items:^(SGRSkinRetro *skin) {
+                   return (NSArray<UIMenuElement *> *)@[
+                       [skin item:skin.play.accessibilityLabel on:NO tap:^(SGRSkinRetro *s) { [s togglePlay]; }],
+                       [skin item:SGL(@"Previous track") on:NO tap:^(SGRSkinRetro *s) { [s skip:NO]; }],
+                       [skin item:SGL(@"Next track") on:NO tap:^(SGRSkinRetro *s) { [s skip:YES]; }],
+                       [skin item:SGL(@"Back 10 seconds") on:NO tap:^(SGRSkinRetro *s) { [s seekBy:-10]; }],
+                       [skin item:SGL(@"Forward 10 seconds") on:NO tap:^(SGRSkinRetro *s) { [s seekBy:10]; }]];
+               }],
+               [self menu:SGL(@"Tools") items:^(SGRSkinRetro *skin) { return [skin styleItems]; }]];
+    self.fullScreen = _maximize;
+    [self unspoken:@[_minimize, _restore, _pane, _full, _picture, _list, _tabQueue, _extra, _styles]];
+    [self unspoken:_menus];
     [self addVolume:SGRHex(0x23bd23, 1) empty:SGRHex(0x98a7d2, 1)];
 
     SGRSkinProgress *progress = self.progress;
@@ -159,7 +168,8 @@ static NSArray<NSString *> *visNames(void) {
 - (void (^)(CGContextRef))page {
     SGRNine m = measure(self.top, self.less, self.bounds.size.height / self.unit, self.maximized);
     BOOL max = self.maximized, volume = self.volume != nil;
-    NSArray<NSString *> *menus = @[SGL(@"File"), SGL(@"View"), SGL(@"Play"), SGL(@"Tools"), SGL(@"Help")];
+    NSArray<NSString *> *menus = menuNames();
+    CGFloat lyricsAlpha = self.lyricsAlpha;
     NSString *nowPlaying = SGL(@"Now Playing");
     NSArray<NSString *> *tabs = @[nowPlaying, SGL(@"Lyrics"), SGL(@"Queue"), SGL(@"Devices"), SGL(@"Add to Library"), SGL(@"Skin Chooser")];
     NSString *name = visNames()[(NSUInteger)self.pick];
@@ -179,8 +189,11 @@ static NSArray<NSString *> *visNames(void) {
         SGRWindowGlyphs(context, t, max);
         flat(context, CGRectMake(0, 100 + t, 440, 28), 0xece9d8, 1);
         flat(context, CGRectMake(0, 126 + t, 440, 2), 0xffffff, 1);
-        CGFloat at[5] = {14, 56, 104, 150, 204}, wide[5] = {40, 46, 44, 52, 60};
-        for (int i = 0; i < 5; i++) SGRText(menus[(NSUInteger)i], at[i], 113 + t, SGRNarrowFont(13, NO), UIColor.blackColor, -1, wide[i]);
+        CGFloat at = 14;
+        for (NSString *menu in menus) {
+            SGRText(menu, at, 113 + t, menuFont(), UIColor.blackColor, -1, kMenuMost);
+            at += menuWidth(menu) + kMenuGap;
+        }
         for (int i = -1; i <= 1; i++) SGRDot(context, 408 + i * 7, 113 + t, 2.4, UIColor.blackColor);
         // what the skin floats on
         flat(context, CGRectMake(0, 128 + t, 440, m.height - 128 - t), 0xb4bbda, 1);
@@ -228,7 +241,7 @@ static NSArray<NSString *> *visNames(void) {
                 NSRange space = [tabName rangeOfString:@" " options:NSBackwardsSearch];
                 NSArray<NSString *> *words = space.location == NSNotFound ? @[tabName] : @[[tabName substringToIndex:space.location], [tabName substringFromIndex:space.location + 1]];
                 for (NSUInteger k = 0; k < words.count; k++) {
-                    SGRText(words[k], 19, y + high / 2 + ((CGFloat)k - (words.count - 1) / 2.0) * 15, SGRNarrowFont(12.5, YES), SGRHex(0x1b2248, 1), -1, i == 4 ? 60 : 72);
+                    SGRText(words[k], 19, y + high / 2 + ((CGFloat)k - (words.count - 1) / 2.0) * 15, SGRNarrowFont(12.5, YES), SGRHex(0x1b2248, i == 1 ? lyricsAlpha : 1), -1, i == 4 ? 60 : 72);
                 }
             }
             CGFloat chevrons = m.tab + 6 * m.step + 12;
@@ -310,6 +323,12 @@ static NSArray<NSString *> *visNames(void) {
     [self put:_maximize x:368 y:80 + t w:38 h:40];
     [self put:self.close x:409 y:80 + t w:38 h:40];
     _chooser.frame = [self x:8 y:62 + t w:240 h:38];
+    CGFloat at = 14;
+    for (NSUInteger i = 0; i < _menus.count; i++) {
+        CGFloat wide = menuWidth(menuNames()[i]) + kMenuGap;
+        _menus[i].frame = [self x:at - kMenuGap / 2 y:101 + t w:wide h:44];
+        at += wide;
+    }
     [self put:_restore x:25 y:167 + t w:24 h:24];
     [self put:self.queue x:343 y:166 + t w:166 h:25];
     for (SGRSkinButton *tab in @[self.lyrics, _tabQueue, self.device, self.like]) tab.hidden = max;
@@ -334,14 +353,14 @@ static NSArray<NSString *> *visNames(void) {
     [self put:_list x:x0 + w0 - 16 y:m.bar w:22 h:28];
 
     self.art.frame = [self x:x0 + w0 - 68 y:m.header + 6 w:60 h:60];
-    UIFont *title = SGRNarrowFont(15 * unit, YES), *artist = SGRNarrowFont(12 * unit, NO);
+    UIFont *title = SGRNarrowFont(SGRSkinTextSize(15 * unit, 1.2), YES), *artist = SGRNarrowFont(SGRSkinTextSize(12 * unit, 1.2), NO);
     self.title.text = self.songTitle;
     [self line:self.title font:title x:x0 + 10 y:m.header + 27 w:w0 - 88];
     [self line:self.artist font:artist x:x0 + 10 y:m.header + 47 w:w0 - 88];
     CGFloat step = MIN(17, MAX(12, ((752 - l) - m.header - 80) / 3));
-    [self lines:self.lines font:SGRNarrowFont(11.5 * unit, NO) x:x0 + 10 y:m.header + 74 + step * 0.7 step:step w:w0 - 20];
+    [self lines:self.lines font:SGRNarrowFont(SGRSkinTextSize(11.5 * unit, 1.1), NO) x:x0 + 10 y:m.header + 74 + step * 0.7 step:step w:w0 - 20];
 
-    UIFont *times = SGRNarrowFont(11 * unit, YES);
+    UIFont *times = SGRNarrowFont(SGRSkinTextSize(11 * unit, 1.15), YES);
     [self line:self.elapsed font:times x:x0 + 10 y:764 - l w:70];
     [self line:self.remaining font:times x:x0 + w0 - 10 y:764 - l w:-70];
     CGPoint chorus = CGPointMake((x0 + w0 / 2) * unit, (764 - l) * unit);

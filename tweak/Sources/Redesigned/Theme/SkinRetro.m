@@ -47,7 +47,7 @@ static const CGFloat kVolumeShare = 0.6;
     CGSize size = CGSizeMake(SGRSkinPage, self.bounds.size.height / unit);
     _page.frame = self.bounds;
     static char kPage;
-    NSString *key = [NSString stringWithFormat:@"retro %@ %@ %.1f %d %d %ld", self.class, NSStringFromCGSize(self.bounds.size), self.top, _maximized, _volume != nil, (long)_pick];
+    NSString *key = [NSString stringWithFormat:@"retro %@ %@ %.1f %d %d %ld %d", self.class, NSStringFromCGSize(self.bounds.size), self.top, _maximized, _volume != nil, (long)_pick, self.lyrics.enabled];
     void (^draw)(CGContextRef) = [self page];
     __weak SGRSkinRetro *weakSelf = self;
     SGRSkinDraw(self, &kPage, key, ^UIImage *{ return SGRArtImage(size, unit, draw); }, ^(UIImage *image) {
@@ -64,7 +64,14 @@ static const CGFloat kVolumeShare = 0.6;
     for (UILabel *line in self.lines) ((SGRSlidingLabel *)line).hurried = YES;
     [self holdText];
     [self showFaces];
+    _fullScreen.accessibilityTraits = UIAccessibilityTraitButton | (_maximized ? UIAccessibilityTraitSelected : 0);
 }
+
+- (void)unspoken:(NSArray<UIView *> *)twins {
+    for (UIView *twin in twins) twin.isAccessibilityElement = NO;
+}
+
+- (CGFloat)lyricsAlpha { return self.lyrics.enabled ? 1 : 0.4; }
 
 - (void)showCover:(BOOL)animated {
     [self put:_art image:self.cover animated:animated];
@@ -109,9 +116,10 @@ static const CGFloat kVolumeShare = 0.6;
         UIView *control = self.spotify(controls[i]);
         BOOL refused = control && control.alpha < 0.9;
         if (!control || buttons[i].enabled == !refused) continue;
-        buttons[i].enabled = !refused;
         // A style that keeps these off screen has them at no alpha.
-        if (buttons[i].alpha > 0) buttons[i].alpha = refused ? 0.35 : 1;
+        BOOL off = buttons[i].alpha == 0;
+        buttons[i].enabled = !refused;
+        if (off) buttons[i].alpha = 0;
     }
 }
 
@@ -195,6 +203,14 @@ static const CGFloat kVolumeShare = 0.6;
     }];
     action.state = on ? UIMenuElementStateOn : UIMenuElementStateOff;
     return action;
+}
+
+- (NSArray<UIMenuElement *> *)visItems:(NSArray<NSString *> *)names {
+    NSMutableArray<UIMenuElement *> *items = [NSMutableArray array];
+    for (NSInteger i = 0; i < (NSInteger)names.count; i++) {
+        [items addObject:[self item:names[(NSUInteger)i] on:i == _pick tap:^(SGRSkinRetro *skin) { [skin pickVisualization:i]; }]];
+    }
+    return items;
 }
 
 - (NSArray<UIMenuElement *> *)styleItems {

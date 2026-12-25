@@ -71,19 +71,17 @@ static void silverPill(CGContextRef context, CGRect r, CGFloat left, CGFloat rig
     _back = [self spot:SGL(@"Back") tap:^(SGRSkinRetro *skin) { [skin fire:@"now-playing-minimize-button"]; }];
     _forward = [self spot:SGL(@"Next visualization") tap:^(SGRSkinRetro *skin) { [skin pickVisualization:skin.pick + 1]; }];
     _playing = [self menu:SGL(@"Visualizer") items:^(SGRSkinRetro *skin) {
-        NSArray<NSString *> *names = @[SGL(@"Starburst"), SGL(@"Bars"), SGL(@"Artwork")];
-        NSMutableArray<UIMenuElement *> *items = [NSMutableArray array];
-        for (NSInteger i = 0; i < (NSInteger)names.count; i++) {
-            [items addObject:[skin item:names[(NSUInteger)i] on:i == skin.pick tap:^(SGRSkinRetro *s) { [s pickVisualization:i]; }]];
-        }
-        return (NSArray<UIMenuElement *> *)items;
+        return [skin visItems:@[SGL(@"Starburst"), SGL(@"Bars"), SGL(@"Artwork")]];
     }];
     _maximize = [self spot:SGL(@"Full screen") tap:^(SGRSkinRetro *skin) { [skin toggleMaximized]; }];
     _arrow = [self spot:SGL(@"Full screen") tap:^(SGRSkinRetro *skin) { [skin toggleMaximized]; }];
     _header = [self spot:SGL(@"Lyrics") tap:^(SGRSkinRetro *skin) { SGRPlayerToggleLyrics(); }];
     _display = [self spot:SGL(@"Visualizer") tap:^(SGRSkinRetro *skin) { [skin pickVisualization:skin.pick + 1]; }];
     _display.pressColor = nil;
+    _display.swipeable = YES;
     _chooser = [self menu:SGL(@"Player style") items:^(SGRSkinRetro *skin) { return [skin styleItems]; }];
+    self.fullScreen = _maximize;
+    [self unspoken:@[_arrow, _minimize, _back, _header, _display]];
     [self addVolume:SGRHex(0x3c9cf0, 1) empty:SGRHex(0x6d7894, 1)];
 
     SGRSkinProgress *progress = self.progress;
@@ -98,6 +96,7 @@ static void silverPill(CGContextRef context, CGRect r, CGFloat left, CGFloat rig
     CGFloat t = self.top, l = self.less, height = self.bounds.size.height / self.unit;
     BOOL max = self.maximized, volume = self.volume != nil;
     NSString *nowPlaying = SGL(@"Now Playing"), *lyrics = SGL(@"Lyrics"), *queue = SGL(@"Queue"), *devices = SGL(@"Devices");
+    CGFloat lyricsAlpha = self.lyricsAlpha;
     return ^(CGContextRef context) {
         UIColor *white = UIColor.whiteColor;
         flat(context, CGRectMake(0, 0, 440, height), 0x000000, 1);
@@ -129,7 +128,7 @@ static void silverPill(CGContextRef context, CGRect r, CGFloat left, CGFloat rig
         CGPathRelease(down);
         flat(context, CGRectMake(212, 113 + t, 1, 24), 0x000000, 1);
         flat(context, CGRectMake(213, 113 + t, 1, 24), 0xffffff, 0.22);
-        SGRText(lyrics, 249, 125 + t, SGRNarrowFont(13, NO), white, 0, 58);
+        SGRText(lyrics, 249, 125 + t, SGRNarrowFont(13, NO), SGRHex(0xffffff, lyricsAlpha), 0, 58);
         SGRText(queue, 311, 125 + t, SGRNarrowFont(13, NO), white, 0, 60);
         SGRText(devices, 374, 125 + t, SGRNarrowFont(13, NO), white, 0, 62);
         SGRText(@"»", 424, 124 + t, SGRNarrowFont(17, YES), white, 0, 0);
@@ -146,10 +145,10 @@ static void silverPill(CGContextRef context, CGRect r, CGFloat left, CGFloat rig
             CGContextRestoreGState(context);
             flat(context, CGRectMake(8, 686 - l, 424, 1), 0xb4c0d6, 1);
             flat(context, CGRectMake(8, 687 - l, 424, 1), 0xffffff, 1);
-            SGRText(lyrics, 16, 705 - l, SGRNarrowFont(12.5, NO), UIColor.blackColor, -1, 180);
+            SGRText(lyrics, 16, 705 - l, SGRNarrowFont(12.5, NO), SGRHex(0x000000, lyricsAlpha), -1, 180);
             CGFloat after = 16 + MIN(180, [lyrics sizeWithAttributes:@{NSFontAttributeName: SGRNarrowFont(12.5, NO)}].width) + 12;
             CGPathRef more = SGRPathMake([NSString stringWithFormat:@"M%f %f H%f L%f %f Z", after - 4, 703 - l, after + 4, after, 707.5 - l]);
-            SGRFill(context, more, UIColor.blackColor);
+            SGRFill(context, more, SGRHex(0x000000, lyricsAlpha));
             CGPathRelease(more);
         }
         // the control bar
@@ -227,17 +226,18 @@ static void silverPill(CGContextRef context, CGRect r, CGFloat left, CGFloat rig
     [self bringSubviewToFront:_arrow];   // over the display's own tap, or it cannot be left
     self.art.frame = [self x:23 y:583 - l w:86 h:86];
     self.title.text = self.songTitle;
-    [self line:self.title font:SGRNarrowFont(15 * unit, YES) x:130 y:597 - l w:262];
-    [self line:self.artist font:SGRNarrowFont(12.5 * unit, NO) x:130 y:620 - l w:262];
+    [self line:self.title font:SGRNarrowFont(SGRSkinTextSize(15 * unit, 1.3), YES) x:130 y:597 - l w:262];
+    [self line:self.artist font:SGRNarrowFont(SGRSkinTextSize(12.5 * unit, 1.3), NO) x:130 y:620 - l w:262];
     [self put:self.like x:143 y:649 - l w:44 h:40];
+    _header.enabled = self.lyrics.enabled;
     [self put:_header x:80 y:705 - l w:140 h:26];
-    [self lines:self.lines font:SGRNarrowFont(12 * unit, NO) x:32 y:731 - l step:21 w:392];
+    [self lines:self.lines font:SGRNarrowFont(SGRSkinTextSize(12 * unit, 1.3), NO) x:32 y:731 - l step:21 w:392];
     _picked.frame = [self x:8 y:741 - l w:424 h:21];
     _picked.hidden = max || !self.showsLines;
     _marker.font = [UIFont systemFontOfSize:13 * unit];
     _marker.frame = CGRectMake(10 * unit, 0, 14 * unit, _picked.bounds.size.height);
 
-    UIFont *times = SGRNarrowFont(11.5 * unit, NO);
+    UIFont *times = SGRNarrowFont(SGRSkinTextSize(11.5 * unit, 1.15), NO);
     [self line:self.elapsed font:times x:14 y:830 - l w:90];
     [self line:self.remaining font:times x:426 y:830 - l w:-90];
     [self chorusAt:830 - l above:14 below:12];

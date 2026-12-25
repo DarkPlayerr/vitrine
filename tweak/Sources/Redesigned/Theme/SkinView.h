@@ -60,6 +60,8 @@ static const CGFloat SGRSkinPage = 440;
 @property (nonatomic) BOOL showing;
 - (void)likeChanged;
 - (void)refresh;
+- (void)togglePlay;
+- (void)skip:(BOOL)onward;
 - (void)fire:(NSString *)identifier;   // presses Spotify's own control
 @end
 

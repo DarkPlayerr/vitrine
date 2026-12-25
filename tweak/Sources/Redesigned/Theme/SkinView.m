@@ -236,7 +236,8 @@ static UILabel *label(SGRSkinView *host) {
 }
 
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)recognizer shouldReceiveTouch:(UITouch *)touch {
-    return ![touch.view isKindOfClass:UIControl.class];
+    UIView *view = touch.view;
+    return ![view isKindOfClass:UIControl.class] || ([view isKindOfClass:SGRSkinButton.class] && ((SGRSkinButton *)view).swipeable);
 }
 // Or the player's own pans, which take any touch that moves, would leave a swipe nothing.
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)recognizer shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)other {
@@ -390,7 +391,15 @@ static NSString *songTrack(void) {
 - (void)linesCame:(NSNotification *)note {
     if (!self.window || ![note.object isEqual:songTrack()]) return;
     [self readLines];
+    [self enableLyrics];
     [self setNeedsLayout];
+}
+
+- (void)enableLyrics {
+    BOOL there = SGRPlayerLyricsAvailable();
+    if (_lyrics.enabled == there) return;
+    _lyrics.enabled = there;
+    [self setNeedsLayout];   // some styles draw its name on their page
 }
 
 - (void)readLines {
@@ -451,7 +460,7 @@ static NSString *songTrack(void) {
 - (void)refresh {
     [self refreshState];
     [self followLines];
-    _lyrics.enabled = SGRPlayerLyricsAvailable();
+    [self enableLyrics];
     [self updateMotion];
 }
 

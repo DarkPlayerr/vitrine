@@ -18,6 +18,7 @@
 @property (nonatomic) BOOL bare;
 @property (nonatomic, strong) UIImage *face;
 @property (nonatomic, strong) UIColor *pressColor;
+@property (nonatomic) BOOL swipeable;        // a swipe that starts on it skips, as one beside it does
 @end
 
 // The song's progress as a line of any shape. `point` answers where `share` (0 to 1) of the song is in the view's
