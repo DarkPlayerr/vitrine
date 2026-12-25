@@ -1,8 +1,11 @@
 #import "SkinVis.h"
-#import "SkinArt.h"
+#import "Core/SGCore.h"
 #import "Redesigned/Player/Player.h"
 #import "Redesigned/Player/SGRSpectrum.h"
+#import <Metal/Metal.h>
+#import <QuartzCore/CAMetalLayer.h>
 #import <QuartzCore/QuartzCore.h>
+#import <simd/simd.h>
 
 // A band's level is shown from kRange dB under the loudest of late, which falls kPeakFall dB a second and never under
 // kPeakFloor, with the highs raised kTilt dB a band so they move too.
@@ -22,196 +25,393 @@ static float sample(const float *values, int count, float share) {
     return values[low] + (values[high] - values[low]) * (at - low);
 }
 
-// The picture a frame is drawn into, running down as UIKit's do.
-static CGContextRef canvas(size_t width, size_t height) CF_RETURNS_RETAINED;
-static CGContextRef canvas(size_t width, size_t height) {
-    CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
-    CGContextRef context = CGBitmapContextCreate(NULL, width, height, 8, 0, space, (uint32_t)kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
-    CGColorSpaceRelease(space);
-    CGContextTranslateCTM(context, 0, height);
-    CGContextScaleCTM(context, 1, -1);
-    CGContextSetInterpolationQuality(context, kCGInterpolationLow);   // the echo is soft anyway, and this is most of its cost
-    return context;
+#pragma mark - shapes
+
+// A frame is a list of triangles the GPU fills: flat, a line with softened edges, a round glow, or the last frame again.
+enum { kFlat, kLine, kGlow, kEcho };
+
+typedef struct {
+    simd_float2 at, uv;          // uv: a line's distance from its middle, a glow's place in its circle, the echo's texel
+    simd_float4 color, outer;    // not premultiplied; outer: a glow's rim
+    simd_float2 more;            // x: the kind; y: a line's half width, a glow's edge
+} SGRCorner;
+
+static const char *const kShaders =
+    "#include <metal_stdlib>\n"
+    "using namespace metal;\n"
+    "struct Corner { float2 at, uv; float4 color, outer; float2 more; };\n"
+    "struct Out { float4 at [[position]]; float2 uv, more; float4 color, outer; };\n"
+    "vertex Out corner(uint i [[vertex_id]], const device Corner *corners [[buffer(0)]], constant float2 &size [[buffer(1)]]) {\n"
+    "    Corner c = corners[i];\n"
+    "    Out o;\n"
+    "    o.at = float4(c.at.x / size.x * 2 - 1, 1 - c.at.y / size.y * 2, 0, 1);\n"
+    "    o.uv = c.uv; o.more = c.more; o.color = c.color; o.outer = c.outer;\n"
+    "    return o;\n"
+    "}\n"
+    "fragment float4 fill(Out in [[stage_in]], texture2d<float> last [[texture(0)]]) {\n"
+    "    int kind = int(in.more.x + 0.5);\n"
+    "    if (kind == 3) {\n"
+    "        constexpr sampler smooth(filter::linear, address::clamp_to_edge);\n"
+    "        return last.sample(smooth, in.uv) * in.color.a;\n"
+    "    }\n"
+    "    float4 c = in.color;\n"
+    "    if (kind == 1) c.a *= saturate(in.more.y + 0.5 - abs(in.uv.x));\n"
+    "    if (kind == 2) {\n"
+    "        float t = length(in.uv);\n"
+    "        if (t > in.more.y) discard_fragment();\n"
+    "        c = mix(in.color, in.outer, min(t, 1.0));\n"
+    "    }\n"
+    "    return float4(c.rgb * c.a, c.a);\n"
+    "}\n";
+
+static simd_float4 rgba(uint32_t rgb, float alpha) {
+    return simd_make_float4(((rgb >> 16) & 0xff) / 255.0f, ((rgb >> 8) & 0xff) / 255.0f, (rgb & 0xff) / 255.0f, alpha);
+}
+
+static simd_float4 hue(float degrees, float saturation, float brightness, float alpha) {
+    CGFloat r = 0, g = 0, b = 0;
+    [[UIColor colorWithHue:fmod(degrees + 360, 360) / 360 saturation:saturation brightness:brightness alpha:1] getRed:&r green:&g blue:&b alpha:NULL];
+    return simd_make_float4(r, g, b, alpha);
+}
+
+static void corner(NSMutableData *shapes, float x, float y, float u, float v, simd_float4 color, simd_float4 outer, int kind, float more) {
+    SGRCorner c = {simd_make_float2(x, y), simd_make_float2(u, v), color, outer, simd_make_float2(kind, more)};
+    [shapes appendBytes:&c length:sizeof c];
+}
+
+// Corners in the order top left, top right, bottom left, bottom right, as two triangles.
+static void quad(NSMutableData *shapes, const simd_float2 at[4], const simd_float2 uv[4], const simd_float4 color[4], simd_float4 outer, int kind, float more) {
+    static const int order[6] = {0, 1, 2, 1, 3, 2};
+    for (int i = 0; i < 6; i++) {
+        int k = order[i];
+        corner(shapes, at[k].x, at[k].y, uv[k].x, uv[k].y, color[k], outer, kind, more);
+    }
+}
+
+// A box shaded from its top color to its bottom one.
+static void box(NSMutableData *shapes, float x, float y, float w, float h, simd_float4 top, simd_float4 bottom) {
+    simd_float2 at[4] = {{x, y}, {x + w, y}, {x, y + h}, {x + w, y + h}}, uv[4] = {0};
+    simd_float4 color[4] = {top, top, bottom, bottom};
+    quad(shapes, at, uv, color, top, kFlat, 0);
+}
+
+static void flat(NSMutableData *shapes, float x, float y, float w, float h, simd_float4 color) {
+    box(shapes, x, y, w, h, color, color);
+}
+
+// A glow about `middle`, `inner` there and `outer` from `reach` on, cut off at `radius`, `squash` of its height.
+static void glow(NSMutableData *shapes, simd_float2 middle, float radius, float reach, float squash, simd_float4 inner, simd_float4 outer) {
+    float edge = radius / reach;
+    simd_float2 at[4], uv[4];
+    for (int i = 0; i < 4; i++) {
+        simd_float2 side = {i & 1 ? 1 : -1, i & 2 ? 1 : -1};
+        at[i] = middle + side * simd_make_float2(radius, radius * squash);
+        uv[i] = side * edge;
+    }
+    simd_float4 color[4] = {inner, inner, inner, inner};
+    quad(shapes, at, uv, color, outer, kGlow, edge);
+}
+
+// A stroked path as one strip, its joins mitred, so that no part of it is painted twice.
+static void line(NSMutableData *shapes, const simd_float2 *points, int count, BOOL closed, float width, simd_float4 color) {
+    if (count < 2) return;
+    float half = width / 2, out = half + 1;
+    simd_float2 before[2] = {0}, first[2] = {0};
+    for (int i = 0; i < count; i++) {
+        simd_float2 here = points[i];
+        simd_float2 from = i > 0 ? points[i - 1] : closed ? points[count - 1] : here * 2 - points[1];
+        simd_float2 to = i < count - 1 ? points[i + 1] : closed ? points[0] : here * 2 - points[i - 1];
+        simd_float2 in = here - from, onward = to - here;
+        in = simd_length(in) > 0.001f ? simd_normalize(in) : simd_make_float2(1, 0);
+        onward = simd_length(onward) > 0.001f ? simd_normalize(onward) : in;
+        simd_float2 along = in + onward;
+        along = simd_length(along) > 0.001f ? simd_normalize(along) : in;
+        simd_float2 across = {-along.y, along.x}, square = {-in.y, in.x};
+        simd_float2 reach = across * (out / fmaxf(fabsf(simd_dot(across, square)), 0.12f));
+        simd_float2 pair[2] = {here + reach, here - reach};
+        if (i) {
+            simd_float2 at[4] = {before[0], pair[0], before[1], pair[1]}, uv[4] = {{out, 0}, {out, 0}, {-out, 0}, {-out, 0}};
+            simd_float4 colors[4] = {color, color, color, color};
+            quad(shapes, at, uv, colors, color, kLine, half);
+        } else {
+            first[0] = pair[0];
+            first[1] = pair[1];
+        }
+        before[0] = pair[0];
+        before[1] = pair[1];
+    }
+    if (closed) {
+        simd_float2 at[4] = {before[0], first[0], before[1], first[1]}, uv[4] = {{out, 0}, {out, 0}, {-out, 0}, {-out, 0}};
+        simd_float4 colors[4] = {color, color, color, color};
+        quad(shapes, at, uv, colors, color, kLine, half);
+    }
 }
 
 // The last frame again, grown by `grow` and turned by `turn` about `about`, then moved down by `fall`.
-static void echo(CGContextRef context, CGImageRef last, CGSize size, CGPoint about, CGFloat grow, CGFloat turn, CGFloat fall, CGFloat alpha) {
-    if (!last) return;
-    CGContextSaveGState(context);
-    CGContextSetAlpha(context, alpha);
-    CGContextTranslateCTM(context, about.x, about.y + fall);
-    CGContextRotateCTM(context, turn);
-    CGContextScaleCTM(context, grow, grow);
-    CGContextTranslateCTM(context, -about.x, -about.y);
-    // The picture is upside down to this context's own way of drawing one.
-    CGContextTranslateCTM(context, 0, size.height);
-    CGContextScaleCTM(context, 1, -1);
-    CGContextDrawImage(context, CGRectMake(0, 0, size.width, size.height), last);
-    CGContextRestoreGState(context);
+static void echo(NSMutableData *shapes, CGSize size, simd_float2 about, float grow, float turn, float fall, float alpha) {
+    float c = cosf(turn) * grow, s = sinf(turn) * grow;
+    simd_float2 at[4], uv[4];
+    for (int i = 0; i < 4; i++) {
+        uv[i] = simd_make_float2(i & 1 ? 1 : 0, i & 2 ? 1 : 0);
+        simd_float2 p = uv[i] * simd_make_float2(size.width, size.height) - about;
+        at[i] = about + simd_make_float2(c * p.x - s * p.y, s * p.x + c * p.y + fall);
+    }
+    simd_float4 color = {1, 1, 1, alpha}, colors[4] = {color, color, color, color};
+    quad(shapes, at, uv, colors, color, kEcho, 0);
 }
 
-static UIColor *hue(CGFloat degrees, CGFloat saturation, CGFloat brightness, CGFloat alpha) {
-    return [UIColor colorWithHue:fmod(degrees + 360, 360) / 360 saturation:saturation brightness:brightness alpha:alpha];
-}
+#pragma mark - the visualizations
 
-static void drawAnalyzer(CGContextRef context, const SGRSound *sound, CGSize size) {
+// What a frame is made of: the color it starts from, the echo of the last one, and the shapes over that, which either
+// add their light to what is under them or cover it.
+typedef struct {
+    simd_float4 ground;
+    BOOL light;
+} SGRFrame;
+
+static void drawAnalyzer(NSMutableData *shapes, const SGRSound *sound, CGSize size) {
     const int bars = 19, segments = 16;
-    CGFloat wide = size.width / bars, high = size.height / segments;
+    float wide = size.width / bars, high = size.height / segments;
     for (int i = 0; i < bars; i++) {
         float level = sample(sound->bands, SGRSpectrumBands, (float)i / (bars - 1)), cap = sample(sound->caps, SGRSpectrumBands, (float)i / (bars - 1));
         int lit = (int)lroundf(level * segments);
         for (int k = 0; k < lit; k++) {
             float up = (float)k / (segments - 1);
             uint32_t color = up > 0.82f ? 0xef3b17 : up > 0.66f ? 0xe88a10 : up > 0.45f ? 0xd6d21a : up > 0.2f ? 0x4cc417 : 0x2a9410;
-            CGContextSetFillColorWithColor(context, SGRHex(color, 1).CGColor);
-            CGContextFillRect(context, CGRectMake(i * wide, size.height - (k + 1) * high, wide * 0.8, high * 0.8));
+            flat(shapes, i * wide, size.height - (k + 1) * high, wide * 0.8f, high * 0.8f, rgba(color, 1));
         }
-        CGContextSetFillColorWithColor(context, SGRHex(0xb8b8c0, 1).CGColor);
-        CGContextFillRect(context, CGRectMake(i * wide, size.height - MAX(1, lroundf(cap * segments)) * high - 1, wide * 0.8, high * 0.4));
+        flat(shapes, i * wide, size.height - MAX(1, lroundf(cap * segments)) * high - 1, wide * 0.8f, high * 0.4f, rgba(0xb8b8c0, 1));
     }
 }
 
-static void drawScope(CGContextRef context, const SGRSound *sound, CGSize size) {
-    CGFloat dot = size.width / 60;
-    CGContextSetFillColorWithColor(context, SGRHex(0x123018, 1).CGColor);
-    for (CGFloat x = 0; x < size.width; x += dot * 2.6) CGContextFillRect(context, CGRectMake(x, size.height / 2, dot * 0.7, dot * 0.7));
-    for (CGFloat x = 0; x < size.width; x += dot) {
+static void drawScope(NSMutableData *shapes, const SGRSound *sound, CGSize size) {
+    float dot = size.width / 60;
+    for (float x = 0; x < size.width; x += dot * 2.6f) flat(shapes, x, size.height / 2, dot * 0.7f, dot * 0.7f, rgba(0x123018, 1));
+    for (float x = 0; x < size.width; x += dot) {
         float v = sample(sound->wave, SGRSpectrumWave, x / size.width);
-        CGFloat y = MIN(size.height - dot, MAX(0, size.height / 2 - v * size.height * 0.45));
-        CGContextSetFillColorWithColor(context, SGRHex(fabsf(v) > 0.7f ? 0xf4f4f4 : fabsf(v) > 0.4f ? 0xb9f2b9 : 0x3fe03f, 1).CGColor);
-        CGContextFillRect(context, CGRectMake(x, y, dot, dot));
+        float y = MIN(size.height - dot, MAX(0, size.height / 2 - v * size.height * 0.45));
+        flat(shapes, x, y, dot, dot, rgba(fabsf(v) > 0.7f ? 0xf4f4f4 : fabsf(v) > 0.4f ? 0xb9f2b9 : 0x3fe03f, 1));
     }
 }
 
-static void drawBars(CGContextRef context, const SGRSound *sound, CGSize size) {
+static void drawBars(NSMutableData *shapes, const SGRSound *sound, CGSize size) {
     const int bars = 30;
-    CGFloat unit = size.width / 330, wide = (size.width - 20 * unit) / bars, room = size.height - 40 * unit, base = size.height - 12 * unit;
+    float unit = size.width / 330, wide = (size.width - 20 * unit) / bars, room = size.height - 40 * unit, base = size.height - 12 * unit;
     for (int i = 0; i < bars; i++) {
         float level = sample(sound->bands, SGRSpectrumBands, (float)i / (bars - 1)), cap = sample(sound->caps, SGRSpectrumBands, (float)i / (bars - 1));
-        CGFloat x = 10 * unit + i * wide, tall = level * room;
-        if (tall > 1) SGRShadeBox(context, CGRectMake(x, base - tall, wide * 0.78, tall), 0, SGRStops({0, 0xd8fff0, 1}, {0.25, 0x33e0a8, 1}, {1, 0x0b3f8a, 1}));
-        CGContextSetFillColorWithColor(context, SGRHex(0xbfe4ff, 1).CGColor);
-        CGContextFillRect(context, CGRectMake(x, base - 4 * unit - cap * room, wide * 0.78, 3 * unit));
+        float x = 10 * unit + i * wide, tall = level * room;
+        if (tall > 1) {
+            simd_float4 top = rgba(0xd8fff0, 1), middle = rgba(0x33e0a8, 1), foot = rgba(0x0b3f8a, 1);
+            box(shapes, x, base - tall, wide * 0.78f, tall * 0.25f, top, middle);
+            box(shapes, x, base - tall * 0.75f, wide * 0.78f, tall * 0.75f, middle, foot);
+        }
+        flat(shapes, x, base - 4 * unit - cap * room, wide * 0.78f, 3 * unit, rgba(0xbfe4ff, 1));
     }
 }
 
-static void drawWaves(CGContextRef context, const SGRSound *sound, CGSize size) {
-    CGFloat unit = size.width / 330, w = size.width, h = size.height;
-    CGContextSetBlendMode(context, kCGBlendModePlusLighter);
-    SGRBall(context, CGPointMake(w / 2, h / 2), MAX(w, h), CGPointMake(w / 2, h / 2), w * 0.7, SGRHex(0x1450aa, 0.25 + sound->kick * 0.25), SGRHex(0, 0));
+static void drawWaves(NSMutableData *shapes, const SGRSound *sound, CGSize size) {
+    float unit = size.width / 330, w = size.width, h = size.height;
+    simd_float2 middle = {w / 2, h / 2};
+    glow(shapes, middle, MAX(w, h), w * 0.7f, 1, rgba(0x1450aa, 0.25f + sound->kick * 0.25f), rgba(0, 0));
     static const uint32_t colors[] = {0x1b3fd0, 0x1673e6, 0x19b4e8, 0x5ff2e0, 0xffffff};
+    simd_float2 points[512];
     for (int k = 0; k < 5; k++) {
         for (int side = -1; side <= 1; side += 2) {
-            CGContextBeginPath(context);
-            for (CGFloat x = 0; x <= w; x += 4) {
+            int count = 0;
+            for (float x = 0; x <= w && count < 512; x += 4) {
                 float u = x / w, v = sample(sound->wave, SGRSpectrumWave, fmodf(u + k * 0.035f, 1));
-                CGFloat y = h / 2 + side * ((4 - k) * 9 * unit + v * h * (0.14 + k * 0.03) * sinf(u * (float)M_PI));
-                if (x == 0) CGContextMoveToPoint(context, x, y);
-                else CGContextAddLineToPoint(context, x, y);
+                points[count++] = simd_make_float2(x, h / 2 + side * ((4 - k) * 9 * unit + v * h * (0.14f + k * 0.03f) * sinf(u * (float)M_PI)));
             }
-            CGContextSetStrokeColorWithColor(context, SGRHex(colors[k], 0.35 + k * 0.13).CGColor);
-            CGContextSetLineWidth(context, (k == 4 ? 1.4 : 2.4) * unit);
-            CGContextStrokePath(context);
+            line(shapes, points, count, NO, (k == 4 ? 1.4f : 2.4f) * unit, rgba(colors[k], 0.35f + k * 0.13f));
         }
     }
 }
 
-// A closed ring about the middle of the waveform's shape.
-static void ring(CGContextRef context, const SGRSound *sound, CGPoint middle, CGFloat radius, CGFloat swing, CGFloat wide, CGFloat ripple, CGFloat turn, int points) {
-    CGContextBeginPath(context);
-    for (int i = 0; i <= points; i++) {
-        float u = (float)i / points, angle = u * 2 * (float)M_PI + (float)turn;
-        CGFloat r = radius + sample(sound->wave, SGRSpectrumWave, u) * swing + ripple * sinf(angle * 5 + sound->time * 2);
-        CGPoint at = CGPointMake(middle.x + cosf(angle) * r * wide, middle.y + sinf(angle) * r);
-        if (i) CGContextAddLineToPoint(context, at.x, at.y);
-        else CGContextMoveToPoint(context, at.x, at.y);
+// A closed ring about the middle of the waveform's shape, of `count` points (at most 180).
+static void ring(NSMutableData *shapes, const SGRSound *sound, simd_float2 middle, float radius, float swing, float wide, float ripple, float turn, int count, float width, simd_float4 color) {
+    simd_float2 points[180];
+    count = MIN(count, 180);
+    for (int i = 0; i < count; i++) {
+        float u = (float)i / count, angle = u * 2 * (float)M_PI + turn;
+        float r = radius + sample(sound->wave, SGRSpectrumWave, u) * swing + ripple * sinf(angle * 5 + sound->time * 2);
+        points[i] = middle + simd_make_float2(cosf(angle) * r * wide, sinf(angle) * r);
     }
+    line(shapes, points, count, YES, width, color);
 }
 
-static void drawVortex(CGContextRef context, CGImageRef last, const SGRSound *sound, CGSize size) {
-    CGPoint middle = CGPointMake(size.width / 2, size.height / 2);
-    CGFloat unit = size.width / 340;
-    CGContextSetFillColorWithColor(context, UIColor.blackColor.CGColor);
-    CGContextFillRect(context, (CGRect){CGPointZero, size});
-    echo(context, last, size, middle, 1.05, 0.045, 0, 0.93);
-    CGContextSetBlendMode(context, kCGBlendModePlusLighter);
-    ring(context, sound, middle, (52 + sound->kick * 30) * unit, 40 * unit, 1, 12 * unit, sound->time * 0.7, 180);
-    CGContextSetStrokeColorWithColor(context, hue(sound->time * 55, 0.95, 0.9, 1).CGColor);
-    CGContextSetLineWidth(context, 3 * unit);
-    CGContextStrokePath(context);
+static SGRFrame drawVortex(NSMutableData *past, NSMutableData *shapes, const SGRSound *sound, CGSize size) {
+    simd_float2 middle = {size.width / 2, size.height / 2};
+    float unit = size.width / 340;
+    echo(past, size, middle, 1.05f, 0.045f, 0, 0.93f);
+    ring(shapes, sound, middle, (52 + sound->kick * 30) * unit, 40 * unit, 1, 12 * unit, sound->time * 0.7f, 180, 3 * unit,
+         hue(sound->time * 55, 0.95f, 0.9f, 1));
+    return (SGRFrame){rgba(0, 1), YES};
 }
 
-static void drawWater(CGContextRef context, CGImageRef last, const SGRSound *sound, CGSize size) {
-    CGPoint middle = CGPointMake(size.width / 2, size.height / 2);
-    CGFloat unit = size.width / 340, tint = 222 + 34 * sinf(sound->time * 0.25f);
-    CGContextSetFillColorWithColor(context, hue(tint, 1, 0.34, 1).CGColor);
-    CGContextFillRect(context, (CGRect){CGPointZero, size});
-    echo(context, last, size, middle, 1.075, 0, 0, 0.9);
-    CGContextSetBlendMode(context, kCGBlendModePlusLighter);
-    ring(context, sound, middle, (24 + sound->kick * 34) * unit, 18 * unit, 1.5, 0, 0, 90);
-    CGContextSetStrokeColorWithColor(context, hue(tint, 0.9, 1, 0.45).CGColor);
-    CGContextSetLineWidth(context, 6 * unit);
-    CGContextStrokePath(context);
-    ring(context, sound, middle, (74 + sound->kick * 20) * unit, 22 * unit, 1.4, 6 * unit, -sound->time, 90);
-    CGContextSetStrokeColorWithColor(context, hue(tint + 18, 1, 0.96, 0.28).CGColor);
-    CGContextSetLineWidth(context, 4 * unit);
-    CGContextStrokePath(context);
-    CGFloat bloom = (34 + sound->kick * 36) * unit;
-    SGRBall(context, middle, bloom, middle, bloom, hue(tint, 0.15, 1, 0.5), hue(tint, 1, 1, 0));
+static SGRFrame drawWater(NSMutableData *past, NSMutableData *shapes, const SGRSound *sound, CGSize size) {
+    simd_float2 middle = {size.width / 2, size.height / 2};
+    float unit = size.width / 340, tint = 222 + 34 * sinf(sound->time * 0.25f);
+    echo(past, size, middle, 1.075f, 0, 0, 0.9f);
+    ring(shapes, sound, middle, (24 + sound->kick * 34) * unit, 18 * unit, 1.5f, 0, 0, 90, 6 * unit, hue(tint, 0.9f, 1, 0.45f));
+    ring(shapes, sound, middle, (74 + sound->kick * 20) * unit, 22 * unit, 1.4f, 6 * unit, -sound->time, 90, 4 * unit, hue(tint + 18, 1, 0.96f, 0.28f));
+    float bloom = (34 + sound->kick * 36) * unit;
+    glow(shapes, middle, bloom, bloom, 1, hue(tint, 0.15f, 1, 0.5f), hue(tint, 1, 1, 0));
     // The streak of light across it.
-    CGContextSaveGState(context);
-    CGContextTranslateCTM(context, middle.x, middle.y);
-    CGContextScaleCTM(context, 1, 0.06 + sound->kick * 0.04);
-    SGRBall(context, CGPointZero, size.width * 0.55, CGPointZero, size.width * 0.55, hue(tint, 0.3, 1, 0.55), hue(tint, 0.8, 1, 0));
-    CGContextRestoreGState(context);
+    glow(shapes, middle, size.width * 0.55f, size.width * 0.55f, 0.06f + sound->kick * 0.04f, hue(tint, 0.3f, 1, 0.55f), hue(tint, 0.8f, 1, 0));
+    return (SGRFrame){hue(tint, 1, 0.34f, 1), YES};
 }
 
-static void drawAlchemy(CGContextRef context, CGImageRef last, const SGRSound *sound, CGSize size) {
-    CGFloat unit = size.width / 340;
-    CGContextSetFillColorWithColor(context, UIColor.blackColor.CGColor);
-    CGContextFillRect(context, (CGRect){CGPointZero, size});
-    echo(context, last, size, CGPointMake(size.width / 2, size.height * 0.36), 1.035, 0, 4 * unit, 0.9);
-    CGContextSetBlendMode(context, kCGBlendModePlusLighter);
-    CGPoint middle = CGPointMake(size.width / 2, size.height * 0.4);
-    CGFloat scales[2] = {1, 0.62}, widths[2] = {2, 2.5}, turns[2] = {2, -3};
-    UIColor *colors[2] = {hue(272 + 22 * sinf(sound->time * 0.7f), 0.9, 0.98, 0.4), hue(38 + 20 * sinf(sound->time * 0.9f), 0.9, 0.98, 0.45)};
+static SGRFrame drawAlchemy(NSMutableData *past, NSMutableData *shapes, const SGRSound *sound, CGSize size) {
+    float unit = size.width / 340;
+    echo(past, size, simd_make_float2(size.width / 2, size.height * 0.36f), 1.035f, 0, 4 * unit, 0.9f);
+    simd_float2 middle = {size.width / 2, size.height * 0.4f};
+    float scales[2] = {1, 0.62f}, widths[2] = {2, 2.5f}, turns[2] = {2, -3};
+    simd_float4 colors[2] = {hue(272 + 22 * sinf(sound->time * 0.7f), 0.9f, 0.98f, 0.4f), hue(38 + 20 * sinf(sound->time * 0.9f), 0.9f, 0.98f, 0.45f)};
     for (int crown = 0; crown < 2; crown++) {
-        CGContextBeginPath(context);
-        for (int i = 0; i <= 36; i++) {
+        simd_float2 points[36];
+        for (int i = 0; i < 36; i++) {
             float u = i / 36.0f, angle = u * 2 * (float)M_PI - (float)M_PI_2, side = 1 - fabsf(u * 2 - 1);
-            float level = sample(sound->bands, SGRSpectrumBands, side * 0.8f) * (0.7f + 0.3f * sinf(side * 17 + sound->time * (float)turns[crown]));
-            CGFloat r = scales[crown] * 1.3 * (i % 2 ? 24 : 34 + 74 * level) * unit;
-            CGPoint at = CGPointMake(middle.x + cosf(angle) * r, middle.y + sinf(angle) * r * 0.82);
-            if (i) CGContextAddLineToPoint(context, at.x, at.y);
-            else CGContextMoveToPoint(context, at.x, at.y);
+            float level = sample(sound->bands, SGRSpectrumBands, side * 0.8f) * (0.7f + 0.3f * sinf(side * 17 + sound->time * turns[crown]));
+            float r = scales[crown] * 1.3f * (i % 2 ? 24 : 34 + 74 * level) * unit;
+            points[i] = middle + simd_make_float2(cosf(angle) * r, sinf(angle) * r * 0.82f);
         }
-        CGContextClosePath(context);
-        CGContextSetStrokeColorWithColor(context, colors[crown].CGColor);
-        CGContextSetLineWidth(context, widths[crown] * unit);
-        CGContextStrokePath(context);
+        line(shapes, points, 36, YES, widths[crown] * unit, colors[crown]);
     }
+    return (SGRFrame){rgba(0, 1), YES};
 }
 
-static CGImageRef frame(SGRVisKind kind, CGImageRef last, const SGRSound *sound, size_t width, size_t height) CF_RETURNS_RETAINED;
-static CGImageRef frame(SGRVisKind kind, CGImageRef last, const SGRSound *sound, size_t width, size_t height) {
-    CGContextRef context = canvas(width, height);
-    if (!context) return NULL;
-    CGSize size = CGSizeMake(width, height);
-    UIGraphicsPushContext(context);
+static SGRFrame shape(SGRVisKind kind, NSMutableData *past, NSMutableData *shapes, const SGRSound *sound, CGSize size) {
     switch (kind) {
-        case SGRVisAnalyzer: drawAnalyzer(context, sound, size); break;
-        case SGRVisScope: drawScope(context, sound, size); break;
-        case SGRVisBars: drawBars(context, sound, size); break;
-        case SGRVisWaves: drawWaves(context, sound, size); break;
-        case SGRVisVortex: drawVortex(context, last, sound, size); break;
-        case SGRVisWater: drawWater(context, last, sound, size); break;
-        case SGRVisAlchemy: drawAlchemy(context, last, sound, size); break;
+        case SGRVisAnalyzer: drawAnalyzer(shapes, sound, size); break;
+        case SGRVisScope: drawScope(shapes, sound, size); break;
+        case SGRVisBars: drawBars(shapes, sound, size); break;
+        case SGRVisWaves: drawWaves(shapes, sound, size); return (SGRFrame){rgba(0, 0), YES};
+        case SGRVisVortex: return drawVortex(past, shapes, sound, size);
+        case SGRVisWater: return drawWater(past, shapes, sound, size);
+        case SGRVisAlchemy: return drawAlchemy(past, shapes, sound, size);
     }
-    UIGraphicsPopContext();
-    CGImageRef image = CGBitmapContextCreateImage(context);
-    CGContextRelease(context);
-    return image;
+    return (SGRFrame){rgba(0, 0), NO};
 }
+
+#pragma mark - the GPU
+
+static id<MTLDevice> device(void) {
+    static id<MTLDevice> made;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ made = MTLCreateSystemDefaultDevice(); });
+    return made;
+}
+
+static id<MTLCommandQueue> sg_commands;
+static id<MTLRenderPipelineState> sg_cover, sg_light;
+
+static id<MTLRenderPipelineState> pipeline(id<MTLLibrary> library, BOOL light) {
+    MTLRenderPipelineDescriptor *made = [MTLRenderPipelineDescriptor new];
+    made.vertexFunction = [library newFunctionWithName:@"corner"];
+    made.fragmentFunction = [library newFunctionWithName:@"fill"];
+    MTLRenderPipelineColorAttachmentDescriptor *color = made.colorAttachments[0];
+    color.pixelFormat = MTLPixelFormatBGRA8Unorm;
+    color.blendingEnabled = YES;   // premultiplied: added to what is there, or over it
+    color.sourceRGBBlendFactor = color.sourceAlphaBlendFactor = MTLBlendFactorOne;
+    color.destinationRGBBlendFactor = color.destinationAlphaBlendFactor = light ? MTLBlendFactorOne : MTLBlendFactorOneMinusSourceAlpha;
+    NSError *error = nil;
+    id<MTLRenderPipelineState> state = [device() newRenderPipelineStateWithDescriptor:made error:&error];
+    if (!state) SGLog(@"redesign player style: no visualization pipeline (%@)", SGErrorCode(error));
+    return state;
+}
+
+// Compiles the shaders, once, on the drawing queue.
+static BOOL ready(void) {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSError *error = nil;
+        id<MTLLibrary> library = [device() newLibraryWithSource:@(kShaders) options:nil error:&error];
+        if (!library) {
+            SGLog(@"redesign player style: the visualization shaders did not compile (%@)", SGErrorCode(error));
+            return;
+        }
+        sg_commands = [device() newCommandQueue];
+        sg_cover = pipeline(library, NO);
+        sg_light = pipeline(library, YES);
+    });
+    return sg_commands && sg_cover && sg_light;
+}
+
+static void draw(id<MTLRenderCommandEncoder> encoder, NSData *shapes, id<MTLRenderPipelineState> state) {
+    if (!shapes.length) return;
+    id<MTLBuffer> buffer = [device() newBufferWithBytes:shapes.bytes length:shapes.length options:MTLResourceStorageModeShared];
+    [encoder setRenderPipelineState:state];
+    [encoder setVertexBuffer:buffer offset:0 atIndex:0];
+    [encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:shapes.length / sizeof(SGRCorner)];
+}
+
+// The two pictures frames are drawn into in turn, so each can echo the one before. Used on the drawing queue only.
+@interface SGRVisCanvas : NSObject
+- (instancetype)initWithSize:(CGSize)size;
+- (void)draw:(SGRVisKind)kind sound:(SGRSound)sound frames:(int)frames into:(CAMetalLayer *)layer done:(void (^)(void))done;
+@end
+
+@implementation SGRVisCanvas {
+    CGSize _size;
+    id<MTLTexture> _picture, _last;
+    BOOL _drawn;
+}
+
+- (instancetype)initWithSize:(CGSize)size {
+    if ((self = [super init])) _size = size;
+    return self;
+}
+
+- (id<MTLTexture>)texture {
+    MTLTextureDescriptor *made = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm
+                                                                                    width:_size.width height:_size.height mipmapped:NO];
+    made.usage = MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead;
+    made.storageMode = MTLStorageModePrivate;
+    return [device() newTextureWithDescriptor:made];
+}
+
+- (void)draw:(SGRVisKind)kind sound:(SGRSound)sound frames:(int)frames into:(CAMetalLayer *)layer done:(void (^)(void))done {
+    if (!ready()) { done(); return; }
+    if (!_picture) {
+        _picture = [self texture];
+        _last = [self texture];
+    }
+    id<MTLCommandBuffer> commands = [sg_commands commandBuffer];
+    for (int i = 0; i < frames; i++) {
+        sound.time += i ? 1.0f / 30 : 0;
+        NSMutableData *past = [NSMutableData data], *shapes = [NSMutableData data];
+        SGRFrame made = shape(kind, past, shapes, &sound, _size);
+        id<MTLTexture> into = _last;
+        _last = _picture;
+        _picture = into;
+        MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor renderPassDescriptor];
+        pass.colorAttachments[0].texture = _picture;
+        pass.colorAttachments[0].loadAction = MTLLoadActionClear;
+        pass.colorAttachments[0].storeAction = MTLStoreActionStore;
+        simd_float4 ground = made.ground;
+        pass.colorAttachments[0].clearColor = MTLClearColorMake(ground.x * ground.w, ground.y * ground.w, ground.z * ground.w, ground.w);
+        id<MTLRenderCommandEncoder> encoder = [commands renderCommandEncoderWithDescriptor:pass];
+        simd_float2 size = {_size.width, _size.height};
+        [encoder setVertexBytes:&size length:sizeof size atIndex:1];
+        [encoder setFragmentTexture:_last atIndex:0];
+        if (_drawn) draw(encoder, past, sg_cover);
+        draw(encoder, shapes, made.light ? sg_light : sg_cover);
+        [encoder endEncoding];
+        _drawn = YES;
+    }
+    id<CAMetalDrawable> drawable = [layer nextDrawable];
+    // The layer may have been given another size since this was asked for; the frame for that one is on its way.
+    if (drawable && drawable.texture.width == _picture.width && drawable.texture.height == _picture.height) {
+        id<MTLBlitCommandEncoder> copy = [commands blitCommandEncoder];
+        [copy copyFromTexture:_picture toTexture:drawable.texture];
+        [copy endEncoding];
+        [commands presentDrawable:drawable];
+    }
+    [commands addCompletedHandler:^(id<MTLCommandBuffer> buffer) { done(); }];
+    [commands commit];
+}
+
+@end
 
 // The display link's target, which it keeps, so that the view is not kept by it.
 @interface SGRVisTick : NSObject
@@ -233,9 +433,8 @@ static CGImageRef frame(SGRVisKind kind, CGImageRef last, const SGRSound *sound,
     CFTimeInterval _last;
     uint64_t _generation;
     CFTimeInterval _fresh;
-    CGImageRef _picture;   // the last frame
+    SGRVisCanvas *_canvas;
     BOOL _drawing;
-    NSUInteger _round;     // raised when a frame on its way is no longer wanted
     CGSize _sized;
 }
 
@@ -248,19 +447,26 @@ static dispatch_queue_t drawingQueue(void) {
     return queue;
 }
 
++ (Class)layerClass { return CAMetalLayer.class; }
+
 - (instancetype)initWithFrame:(CGRect)rect {
     if (!(self = [super initWithFrame:rect])) return nil;
     self.userInteractionEnabled = NO;
     self.clipsToBounds = YES;
     _peak = kPeakFloor;
     _wavePeak = 0.05f;
+    CAMetalLayer *layer = (CAMetalLayer *)self.layer;
+    layer.device = device();
+    layer.pixelFormat = MTLPixelFormatBGRA8Unorm;
+    layer.framebufferOnly = NO;   // a frame is copied into it
+    layer.opaque = NO;
+    layer.maximumDrawableCount = 2;
     return self;
 }
 
 - (void)dealloc {
     if (_link) SGRPlayerSoundWanted(NO);
     [_link invalidate];
-    CGImageRelease(_picture);
 }
 
 - (void)setMoving:(BOOL)moving {
@@ -297,11 +503,8 @@ static dispatch_queue_t drawingQueue(void) {
 
 // Another kind or size starts from nothing, with a still frame for a song that is paused.
 - (void)restart {
-    _round++;
+    _canvas = nil;
     _drawing = NO;
-    CGImageRelease(_picture);
-    _picture = NULL;
-    self.layer.contents = nil;
     [self render:24];
 }
 
@@ -310,7 +513,6 @@ static dispatch_queue_t drawingQueue(void) {
     CGSize size = self.bounds.size;
     if (size.width <= 0 || size.height <= 0) return CGSizeZero;
     BOOL soft = _kind == SGRVisVortex || _kind == SGRVisWater || _kind == SGRVisAlchemy;
-    // The water is all glow and costs the most, so it is drawn the smallest.
     CGFloat width = _kind == SGRVisWater ? 220 : soft ? 340 : size.width * MIN(2, self.traitCollection.displayScale);
     return CGSizeMake(round(width), round(width * size.height / size.width));
 }
@@ -318,32 +520,23 @@ static dispatch_queue_t drawingQueue(void) {
 // `warm` frames in one go, each on the one before, for a picture that already has its trails.
 - (void)render:(int)warm {
     CGSize size = [self pictureSize];
-    if (size.width < 1 || size.height < 1 || _drawing) return;
+    // iOS turns away GPU work from the background.
+    if (size.width < 1 || size.height < 1 || _drawing || UIApplication.sharedApplication.applicationState == UIApplicationStateBackground) return;
     _drawing = YES;
+    CAMetalLayer *layer = (CAMetalLayer *)self.layer;
+    layer.drawableSize = size;
+    if (!_canvas) _canvas = [[SGRVisCanvas alloc] initWithSize:size];
+    SGRVisCanvas *canvas = _canvas;
     SGRSound sound = _sound;
     SGRVisKind kind = _kind;
-    NSUInteger round = _round;
-    CGImageRef last = CGImageRetain(_picture);
     __weak SGRSkinVis *weakSelf = self;
     dispatch_async(drawingQueue(), ^{
-        CGImageRef image = last;
-        SGRSound each = sound;
-        for (int i = 0; i < MAX(1, warm); i++) {
-            each.time += i ? 1.0f / 30 : 0;
-            CGImageRef next = frame(kind, image, &each, (size_t)size.width, (size_t)size.height);
-            CGImageRelease(image);
-            image = next;
-        }
-        dispatch_async(dispatch_get_main_queue(), ^{
-            SGRSkinVis *view = weakSelf;
-            if (view && view->_round == round) {
-                CGImageRelease(view->_picture);
-                view->_picture = CGImageRetain(image);
-                view.layer.contents = (__bridge id)image;
-                view->_drawing = NO;
-            }
-            CGImageRelease(image);
-        });
+        [canvas draw:kind sound:sound frames:MAX(1, warm) into:layer done:^{
+            dispatch_async(dispatch_get_main_queue(), ^{
+                SGRSkinVis *view = weakSelf;
+                if (view && view->_canvas == canvas) view->_drawing = NO;
+            });
+        }];
     });
 }
 

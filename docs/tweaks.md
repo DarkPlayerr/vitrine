@@ -1342,8 +1342,8 @@ Redesigned:
                   (SkinTextures.m). The last three (SkinRetro.m is their shared base, SkinArt.m their drawing) are a late nineties pixel player and two
                   Windows media players, each page drawn as one picture with touch areas over it, with shuffle and repeat, a
                   maximized view (the two Windows ones) and menus that pick another style from the player. Their
-                  visualizations (SkinVis.m) are drawn from Spotify's sound (SGRSpectrum.h, the Visualizer's reader) off the
-                  main thread, 30 a second, and hold the last frame while paused; tap one for the next, and the pick is kept
+                  visualizations (SkinVis.m) are drawn from Spotify's sound (SGRSpectrum.h, the Visualizer's reader) on the
+                  GPU (Metal, its shaders compiled from the source in the file), 30 a second, and hold the last frame while paused; tap one for the next, and the pick is kept
                   (spotifyglass.redesign.player.visAmp, .vis9, .vis11).
                   What moves is Core Animation at 15 to 30 frames a second, and stops when the song is paused,
                   the player hidden, opening or closing, the phone hot, or with Low Power Mode or Reduce Motion. While a style shows, the

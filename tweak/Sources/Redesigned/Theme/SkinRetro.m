@@ -86,6 +86,22 @@ static const CGFloat kVolumeShare = 0.6;
     SPTPlayerOptions *options = SGPlayerState().options;
     BOOL one = options.repeatingTrack;
     if (options.shufflingContext != _shuffling || (one || options.repeatingContext) != _repeating || one != _repeatingOne) [self readModes];
+    else [self dimRefused];
+}
+
+// Where Spotify takes no shuffle or repeat (a radio, some searches) it dims its own buttons, and so does the style.
+- (void)dimRefused {
+    if (!self.spotify) return;
+    NSArray<SGRSkinButton *> *buttons = @[_shuffle, _repeat];
+    NSArray<NSString *> *controls = @[kShuffleControl, kRepeatControl];
+    for (NSUInteger i = 0; i < 2; i++) {
+        UIView *control = self.spotify(controls[i]);
+        BOOL refused = control && control.alpha < 0.9;
+        if (!control || buttons[i].enabled == !refused) continue;
+        buttons[i].enabled = !refused;
+        // A style that keeps these off screen has them at no alpha.
+        if (buttons[i].alpha > 0) buttons[i].alpha = refused ? 0.35 : 1;
+    }
 }
 
 // Shuffle and repeat are there where Spotify's own are, and under the switches that hide those.
@@ -97,6 +113,7 @@ static const CGFloat kVolumeShare = 0.6;
     _repeat.hidden = !repeat || SGHidden(SGRKeyPlayerHideRepeat);
     _shuffle.accessibilityValue = shuffle.accessibilityValue;
     _repeat.accessibilityValue = repeat.accessibilityValue;
+    [self dimRefused];
     if (shuffling == _shuffling && repeating == _repeating && one == _repeatingOne) return;
     _shuffling = shuffling;
     _repeating = repeating;

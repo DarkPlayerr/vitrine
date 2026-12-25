@@ -1,5 +1,5 @@
-// The visualizations of the three retro player styles, drawn from what Spotify plays (Player/SGRSpectrum.h). Frames are
-// drawn off the main thread into a small picture and handed to the layer, 30 a second while the style is moving; held
+// The visualizations of the three retro player styles, drawn from what Spotify plays (Player/SGRSpectrum.h). The GPU
+// draws each frame into a small picture (Metal), 30 a second while the style is moving; held
 // still, the view keeps its last frame and reads no sound. Main thread only.
 #import <UIKit/UIKit.h>
 
