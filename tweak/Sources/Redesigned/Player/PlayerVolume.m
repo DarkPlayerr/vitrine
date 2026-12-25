@@ -868,6 +868,7 @@ static const CGFloat kEdgeClear = 0.004;
 UIControl *SGRPlayerVolumeRowInked(UIColor *ink, UIColor *empty) {
     SGRVolumeRow *row = [SGRVolumeRow new];
     [row setInk:ink empty:empty];
+    row.semanticContentAttribute = UISemanticContentAttributeForceLeftToRight;   // a style is drawn from left to right in every language
     return row;
 }
 
