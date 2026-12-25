@@ -12,9 +12,11 @@ typedef struct { double minimum, maximum; } SGRLumaBounds;
 @end
 
 static const NSUInteger kLight = 1, kDark = 2;
-// Of the mean over one tracker's area. The white text of a list on black stays under both; a white cover that reaches the
-// text does not.
-static const SGRLumaBounds kBounds = {0.08, 0.12};
+// This fork keeps #602 as it was first made: the mean behind the whole pane, bright once a little under half of it is
+// white and dark again only well below. Upstream's follow-up dims from 0.12, measured close around the mini player's two
+// lines (kForkWholePane): the bars were dark most of the time, and black glass over a black page could not be seen.
+static const SGRLumaBounds kBounds = {0.3, 0.45};
+static const BOOL kForkWholePane = YES;
 // Text takes light from this far around it, as glass blurs what is behind. A tracker tells a mean, in which one cover under
 // a long line would be lost, so a part of a pane has a row of trackers, each about half a small cover wide. On an iPad's
 // long line they are wider, up to 90 pt, and no more than eight.
@@ -176,7 +178,7 @@ BOOL SGRBrightBehind(UIView *view, void (^changed)(UIView *view)) {
 }
 
 void SGRMeasureBehind(UIView *view, CGRect part) {
-    if (!trackerAvailable()) return;
+    if (kForkWholePane || !trackerAvailable()) return;
     SGRLumaWatch *watch = watchOf(view);
     if (CGRectEqualToRect(watch.part, part)) return;
     watch.part = part;
