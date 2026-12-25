@@ -1474,7 +1474,8 @@ Redesigned:
                   The covers of the recents, the page typed into and the results page have the Kit's continuous corners, a
                   row's at the thumbnail radius and a carousel card's at the release cover's, and an artist's stays a
                   circle (SearchCovers.x). An album's row is sized only after its cell's one layout pass, so it gets its
-                  corner on a repeated pass, a couple of frames after its placeholder shows.
+                  corner on a repeated pass, a couple of frames after its placeholder shows. A cell without a cover (a heading, an
+                  episode) is looked through once per size and use, not on each layout pass.
                   The results page takes the color of its top result (SearchResultColor.x): a wash 480pt tall, the color the
                   first row's cover gives on Home's palette call, fading to clear at the top of the results list, crossfading
                   as the query or a filter changes item 0 and kept while that row is scrolled off. The first result is

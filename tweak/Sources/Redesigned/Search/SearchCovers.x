@@ -13,14 +13,22 @@
 #import "Redesigned/Kit/SGRKit.h"
 
 static const CGFloat kRowCover = 48;
-static char kCoverKey;
+static char kCoverKey, kLookKey;
 static Class sListClass;
 
-// NO when the cell has no cover of that side, or none sized yet.
-static BOOL roundCover(UIView *cell, CGFloat side, CGFloat radius) {
+// NO when the cell has no cover of that side, or none sized yet. `other` says whether it has a picture of another shape,
+// an episode's, and so is laid out and will get no cover.
+static BOOL roundCover(UIView *cell, CGFloat side, CGFloat radius, BOOL *other) {
+    __block BOOL seen = NO;
     UIView *cover = SGFindRemembered(cell, &kCoverKey, ^BOOL(UIView *v) {
-        return v.clipsToBounds && fabs(v.bounds.size.width - side) < 0.5 && fabs(v.bounds.size.height - side) < 0.5;
+        if (!v.clipsToBounds) return NO;
+        CGSize size = v.bounds.size;
+        if (fabs(size.height - side) >= 0.5) return NO;
+        if (fabs(size.width - side) < 0.5) return YES;
+        if (size.width > side && size.width <= 2 * side) seen = YES;
+        return NO;
     });
+    if (other) *other = seen;
     if (!cover) return NO;
     if (!CGAffineTransformIsIdentity(cover.transform)) return YES;   // the first result's, drawn large
     CALayer *layer = cover.layer;
@@ -28,6 +36,29 @@ static BOOL roundCover(UIView *cell, CGFloat side, CGFloat radius) {
     if (layer.cornerRadius != radius) layer.cornerRadius = radius;
     if (layer.cornerCurve != kCACornerCurveContinuous) layer.cornerCurve = kCACornerCurveContinuous;
     return YES;
+}
+
+// A cell in which no cover was found, a heading's or an episode's (its picture is wider) or one not laid out yet: looked at
+// again a few times, one look at a time, then left alone. A layout pass looks only when the cell has another size or was
+// reused, since these passes come while the list scrolls.
+@interface SGRCoverLook : NSObject
+@property (nonatomic) CGSize size;
+@end
+@implementation SGRCoverLook
+@end
+
+static void lookAgain(UIView *cell, SGRCoverLook *look, NSUInteger times, CGFloat side, CGFloat radius) {
+    NSArray<NSNumber *> *waits = SGRSettleDelays;
+    if (times >= waits.count) return;
+    double wait = waits[times].doubleValue - (times ? waits[times - 1].doubleValue : 0);
+    __weak UIView *weakCell = cell;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(wait * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        UIView *strongCell = weakCell;
+        if (!strongCell || objc_getAssociatedObject(strongCell, &kLookKey) != look) return;
+        // Off screen, or a cover: the next layout pass looks for itself.
+        if (!strongCell.window || roundCover(strongCell, side, radius, NULL)) objc_setAssociatedObject(strongCell, &kLookKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        else lookAgain(strongCell, look, times + 1, side, radius);
+    });
 }
 
 %hook SGRSearchCoverCell
@@ -38,9 +69,20 @@ static BOOL roundCover(UIView *cell, CGFloat side, CGFloat radius) {
     BOOL card = SGClassNamed(object_getClass(cell.contentView), @"RecommendationsCardElement");
     if (!card && ![cell.superview isKindOfClass:sListClass]) return;
     CGFloat side = card ? cell.bounds.size.width : kRowCover, radius = card ? SGRRadiusCover : SGRRadiusThumb;
-    if (roundCover(cell, side, radius)) return;
+    SGRCoverLook *look = objc_getAssociatedObject(cell, &kLookKey);
+    if (look && CGSizeEqualToSize(look.size, cell.bounds.size)) return;
+    BOOL other = NO, found = roundCover(cell, side, radius, &other);
+    if (found && !look) return;
+    look = found ? nil : [SGRCoverLook new];
+    look.size = cell.bounds.size;
+    objc_setAssociatedObject(cell, &kLookKey, look, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     // An album's row is sized after the cell's first pass, and the cell is laid out no more.
-    SGRRepeatViewPass(cell, SGRSettleDelays, ^(UIView *view) { roundCover(view, side, radius); });
+    if (look && !other) lookAgain(cell, look, 0, side, radius);
+}
+
+- (void)prepareForReuse {
+    %orig;
+    if (objc_getAssociatedObject(self, &kLookKey)) objc_setAssociatedObject(self, &kLookKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 %end
 
