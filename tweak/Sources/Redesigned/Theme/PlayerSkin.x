@@ -119,6 +119,9 @@ static SGRSkinView *make(void) {
         case SGRPlayerStyleRecord: return [SGRSkinRecord new];
         case SGRPlayerStyleHandheld: return [SGRSkinHandheld new];
         case SGRPlayerStyleWater: return [SGRSkinWater new];
+        case SGRPlayerStyleAmp: return [SGRSkinAmp new];
+        case SGRPlayerStyleMedia9: return [SGRSkinMedia9 new];
+        case SGRPlayerStyleMedia11: return [SGRSkinMedia11 new];
         case SGRPlayerStyleStandard: break;
     }
     return nil;
@@ -222,7 +225,7 @@ static void install(void) {
 
 static void readStyle(void) {
     NSInteger style = SGInt(SGRKeyPlayerStyle, SGRPlayerStyleStandard);
-    sg_style = style > SGRPlayerStyleStandard && style <= SGRPlayerStyleWater ? style : SGRPlayerStyleStandard;
+    sg_style = style > SGRPlayerStyleStandard && style <= SGRPlayerStyleMedia11 ? style : SGRPlayerStyleStandard;
     if (sg_style != SGRPlayerStyleStandard) install();
 }
 

@@ -29,8 +29,8 @@ static const CFTimeInterval kTapTrust = 1;
     BOOL _moves;
 }
 
-static UILabel *label(UIView *host) {
-    UILabel *made = [UILabel new];
+static UILabel *label(SGRSkinView *host) {
+    UILabel *made = [[host.class labelClass] new];
     [host addSubview:made];
     return made;
 }
@@ -113,6 +113,7 @@ static UILabel *label(UIView *host) {
     [_lineClock invalidate];
 }
 
++ (Class)labelClass { return UILabel.class; }
 - (void)build {}
 - (void)place {}
 - (void)showCover:(BOOL)animated {}
