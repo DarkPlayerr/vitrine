@@ -247,7 +247,9 @@ Shared:
                   kept for an hour, and lines running more than 4 s past the track are refused), all read by SGTTML.m,
                   which carries a second voice and the backing vocals, and in its head Apple's translation and its
                   pronunciation of a line, each keyed to the line by its itunes:key or lrc:key, the pronunciation
-                  timed word by word (the translation taken in the Lyrics page's language); from a file made with AMLL's
+                  timed word by word (the translation taken in the Lyrics page's language, or with Any in one of the iPhone's, else none;
+                  AMLL's are mostly Chinese. One that names no language is judged by its text, from 200 characters on or by its Chinese script, SGKaraokeDropForeignTranslations,
+                  as are those of files saved before and Spicy Lyrics'); from a file made with AMLL's
                   TTML tool, the x-translation and x-roman spans inside a line as its translation and pronunciation,
                   never its sung text, and the <amll:meta> that name the song (SGTTMLLinesWithMeta); Musixmatch.m, matched by
                   Spotify's track id with an anonymous token, word timed where it has richsync; NetEase.m, word timing from yrc for what the others only line time; LrcLib.m, open and
@@ -261,8 +263,28 @@ Shared:
                   and length. A title in traditional characters matches the same title in simplified ones. When Spotify
                   names the singer in Latin letters ("JJ Lin") and the source names them in another script
                   (林俊杰), the two names are not compared and the title and length decide (the song's length within 6 s of
-                  the track's for QQ Music, 3 s for NetEase, 8 s for KuGou). NetEase.m compares
-                  titles and singers by these rules too. QQMusic.m takes its candidates from QQ's search suggestions, asked
+                  the track's for QQ Music, 3 s for NetEase, 8 s for KuGou). Every source that
+                  searches by name asks SongMatch.m whether a record is the track (SGLyricsRecordFit), and takes the best first
+                  (SGLyricsBestFirst): NetEase's search also has the artist's other songs, some as long as the track. Guests, a
+                  version ("- Remastered 2011", "(Live)"), accents and punctuation do not count, another part ("Pt. 2") and a
+                  version in another language do. A second name in brackets, after a slash or in another script is a name too.
+                  Romanised words are compared by a loose key (Tōkyō, Toukyou; Annyeong, Annyŏng), and a title or name in
+                  another script by its reading (夜に駆ける, "Yoru ni Kakeru"). An English title and a romanised one cannot be told
+                  to be one song, unless the catalog lists both. NetEase, BiniLyrics and Unison take a title that cannot be read
+                  when no other fits; a singer in another script needs a title that does, and a cover is never taken. The right record can still hold another
+                  song's words, so an answer is held against Spotify's own (SGLyricsIsAnotherSong, SGLyricsAreOtherSongs in
+                  LyricsWordMatch.m): with next to nothing in common in the same script and language it does not count, and
+                  the walk goes on to the next source. No request is made for this. LyricsHook.x and KaraokeSource.x hand
+                  Spotify's lines over as they come in (SGLyricsNoteSpotifyLines); lyrics already shown or saved that turn out
+                  wrong are let go, Spotify's go up, and the sources are asked again; the file stays until others take its place.
+                  Two answers that agree outweigh Spotify's own (saved as `agreed`; Musixmatch has no say, whose words Spotify's
+                  most likely are), or a third answer where Spotify has none. Each answer's words are read once, off the main
+                  queue (SGLyricsPrepareWords). KuGou's, QQ Music's and NetEase's
+                  answers lose the lines nobody sings (LyricsCredits.m): "Title - Artist", roles ("作词：…", "Produced by: …") and a rights
+                  notice at the start, roles at the end, as an unbroken run only. "和声：…" can name who sings the line, so it counts only
+                  beside another credit. Files saved before are cut the first time they are read (SGLyricsCacheCutLines).
+                  A pick and the user's own files are never turned down, and a translation, a
+                  short song or anything else that cannot be told is kept. QQMusic.m takes its candidates from QQ's search suggestions, asked
                   with title and artist and then with the title alone, because QQ's full search refuses most
                   requests; it asks each candidate's length together with its lyrics. KuGou's search knows a
                   Chinese song by its simplified title only, so KuGou.m asks it with the title as Spotify has
@@ -327,8 +349,8 @@ Shared:
                   with no source asked. Not saved there: a source picked from Lyrics Source; not at all: the lines of an imported
                   .lrc or .ttml file (which is asked first and wins over a saved file), a local file's lyrics,
                   and lyrics found while a request failed or Spicy Lyrics refused the key, since a better source may only have been busy. Each
-                  file records the sources order it was made under, the Prefer word-by-word timing switch and
-                  whether Spicy Lyrics had its key. When any of these differs the file is ignored and the sources are asked, until a new answer
+                  file records the sources order it was made under, the Prefer word-by-word timing switch, whether
+                  Musixmatch and NetEase were joined and whether Spicy Lyrics had its key. When any of these differs the file is ignored and the sources are asked, until a new answer
                   overwrites it. Lyrics that are not timed word by word (line timed or untimed) are
                   asked for again 30 days after they were fetched, and lyrics saved under another
                   translation language at once; the saved ones show until the sources answer. The 500 files read most recently are kept: each read sets the file's access date.
@@ -339,11 +361,25 @@ Shared:
                   (SGLyricsNoteRefusal), and the song's length was known. It holds for the same order and for the mod's version. Spotify is still asked for its
                   own lyrics, and once it has them, an answer for which a source was left out in favor of Spotify's does not hold without them.
                   Fetch lyrics again and the row's Delete forget it.
-                  A change of the translation language or of Prefer word-by-word timing applies at once: the lyrics kept
+                  A change of the translation language, of Prefer word-by-word timing or of the join below applies at once: the lyrics kept
                   in memory go, but for the ones the user picked, the song playing is asked for again, and any other
                   when it plays next. With EeveeSpotify answering the lyrics, the lines there are stay. The last
                   row of Lyrics Source, Fetch Lyrics Again, deletes the song's saved files, its pick with them, drops
                   what is kept in memory for it, and asks every source.
+                  Musixmatch's words on NetEase's timing (SGKeyLyricsJoinPair, off): when the walk comes to the first of the two, it asks
+                  the other beside it (askSource()), and the two make one answer at that place, credited to both. SGLyricsJoinedLines
+                  (LyricsWordMatch.m) keeps NetEase's lines and times and lays the two texts side by side; a run of up to three words
+                  that differ, as many in both and inside one line, takes Musixmatch's when the words around it are the same.
+                  A run with a starred word is left to the filling below. Chinese and Japanese go by the letter. No join without word timing
+                  at NetEase, with either turned down as another song's words, or with less than half of the shorter text in common; then
+                  the walk's answer is what it was. The first one's answer waits the usual 0.5 s for the other, and joined lines that come
+                  later replace it as any late source's do; timed no finer than the shown ones, they are only saved, for when the song is
+                  next read from the saved lyrics. When the other is out or its request failed, the first one's lyrics are saved for a
+                  day (askAgain in the file). NetEase needs the song's length: when it is not known, it is asked once Musixmatch's
+                  answer has brought it, or else at its own turn (askBeside()). With Prefer word-by-word timing on, a line timed source above does not end
+                  the walk, so more songs come to the two; joined lines have words timed, so they end it. A pick is never joined. Both
+                  switches are part of what a saved file is made under. The rule comes from a trial in December 2026: in the 31
+                  of 60 songs where both could be judged it put 122 words right and made 22 wrong.
                   Fill in censored words (SGKeyLyricsFillWords, on): sources star out words (BiniLyrics, Unison, NetEase,
                   QQ Music, KuGou and PetitLyrics did in songs checked in December 2026; Musixmatch and LRCLIB did not), and some
                   LRCLIB copies have a dash (– or -) for the word, alone or with its ending (–ed, –s). A dash counts only when
@@ -519,7 +555,8 @@ Shared:
                   files (LocalLyrics.m), imported from Files on the Imported lyrics page under Lyrics' sources and kept
                   as UTF-8 in Documents/Vitrine/Lyrics, come before any source, for local files and Spotify's songs
                   alike. A TTML is read by SGTTML.m as Apple Music's is, with AMLL's x-translation and x-roman spans as
-                  the line's translation and pronunciation. Import for current track links a file to the song
+                  the line's translation and pronunciation; with Any and no translation in one of the iPhone's languages, its first
+                  one all the same. Import for current track links a file to the song
                   playing, a local file by its URI or a Spotify track as spotify:track:<id>, in
                   spotifyglass.localFiles.lrcLinks (SGKeyImportedLRCLinks). That file, and a TTML whose AMLL spotifyId
                   names the track, is the track's whatever its tags say (SGImportedLyricsLinkFor): the walk asks it
@@ -2098,6 +2135,9 @@ First up, {song} by {artist}." The other songs are not introduced. DJ voice is a
   from songs that a play command names, and stops at the item on Next. So only what the player is told changes. While a sentence is said before a song, or a few words are said first with what plays silent, `PlayerState.x` gives Spotify's player the song with that mark, the
   title "DJ", the DJ's cover and no length. The player then shows the circle, no time and no Add button, and the mini player, the lock screen and the Live Activity show "DJ". The song and its cover come back when it has its sound. The core, the queue, the statistics and what the DJ learns still have the song as it is.
   - The song keeps its address, since Spotify's screens ask the server about each address that they do not know. The player looks up the title and artist by that address, and the now playing bar and the Lock Screen their cover, so `PlayerVoiceViews.x` writes over the two labels and shows the circle as those covers. It does so on the player's cover too: 9.1.90 kept the song's there.
+  - The circle moves with the voice (`PlayerVoiceCircle.x`). Spotify's core measures what plays and sends its screen a loudness for each 0.04 s, and a timer of the screen's draws the value for the place in the narration. That timer starts when `DJMNarrationEventSource` hears of a
+    narration, and `DJVisualizationMediator` keeps the values and the place. Both listen to the player itself and knew only of the silent song, so the circle stood still. They are told of the DJ too, and at the first word the mediator gets the loudness of the whole clip (`VoiceLevels.m`) and how much of it is said.
+    Spotify's own timer and drawing do the rest. Where Spotify shows an ordinary cover, outside a session of the DJ's, the mod's picture of the circle grows with the same values, except with Reduce Motion. The circles in the now playing bar, on the Lock Screen and in the Live Activity stand still.
   - Lyrics that are open close, upright and on its side, and open again when the song is heard. They stay closed when the listener touched the player meanwhile, closed it or opened something over it (`bringBack` in `PlayerLyrics.x`).
     Lyrics on the lock screen, in the Live Activity and in Picture in Picture pause. The ⋯ menu is still the song's.
   - It stays until the first word of a song that begins with silence, and goes at once on a pause, also in the words that are said first.
@@ -2198,6 +2238,8 @@ Not run, or only in part:
   closed were not tried.
 - **Playing a playlist from its top for a mood or genre request:** in `harness/vitrine-dj` only.
 - **The DJ in the song's place** (2026-12-24): in the simulator with a silent local file and the display switched on by hand, in both looks on Spotify 9.2.10 and 9.1.90, also with lyrics open, in landscape, and in the Record player style (9.1.90). When it comes and goes is checked in `harness/vitrine-dj` only, and when lyrics come back also in `harness/player`. Not tried: a real set with the voice, the Live Activity, and a locked phone.
+- **The circle moves with the voice** (2026-12-25): in the simulator on Spotify 9.2.10 and 9.1.90, in the redesign, with a silent local file, the display held on by hand and a made-up clip that ran through the real mixing at a volume of 0. Spotify's circle moved with the clip and rested in its silence, and its timer ended with the display. The mod's picture was seen to move on 9.2.10 only.
+  That the values are the voice's at the moment it is heard is checked in `harness/vitrine-dj`. Not tried: a real set, Reduce Motion, and an output that stops in the middle of a sentence, where the circle would go on without the voice.
 - **The voice** is meant to stay silent with VoiceOver and in the sleep timer's fade, and to stop at a phone call. None of these was tried. Nor was a set that
   plays on another device, where the voice stays silent; only the harness has that case.
 - **The length of sets, and queues with 8 to 12 songs of the DJ** (2026-12-23): in `harness/vitrine-dj` only.
