@@ -1486,7 +1486,9 @@ Redesigned:
                   in Spotify itself, and anything else opens its page. A press held on a result with a ⋯ opens that
                   menu, which lights no card behind the ⋯ here. Spotify's swipe to the queue is off on the card, whose
                   moved parts it cannot slide. Spotify's own row stays and does the rest, its buttons and VoiceOver
-                  actions: its cell grown, its cover scaled and its buttons moved by transforms. Play starts a song
+                  actions: its cell grown, its cover scaled and its buttons moved by transforms.
+                  That row is one element to VoiceOver and hides its buttons, so the cell lists the result, Play, Follow, add
+                  and ⋯ itself while the card is on it. Play starts a song
                   the way a tap on its row does, anything else from its own address; a result that cannot play has no
                   Play button. An Encore stack passes no touches to a
                   view that is not its own, so the mod's views go in the plain view under it. With Animated covers on Home

@@ -197,6 +197,26 @@ static BOOL canPlay(NSString *uri) {
     return parts.count > 2 && [@[@"track", @"album", @"artist", @"playlist", @"show", @"episode"] containsObject:parts[parts.count - 2]];
 }
 
+// The result as VoiceOver reads it: Spotify's row, which is one element and so hides the buttons in it, spoken as Spotify
+// has it. Activated by itself: the middle of the row, where VoiceOver would tap it, is on the Play button.
+@interface SGRSearchResultElement : UIAccessibilityElement
+@property (nonatomic, weak) UIView *row;
+@property (nonatomic, copy) void (^open)(void);
+@end
+
+@implementation SGRSearchResultElement
+- (BOOL)isAccessibilityElement { return YES; }
+- (NSString *)accessibilityLabel { return self.row.accessibilityLabel; }
+- (NSString *)accessibilityValue { return self.row.accessibilityValue; }
+- (NSString *)accessibilityHint { return self.row.accessibilityHint; }
+- (UIAccessibilityTraits)accessibilityTraits { return self.row.accessibilityTraits; }
+- (NSArray<UIAccessibilityCustomAction *> *)accessibilityCustomActions { return self.row.accessibilityCustomActions; }
+- (BOOL)accessibilityActivate {
+    self.open();
+    return YES;
+}
+@end
+
 // The card of one cell. Kept on the cell while it is the first result.
 @interface SGRSearchTopCard : NSObject <UIGestureRecognizerDelegate>
 // Behind the row, drawing nothing: it tells the row's ⋯ menu to light no card (ContextMenuNative26.x).
@@ -205,6 +225,7 @@ static BOOL canPlay(NSString *uri) {
 @property (nonatomic, strong) UILongPressGestureRecognizer *hold;
 @property (nonatomic, weak) UIView *more;                    // the row's ⋯
 @property (nonatomic, weak) UIButton *add;                   // the row's add button, on glass; it takes its circle's touches
+@property (nonatomic, weak) UIButton *named;                 // the add button, where VoiceOver has its name from the card
 @property (nonatomic, weak) UIImageView *icon;               // ⋯'s own, hidden under the dots
 @property (nonatomic, strong) UIImageView *dots;
 @property (nonatomic, strong) NSHashTable<UIGestureRecognizer *> *stilled;   // the row's swipe
@@ -220,6 +241,8 @@ static BOOL canPlay(NSString *uri) {
 @property (nonatomic, strong) SGRMirrorButton *followCircle;
 @property (nonatomic, strong) UIView *followHolder;
 @property (nonatomic, weak) UIView *follow;
+@property (nonatomic, weak) UIView *plainFollow;      // Spotify's own button, where it stays (not an artist's)
+@property (nonatomic, strong) SGRSearchResultElement *element;
 @property (nonatomic, copy) NSString *followed;       // the artist whose circle it is
 @property (nonatomic) CGFloat coverRadius;
 @property (nonatomic, copy) NSString *coverCurve;
@@ -268,6 +291,28 @@ static BOOL canPlay(NSString *uri) {
     _moved = [NSHashTable weakObjectsHashTable];
     _glassed = [NSHashTable weakObjectsHashTable];
     return self;
+}
+
+// What VoiceOver goes through: the result, Play, Follow, add and ⋯. Nil before the card is laid out.
+- (NSArray *)elements {
+    UICollectionViewCell *cell = _cell;
+    // A song's is the view that is swiped, an album's the control in the cell.
+    UIView *row = SGFirstView(cell.contentView, ^BOOL(UIView *v) { return v.isAccessibilityElement; });
+    if (!row || !_play.superview) return nil;
+    if (!_element) {
+        _element = [[SGRSearchResultElement alloc] initWithAccessibilityContainer:cell];
+        __weak SGRSearchTopCard *weakSelf = self;
+        _element.open = ^{ [weakSelf fireRow]; };
+    }
+    _element.row = row;
+    // What is over the buttons, so that a finger on one of them finds the button.
+    _element.accessibilityFrameInContainerSpace = CGRectMake(0, 0, cell.bounds.size.width, kCoverTop + kCardCover - kButtonSide - kTextGap / 2);
+    NSMutableArray *elements = [NSMutableArray arrayWithObject:_element];
+    UIView *follow = _followHolder.superview ? _followCircle : _plainFollow;
+    for (UIView *button in @[_play, follow ?: NSNull.null, _add ?: NSNull.null, _more ?: NSNull.null]) {
+        if ([button isKindOfClass:UIView.class] && SGShownUnder(button, cell)) [elements addObject:button];
+    }
+    return elements;
 }
 
 // Spotify's tap on the row: a song starts, anything else opens its page.
@@ -715,6 +760,7 @@ static void layoutCard(UICollectionViewCell *cell, SGRSearchTopCard *card) {
     UIView *spotifyFollow = followIcon ? holderOf(follow, card.column) : nil;
     if (card.follow && card.follow != spotifyFollow) card.follow.alpha = 1;
     card.follow = spotifyFollow;
+    card.plainFollow = followIcon ? nil : follow;
     CGFloat circle = kButtonSide + kButtonGap;
     CGFloat followWidth = followIcon ? kButtonSide : follow ? follow.bounds.size.width : 0;
     CGFloat room = columnWidth - (more ? circle : 0) - (add ? circle : 0) - (follow ? followWidth + kButtonGap : 0);
@@ -761,6 +807,13 @@ static void layoutCard(UICollectionViewCell *cell, SGRSearchTopCard *card) {
     if (card.add && card.add != plus) SGRPlainCheckOnGlass(card.add, NO);
     card.add = plus;
     if (plus) SGRPlainCheckOnGlass(plus, YES);
+    // Most rows' button has no name, since VoiceOver does not get to it in Spotify's row.
+    if (card.named != plus) card.named.accessibilityLabel = nil;
+    if (card.named != plus) card.named = nil;
+    if (plus && !plus.accessibilityLabel) {
+        plus.accessibilityLabel = SGL(@"Add");
+        card.named = plus;
+    }
     for (UIView *view in card.moved.allObjects) if (![moving containsObject:view]) view.transform = CGAffineTransformIdentity;
 
     SGRRestingCoverNote(cell, NO, ^UIImageView *(UIView *view) {
@@ -782,6 +835,7 @@ static void takeOff(UICollectionViewCell *cell) {
     [card.dots removeFromSuperview];
     card.icon.alpha = 1;
     if (card.add) SGRPlainCheckOnGlass(card.add, NO);
+    card.named.accessibilityLabel = nil;
     [card.followHolder removeFromSuperview];
     card.follow.alpha = 1;
     for (UIView *view in card.moved.allObjects) view.transform = CGAffineTransformIdentity;
@@ -827,6 +881,12 @@ static void takeOff(UICollectionViewCell *cell) {
     objc_setAssociatedObject(cell, &kCardKey, card, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     result.size = CGSizeMake(result.size.width, kCardHeight);
     return result;
+}
+
+// Asked of the card each time, so nothing of it is left once the card is taken off or the cell is used again.
+- (NSArray *)accessibilityElements {
+    SGRSearchTopCard *card = objc_getAssociatedObject(self, &kCardKey);
+    return [card elements] ?: %orig;
 }
 
 - (void)applyLayoutAttributes:(UICollectionViewLayoutAttributes *)attributes {
