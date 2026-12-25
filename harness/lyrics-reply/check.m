@@ -20,6 +20,7 @@ NSString *const SGSpicyLyricsKey = @"spicylyrics";
 NSString *const SGImportedLRCKey = @"importedLRC";
 NSString *SGImportedLyricsLinkFor(NSString *track) { return nil; }
 NSString *SGSpicyLyricsStatus(void) { return nil; }
+NSString *SGL(NSString *english) { return english; }
 BOOL SGLocalFileIs(NSString *uri) { return NO; }
 NSDictionary<NSString *, id> *SGLocalFileInfo(NSString *uri) { return @{@"title": @"a", @"artist": @"b", @"seconds": @200}; }
 SPTPlayerTrack *SGKaraokeTrackFor(NSString *trackID) { return nil; }
@@ -29,6 +30,7 @@ UIViewController *SGTopController(void) { return nil; }
 void SGPresentDark(UIViewController *controller) {}
 SGModRow *SGStatActionRow(NSString *title, NSString *subtitle, NSString *(^value)(void), void (^action)(void)) { return nil; }
 void SGMusixmatchForget(NSString *trackID) {}
+BOOL SGMusixmatchQuiet(void) { return NO; }
 void SGSpicyLyricsForget(NSString *trackID) {}
 void SGAMLLForget(NSString *trackID) {}
 BOOL SGSpicyLyricsKeySet(void) { return NO; }
@@ -40,6 +42,7 @@ UIViewController *SGSourcesPageMake(NSString *title, NSString *note, NSArray<SGS
 @end
 void SGLyricsCacheRead(NSString *track, NSString *order, void (^done)(SGLyricsResult *result, BOOL expired)) { done(nil, NO); }
 void SGLyricsCacheSave(NSString *track, NSString *order, SGLyricsResult *result) {}
+void SGLyricsCacheAskLater(NSString *trackID, NSString *order, NSDate *date) {}
 void SGLyricsCacheDelete(NSString *track) {}
 void SGLyricsCacheReadPick(NSString *track, void (^done)(NSString *source, SGLyricsResult *result, BOOL expired, BOOL missing)) { done(nil, nil, NO, NO); }
 void SGLyricsCacheSavePick(NSString *track, NSString *source, SGLyricsResult *result, SGLyricsResult *asked) {}
@@ -50,6 +53,7 @@ void SGLyricsCacheSaveNone(NSString *track, NSString *order, SGLyricsResult *ask
 static NSString *sg_saved;   // the page's text of the words saved last
 void SGLyricsCacheCutLines(NSString *track, NSArray<SGKaraokeLine *> *lines, NSRange range, SGLyricsResult *result) {}
 void SGLyricsCacheSaveWords(NSString *track, SGLyricsResult *result) { sg_saved = [result.texts componentsJoinedByString:@"/"]; }
+void SGLyricsCacheSaveSpaces(NSString *trackID, NSArray<SGKaraokeLine *> *lines, SGLyricsResult *result) {}
 void SGLyricsCacheSaveClean(NSString *trackID, NSArray<SGKaraokeLine *> *lines, SGLyricsResult *result) {}
 
 // The mod's own lyrics view: the lines it was given, as one text.
