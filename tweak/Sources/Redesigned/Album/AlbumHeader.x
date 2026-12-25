@@ -46,7 +46,7 @@ static const CGFloat kDiscTop = 52;
 static char kHeaderKey, kCoverKey, kTitleKey, kParentKey, kMetaKey, kAddKey, kPlayKey, kShuffleKey;
 static char kHeroKey, kHeroHeightKey, kHeaderHeightKey, kInfoKey, kHeaderWatchedKey, kRetryKey;
 static char kExploreKey, kRowWatchedKey, kMoreKey, kPinnedMoreKey, kFollowKey, kBellKey, kSettingsKey;
-static char kPageURIKey, kDrawnHostKey, kLineRoomKey, kShowAskedKey, kShowCoverKey, kRoomWaitsKey;
+static char kPageURIKey, kDrawnHostKey, kLineRoomKey, kShowAskedKey, kShowCoverKey, kRoomWaitsKey, kMissKey;
 // From the bottom of Local Files' square cover to the title, as under an album's, and the longer way to it on a podcast
 // and with the cover across the page.
 static const CGFloat kDrawnGap = 16, kDrawnAcrossGap = 24;
@@ -1000,8 +1000,9 @@ static UIScrollView *listAbove(UIView *header) {
 // A podcast's page has the find row over its header. An audiobook's, on the same page controller under the same kind of
 // URI, has none and rests at its top: taken for a podcast's, its cover stood 52pt low (9.2.10, 2026-12-25).
 static BOOL hasFindRow(UIView *page) {
-    static char kFindKey, kMissKey;
-    // A miss is not remembered by the lookup, and it walks the whole page, on an audiobook's several times a layout pass.
+    static char kFindKey;
+    // A miss is not remembered by the lookup, and it walks the whole page, on an audiobook's several times a layout pass. The
+    // page's own pass forgets it (applyPage): a podcast's row can come after its header, which stood 52pt low until then.
     CFTimeInterval now = CACurrentMediaTime();
     NSNumber *missed = objc_getAssociatedObject(page, &kMissKey);
     if (missed && now - missed.doubleValue < 0.5) return NO;
@@ -1672,6 +1673,7 @@ static void applyPage(UIView *page) {
     applyWash(page);
     UIView *header = SGRFindByIdentifier(page, @"CreativeWorkPlatform.Components.UI.CreativeWorkHeader", &kHeaderKey);
     if (!header) return;
+    objc_setAssociatedObject(page, &kMissKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     applyHeader(header, page);
     glassAlbumToolbar(page);
     if (SGRAlbumIsShow(page)) SGRShowDressPage(page);
