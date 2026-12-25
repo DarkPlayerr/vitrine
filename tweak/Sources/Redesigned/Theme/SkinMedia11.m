@@ -71,7 +71,7 @@ static void silverPill(CGContextRef context, CGRect r, CGFloat left, CGFloat rig
     _back = [self spot:SGL(@"Back") tap:^(SGRSkinRetro *skin) { [skin fire:@"now-playing-minimize-button"]; }];
     _forward = [self spot:SGL(@"Next visualization") tap:^(SGRSkinRetro *skin) { [skin pickVisualization:skin.pick + 1]; }];
     _playing = [self menu:SGL(@"Visualizer") items:^(SGRSkinRetro *skin) {
-        NSArray<NSString *> *names = @[@"Alchemy : Random", @"Bars and Waves : Bars", SGL(@"Artwork")];
+        NSArray<NSString *> *names = @[SGL(@"Starburst"), SGL(@"Bars"), SGL(@"Artwork")];
         NSMutableArray<UIMenuElement *> *items = [NSMutableArray array];
         for (NSInteger i = 0; i < (NSInteger)names.count; i++) {
             [items addObject:[skin item:names[(NSUInteger)i] on:i == skin.pick tap:^(SGRSkinRetro *s) { [s pickVisualization:i]; }]];
@@ -91,7 +91,7 @@ static void silverPill(CGContextRef context, CGRect r, CGFloat left, CGFloat rig
     progress.markColor = SGRHex(0x7fc6ff, 1);
     progress.markAlpha = 0.45;
     progress.markContrastAlpha = 0.7;
-    [self visualizations:@[@(SGRVisAlchemy), @(SGRVisBars), @(-1)] key:@"spotifyglass.redesign.player.vis11"];
+    [self visualizations:@[@(SGRVisBurst), @(SGRVisBars), @(-1)] key:@"spotifyglass.redesign.player.vis11"];
 }
 
 - (void (^)(CGContextRef))page {
@@ -104,7 +104,7 @@ static void silverPill(CGContextRef context, CGRect r, CGFloat left, CGFloat rig
         // title bar
         SGRShadeBox(context, CGRectMake(0, 0, 440, 100 + t), 0, SGRStops({0, 0x283450, 1}, {0.55, 0x3a4868, 1}, {0.8, 0x1c2742, 1}, {1, 0x0b1124, 1}));
         SGRAppMark(context, 23, 79 + t);
-        SGRText(@"Vitrine Media Player", 42, 80 + t, SGRNarrowFont(14.5, YES), white, -1, 260);
+        SGRText(@"Vitrine", 42, 80 + t, SGRNarrowFont(14.5, YES), white, -1, 260);
         captionButton(context, 308, 62 + t, 41, 7, 0, NO);
         captionButton(context, 349, 62 + t, 41, 0, 0, NO);
         captionButton(context, 390, 62 + t, 40, 0, 7, YES);

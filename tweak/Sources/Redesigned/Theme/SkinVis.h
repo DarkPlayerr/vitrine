@@ -10,7 +10,7 @@ typedef NS_ENUM(NSInteger, SGRVisKind) {
     SGRVisWaves,      // the waveform, mirrored and layered
     SGRVisVortex,     // rings that turn and drift outward
     SGRVisWater,      // light on water
-    SGRVisAlchemy,    // a crown of spikes with falling trails
+    SGRVisBurst,      // a crown of spikes with falling trails
 };
 
 @interface SGRSkinVis : UIView

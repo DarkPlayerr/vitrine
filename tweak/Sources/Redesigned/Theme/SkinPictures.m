@@ -2,6 +2,7 @@
 #import "PlayerSkin.h"
 #import "Redesigned/Player/Player.h"
 #import "Core/SGCore.h"
+#import "Core/SGVitrineMark.h"
 #import "Settings/SGModPage.h"
 
 static UIColor *rgb(NSInteger value) { return SGColorRGB(value); }
@@ -138,7 +139,7 @@ static void water(CGSize card) {
 // A title bar with its three buttons, for the two Windows cards.
 static void titleBar(CGSize card, UIColor *bar_, UIColor *close) {
     block(at(card, 0, 0, 100, 15), bar_, 0);
-    oval(at(card, 5, 4, 7, 7), rgb(0xF0781E));
+    SGVitrineMarkDraw(UIGraphicsGetCurrentContext(), at(card, 4, 3, 9, 9), UIColor.whiteColor);
     bar(at(card, 15, 6, 36, 3), UIColor.whiteColor);
     for (int i = 0; i < 3; i++) block(at(card, 68 + 10 * i, 4, 8, 8), i == 2 ? close : rgb(0x5A86D8), 1);
 }

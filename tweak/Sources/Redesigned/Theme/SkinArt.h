@@ -44,7 +44,7 @@ void SGRRepeatGlyph(CGContextRef context, CGFloat x, CGFloat y, UIColor *color, 
 
 // A glossy ball, `lit` its bright middle and `rim` its edge.
 void SGRGlossOrb(CGContextRef context, CGFloat x, CGFloat y, CGFloat radius, uint32_t lit, uint32_t rim);
-// The app's own mark on the two Windows title bars.
+// Vitrine's mark on the two Windows title bars, about its middle.
 void SGRAppMark(CGContextRef context, CGFloat x, CGFloat y);
 // Minimize, maximize or restore, and close, at the three places both title bars have them.
 void SGRWindowGlyphs(CGContextRef context, CGFloat top, BOOL maximized);

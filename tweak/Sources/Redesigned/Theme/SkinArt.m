@@ -1,4 +1,5 @@
 #import "SkinArt.h"
+#import "Core/SGVitrineMark.h"
 #import "Settings/SGMarquee.h"
 
 UIColor *SGRHex(uint32_t rgb, CGFloat alpha) {
@@ -367,8 +368,7 @@ void SGRGlossOrb(CGContextRef context, CGFloat x, CGFloat y, CGFloat r, uint32_t
 }
 
 void SGRAppMark(CGContextRef context, CGFloat x, CGFloat y) {
-    SGRGlossOrb(context, x, y, 11, 0xffd36a, 0xe0561a);
-    SGRTriangle(context, x + 1, y, 8, 1, UIColor.whiteColor);
+    SGVitrineMarkDraw(context, CGRectMake(x - 12, y - 12, 24, 24), UIColor.whiteColor);
 }
 
 void SGRWindowGlyphs(CGContextRef context, CGFloat top, BOOL maximized) {

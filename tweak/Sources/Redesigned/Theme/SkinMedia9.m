@@ -94,7 +94,7 @@ static SGRNine measure(CGFloat top, CGFloat less, CGFloat height, BOOL max) {
 }
 
 static NSArray<NSString *> *visNames(void) {
-    return @[@"Ambience : Water", @"Battery : Spiral", @"Bars and Waves : Ocean", @"Bars and Waves : Bars"];
+    return @[SGL(@"Ripples"), SGL(@"Whirlpool"), SGL(@"Sound waves"), SGL(@"Bars")];
 }
 
 @implementation SGRSkinMedia9 {
@@ -171,8 +171,8 @@ static NSArray<NSString *> *visNames(void) {
             {0.67, 0x2580fc, 1}, {0.73, 0x0560ee, 1}, {0.91, 0x0a68fb, 1}, {0.96, 0x0148c6, 1}, {1, 0x00309a, 1}));
         SGRAppMark(context, 23, 80 + t);
         UIFont *caption = [UIFont fontWithName:@"TrebuchetMS-Bold" size:18] ?: [UIFont boldSystemFontOfSize:18];
-        SGRText(@"Vitrine Media Player", 43.5, 82.5 + t, caption, SGRHex(0x0a1c66, 1), -1, 262);
-        SGRText(@"Vitrine Media Player", 42, 81 + t, caption, white, -1, 262);
+        SGRText(@"Vitrine", 43.5, 82.5 + t, caption, SGRHex(0x0a1c66, 1), -1, 262);
+        SGRText(@"Vitrine", 42, 81 + t, caption, white, -1, 262);
         captionButton(context, 310, 65 + t, NO);
         captionButton(context, 351, 65 + t, NO);
         captionButton(context, 392, 65 + t, YES);

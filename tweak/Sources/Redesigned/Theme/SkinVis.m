@@ -261,7 +261,7 @@ static SGRFrame drawWater(NSMutableData *past, NSMutableData *shapes, const SGRS
     return (SGRFrame){hue(tint, 1, 0.34f, 1), YES};
 }
 
-static SGRFrame drawAlchemy(NSMutableData *past, NSMutableData *shapes, const SGRSound *sound, CGSize size) {
+static SGRFrame drawBurst(NSMutableData *past, NSMutableData *shapes, const SGRSound *sound, CGSize size) {
     float unit = size.width / 340;
     echo(past, size, simd_make_float2(size.width / 2, size.height * 0.36f), 1.035f, 0, 4 * unit, 0.9f);
     simd_float2 middle = {size.width / 2, size.height * 0.4f};
@@ -288,7 +288,7 @@ static SGRFrame shape(SGRVisKind kind, NSMutableData *past, NSMutableData *shape
         case SGRVisWaves: drawWaves(shapes, sound, size); return (SGRFrame){rgba(0, 0), YES};
         case SGRVisVortex: return drawVortex(past, shapes, sound, size);
         case SGRVisWater: return drawWater(past, shapes, sound, size);
-        case SGRVisAlchemy: return drawAlchemy(past, shapes, sound, size);
+        case SGRVisBurst: return drawBurst(past, shapes, sound, size);
     }
     return (SGRFrame){rgba(0, 0), NO};
 }
@@ -512,7 +512,7 @@ static dispatch_queue_t drawingQueue(void) {
 - (CGSize)pictureSize {
     CGSize size = self.bounds.size;
     if (size.width <= 0 || size.height <= 0) return CGSizeZero;
-    BOOL soft = _kind == SGRVisVortex || _kind == SGRVisWater || _kind == SGRVisAlchemy;
+    BOOL soft = _kind == SGRVisVortex || _kind == SGRVisWater || _kind == SGRVisBurst;
     CGFloat width = _kind == SGRVisWater ? 220 : soft ? 340 : size.width * MIN(2, self.traitCollection.displayScale);
     return CGSizeMake(round(width), round(width * size.height / size.width));
 }
