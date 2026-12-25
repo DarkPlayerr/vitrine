@@ -1389,7 +1389,7 @@ Redesigned:
                   GPU (Metal, its shaders compiled from the source in the file), 30 a second, and hold the last frame while paused or while the sound comes from another device; tap one for the next, and the pick is kept
                   (spotifyglass.redesign.player.visAmp, .vis9, .vis11).
                   What moves is Core Animation at 15 to 30 frames a second, and stops when the song is paused,
-                  the player hidden, opening, closing or under a sheet that hides most of it, the phone hot, or with Low Power Mode or Reduce Motion. While a style shows, the
+                  the player hidden, opening, closing or under a sheet that dims it, the phone hot, or with Low Power Mode or Reduce Motion. While a style shows, the
                   field, the clip and the visualizer under it stop, the cover does not fly between the bar and the player, and the lyrics page fades in and out in place (PlayerLyrics.x). Until
                   another style than Standard is in effect no hook of PlayerSkin.x is installed
                   App looks (AppLook.h lists their files), picked on the Appearance page and read at launch: Home, Library, the

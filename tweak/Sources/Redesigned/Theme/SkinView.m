@@ -491,11 +491,11 @@ static NSString *songTrack(void) {
     });
 }
 
-// Whether a sheet hides most of the style. One that ends lower, as Customize Player does, leaves it in view to be watched.
+// Whether a sheet is over the style and dims it. One that does not, as Customize Player, is there for the style to be
+// watched above it.
 - (BOOL)underSheet {
-    UIView *over = SGTopController().viewIfLoaded;
-    if (!over || [self isDescendantOfView:over]) return NO;
-    return CGRectGetMinY([over convertRect:over.bounds toView:self]) < self.bounds.size.height / 3;
+    UIViewController *top = SGTopController();
+    return top.viewIfLoaded && ![self isDescendantOfView:top.view] && !top.sheetPresentationController.largestUndimmedDetentIdentifier;
 }
 
 - (void)updateMotion {
