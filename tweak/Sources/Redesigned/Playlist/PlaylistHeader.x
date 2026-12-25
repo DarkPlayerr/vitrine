@@ -329,6 +329,7 @@ void SGRPlaylistCoverScrolled(UIScrollView *list, CGFloat bar) {
 static CGFloat textOverBlock(UIView *layout);
 static CGFloat overBlock(UIView *headerRoot, CGFloat blockHeight);
 
+static id headerControllerOf(UIViewController *headerVC);
 static void applyHero(UIView *layout, UIView *cover, UIImage *art, UIView *plane, UIView *block, CGFloat reach, CGFloat stretch, CGFloat scrolled, CGFloat bar) {
     if (!plane || !block) return;
     SGRPlaylistHero *hero = objc_getAssociatedObject(plane, &kHeroKey);
@@ -336,7 +337,8 @@ static void applyHero(UIView *layout, UIView *cover, UIImage *art, UIView *plane
         hero = [[SGRPlaylistHero alloc] initWithFrame:CGRectZero];
         objc_setAssociatedObject(plane, &kHeroKey, hero, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         // Full bleed covers is off with the CD picked, from the launch after.
-        if (discPicked()) hero.disc = [SGRDiscView new];
+        // Your Episodes is no music and keeps the square alone.
+        if (discPicked() && !SGRPlaylistIsYourEpisodes(headerControllerOf(SGRPlaylistHeaderOf(layout)))) hero.disc = [SGRDiscView new];
     }
     SGRWidePane *pane = [SGRWidePane on:SGRPlaylistPageOf(layout)];
     // On its side: the cover beside the text, still a square, and in the text's view, which moves and fades with the header.
@@ -372,7 +374,7 @@ static void applyHero(UIView *layout, UIView *cover, UIImage *art, UIView *plane
         // Spotify's first passes are over a block with no size, and a slide begun from there set out beside the square.
         if (block.bounds.size.width < 1) return;
         CGRect room = [block convertRect:SGRHeaderRoom(layout) fromView:layout];
-        CGFloat side = SGRPlaylistSquareSide(CGRectGetWidth(room), layout.window);
+        CGFloat side = hero.disc ? SGRPlaylistSquareSide(CGRectGetWidth(room), layout.window) : SGRSquareCoverSide(CGRectGetWidth(room));
         // Over the block by Spotify's gap, where its own square ends, and over our text where that is the taller. A header
         // with Spotify's picture was made taller for that text (fitSquare); a drawn one has the room it has, so there the
         // square gives up side rather than go up over the pinned buttons.

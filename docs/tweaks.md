@@ -1515,7 +1515,7 @@ Redesigned:
                   48 cover: SGRSetRowPadding sets the room Encore's ListRow keeps above and below. The playing row's title and play indicator take the cover's colour in place of the
                   accent (SGRTintPlayingRow, the playlist page's rows too). With CD cover or Vinyl picked under Album,
                   playlist and podcast covers on Appearance the cover is the square one on albums, playlists, Liked Songs, Local
-                  Files, Your Episodes, podcast shows and episodes with square art (a 16:9 video thumbnail stays as it is), and a disc
+                  Files, and a disc
                   drawn by the mod (Kit/SGRDiscView.h) slides out once from behind it, the two centered together (editorial mix playlists follow the picker too: with Full width off they show the mix's picture
                   cut square, like any playlist): a bare silver CD, or a
                   record with the cover on its label. The reflections and the label turn with the scroll, the light with the phone's tilt
@@ -1567,7 +1567,7 @@ Redesigned:
                   order, a gear that opens Spotify's settings page for the show, a Follow capsule that reads Follow
                   or Following (Spotify's own text), and a bell for new-episode notifications, drawn filled while
                   they are on. Its cover follows Appearance's cover picker: on Square it is the album page's square with its
-                  shadow, the title 16pt under it; CD cover and Vinyl put the disc beside a square of the size Local Files has;
+                  shadow, the title 16pt under it; CD cover and Vinyl show it as Square does, as a podcast or an audiobook is no music (nor a disc on an episode's page or Your Episodes, where a square picture stands as an album's does);
                   Full width draws the artwork across the top. The page rests with
                   Spotify's find row hidden over it, and on an iPhone Duo open flat or closed with it in view (aboveHeader). A Duo turned
                   ends on the new rest if the page was at the old one (AlbumHeader.x, on Spotify's PCFFTabLayoutViewController). The line under

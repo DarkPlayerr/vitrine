@@ -303,17 +303,18 @@ static BOOL isImpl(Class cls, const char *impl) {
     return strstr(class_getName(cls), impl) != NULL;
 }
 
-static CGFloat coverRoom(void) {
+// `disc` is whether the page takes the CD beside its square, which is then the smaller: every one but Your Episodes.
+static CGFloat coverRoom(BOOL disc) {
     CGSize screen = UIScreen.mainScreen.bounds.size;
     CGFloat width = MIN(screen.width, screen.height), room = kCoverRoom - SGRSpotifyCoverSide(kCoverRoomWidth);
     if (SGRFullBleedCovers()) return room + SGRSpotifyCoverSide(width);
     // 4pt less than the square's own place asks for: the title stands over the block by 12, not by the 16 Spotify has under its
     // square, which put the square 16pt low and the title 4pt under it (Liked Songs, simulator, 2026-12-25).
-    return room + SGRPlaylistSquareSide(width, nil) + SGRSquareCoverTop(width) - 68 - 4;
+    return room + (disc ? SGRPlaylistSquareSide(width, nil) : SGRSquareCoverSide(width)) + SGRSquareCoverTop(width) - 68 - 4;
 }
 
-static CGFloat roomierHeight(CGFloat height) {
-    CGFloat room = coverRoom();
+static CGFloat roomierHeight(CGFloat height, BOOL disc) {
+    CGFloat room = coverRoom(disc);
     static BOOL logged;
     if (!logged) {
         logged = YES;
@@ -328,17 +329,17 @@ static CGFloat roomierHeight(CGFloat height) {
 // the user's own grew by the room too), so each asks whose controller it is.
 static CGFloat likedHeaderHeight(id self, SEL _cmd) {
     CGFloat height = sOrigLikedHeight(self, _cmd);
-    return isImpl(object_getClass(self), kLikedImpl) ? roomierHeight(height) : height;
+    return isImpl(object_getClass(self), kLikedImpl) ? roomierHeight(height, YES) : height;
 }
 
 static CGFloat localHeaderHeight(id self, SEL _cmd) {
     CGFloat height = sOrigLocalHeight(self, _cmd);
-    return isImpl(object_getClass(self), kLocalImpl) ? roomierHeight(height) : height;
+    return isImpl(object_getClass(self), kLocalImpl) ? roomierHeight(height, YES) : height;
 }
 
 static CGFloat episodesHeaderHeight(id self, SEL _cmd) {
     CGFloat height = sOrigEpisodesHeight(self, _cmd);
-    return isImpl(object_getClass(self), kEpisodesImpl) ? roomierHeight(height) : height;
+    return isImpl(object_getClass(self), kEpisodesImpl) ? roomierHeight(height, NO) : height;
 }
 
 // Only a header that is given the room, so the cover is never drawn over the title.
@@ -476,7 +477,7 @@ void SGRPlaylistArtistFit(UIView *root, UIView *layout, UIScrollView *list) {
     if (was < 1) return;
     BOOL ours = fabs([objc_getAssociatedObject(root, &kRaisedKey) doubleValue] - was) < 0.5;
     CGFloat base = ours ? [objc_getAssociatedObject(root, &kSpotifysKey) doubleValue] : was;
-    CGFloat raised = SGRSideways(root) ? SGRSidewaysHeaderHeight() : base + coverRoom() + kArtistRoom;
+    CGFloat raised = SGRSideways(root) ? SGRSidewaysHeaderHeight() : base + coverRoom(YES) + kArtistRoom;
     if (ours && fabs(raised - was) < 0.5) return;
     UIViewController *entity = nil;
     for (UIResponder *r = root; r && !entity; r = r.nextResponder) {

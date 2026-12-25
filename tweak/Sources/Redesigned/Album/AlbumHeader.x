@@ -163,8 +163,6 @@ static void watch(UIView *view, const void *key, void (^laidOut)(UIView *view)) 
 @property (nonatomic, readonly) BOOL fullBleedUpright;   // sideways the picture always fills its frame
 // The CD cover, for a hero that has its album id when it is made, before its first layout.
 - (void)addDisc;
-// A podcast episode with a disc picked: the disc comes with a square picture, and a video's wide one gets none.
-@property (nonatomic) BOOL takesDisc;
 // An episode, and whether its picture turned out to be a square one, which then stands as an album's does.
 @property (nonatomic) BOOL episode;
 @property (nonatomic, readonly) BOOL squareArt;
@@ -665,7 +663,6 @@ static void *kReadyContext = &kReadyContext;
     }
     if (_episode && !_squareArt && fabs(image.size.width - image.size.height) <= image.size.width * 0.02) {
         _squareArt = YES;
-        if (_takesDisc) [self addDisc];
         [self.superview setNeedsLayout];   // the header makes room for the square
     }
     SGRAlbumSetArtwork(self, image);
@@ -716,10 +713,7 @@ static void applyHero(UIView *header, UIView *cover, CGFloat bottom, SGRWidePane
         // An album has its disc from the start. An episode's waits for its picture; a show and Local Files have their
         // covers drawn (SGRDrawnCoverHero).
         hero.episode = !hero.albumID && [pageURI(SGRAlbumPageOf(header)) hasPrefix:@"spotify:episode:"];
-        if (SGHidden(SGRKeyAlbumDisc)) {
-            if (hero.albumID) [hero addDisc];
-            else hero.takesDisc = hero.episode;
-        }
+        if (SGHidden(SGRKeyAlbumDisc) && hero.albumID) [hero addDisc];
     }
     UIView *host = pane ?: header;
     if (hero.superview != host) [host insertSubview:hero atIndex:0];
@@ -752,7 +746,7 @@ static void applyHero(UIView *header, UIView *cover, CGFloat bottom, SGRWidePane
         if (ours && square.size.width >= MAX(kMinCover, hero.spotifySide - 0.5)) {
             hero.spotifySide = MAX(hero.spotifySide, square.size.width);
             CGFloat width = SGRHeaderRoom(header).size.width, top = SGRSquareCoverTop(width);
-            CGFloat side = hero.hasDisc ? SGRPlaylistSquareSide(width, header.window) : SGRSquareCoverSide(width);
+            CGFloat side = SGRSquareCoverSide(width);
             setSquareBottom(header, cover, top + side);
             square = CGRectMake(CGRectGetMidX(square) - side / 2, top, side, side);
         }
@@ -844,7 +838,7 @@ static NSString *const kOpaqueKey = @"spotifyglass.redesign.opaque";
 - (void)placeSquare {
     CGFloat width = self.bounds.size.width;
     if (width < 1) return;
-    CGFloat side = SGRPlaylistSquareSide(width, self.window);
+    CGFloat side = _disc ? SGRPlaylistSquareSide(width, self.window) : SGRSquareCoverSide(width);
     CGRect square = CGRectMake((width - side) / 2, SGRSquareCoverTop(width) + self.stretch, side, side);
     CGRect disc = _disc ? SGRDiscBeside(&square, width) : CGRectZero;
     [self drawSquare:square];
@@ -880,8 +874,8 @@ static NSString *const kOpaqueKey = @"spotifyglass.redesign.opaque";
     self.scrim.hidden = YES;
     _picture.layer.cornerRadius = SGRRadiusHeaderCover;
     _picture.layer.cornerCurve = kCACornerCurveContinuous;
-    // Full bleed covers is off with a disc picked, from the launch after.
-    if (SGHidden(SGRKeyAlbumDisc)) {
+    // Full bleed covers is off with a disc picked, from the launch after. A show, podcast or audiobook, is no record and keeps the square alone.
+    if (!show && SGHidden(SGRKeyAlbumDisc)) {
         _disc = [SGRDiscView new];
         [self.content insertSubview:_disc belowSubview:_picture];
     }
@@ -1049,7 +1043,7 @@ static void applyDrawnCover(UIView *header, SGRHeaderInfo *info, CGFloat bottom,
     }
     CGFloat width = across.size.width;
     CGFloat under = (SGRFullBleedCovers() ? kDrawnTop + SGRSpotifyCoverSide(width) + kDrawnAcrossGap
-                                           : SGRSquareCoverTop(width) + SGRPlaylistSquareSide(width, header.window) + kDrawnGap) - inset;
+                                           : SGRSquareCoverTop(width) + (show ? SGRSquareCoverSide(width) : SGRPlaylistSquareSide(width, header.window)) + kDrawnGap) - inset;
     CGFloat room = sideways ? 0 : show ? showRoom(header, column, info, under) : localFilesRoom(column, title, under);
     NSDirectionalEdgeInsets margins = column.directionalLayoutMargins;
     if (!column.layoutMarginsRelativeArrangement || fabs(margins.top - room) > 0.5) {
