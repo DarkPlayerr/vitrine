@@ -1359,12 +1359,14 @@ Redesigned:
                   in points of a 440 wide screen. Every drawing is made in code, once, off the main thread
                   (SkinTextures.m). The last three (SkinRetro.m is their shared base, SkinArt.m their drawing) are a late nineties pixel player and two
                   Windows media players, each page drawn as one picture with touch areas over it, with shuffle and repeat, a
-                  maximized view (the two Windows ones) and menus that pick another style from the player. Their
+                  maximized view (the two Windows ones) and menus that pick another style from the player. Classic Amp shows the quality
+                  Spotify reports (PlayerQuality.x), whatever the Streaming quality switch says. Media 9's View, Play and Tools
+                  are menus. Vitrine's mark on the title bars is Core/SGVitrineMark.m's. Their
                   visualizations (SkinVis.m) are drawn from Spotify's sound (SGRSpectrum.h, the Visualizer's reader) on the
-                  GPU (Metal, its shaders compiled from the source in the file), 30 a second, and hold the last frame while paused; tap one for the next, and the pick is kept
+                  GPU (Metal, its shaders compiled from the source in the file), 30 a second, and hold the last frame while paused or while the sound comes from another device; tap one for the next, and the pick is kept
                   (spotifyglass.redesign.player.visAmp, .vis9, .vis11).
                   What moves is Core Animation at 15 to 30 frames a second, and stops when the song is paused,
-                  the player hidden, opening or closing, the phone hot, or with Low Power Mode or Reduce Motion. While a style shows, the
+                  the player hidden, opening, closing or under a sheet, the phone hot, or with Low Power Mode or Reduce Motion. While a style shows, the
                   field, the clip and the visualizer under it stop, the cover does not fly between the bar and the player, and the lyrics page fades in and out in place (PlayerLyrics.x). Until
                   another style than Standard is in effect no hook of PlayerSkin.x is installed
                   App looks (AppLook.h lists their files), picked on the Appearance page and read at launch: Home, Library, the

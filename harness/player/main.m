@@ -54,12 +54,14 @@
 #import "Redesigned/Lyrics/SGRKaraokeView.h"
 #import "Redesigned/NowPlayingBar/NowPlayingBar.h"
 #import "Redesigned/Theme/SkinView.h"
+#import "Settings/SGMarquee.h"
 #import "Redesigned/Player/SGRLyricLine.h"
 #import "Core/SGLanguage.h"
 #import "Redesigned/Kit/SGRGlyph.h"
 
 void SGRHarnessPlayFrom(NSInteger ms);
 extern BOOL sgr_harnessStyled;   // stubs.m
+extern NSString *sgr_harnessQuality;
 extern void (^sgr_harnessPhotoPicked)(void);
 void SGRHarnessSetTrack(NSString *uri, NSString *imageURI, BOOL paused);
 void SGRHarnessNames(NSString *track, NSDictionary<NSString *, NSArray<SGKaraokeLine *> *> *linesOf);
@@ -811,6 +813,7 @@ static UIViewController *playerPage(void) {
     else if ([scenario() isEqualToString:@"seek"]) [self runSeekChecks];
     else if ([scenario() isEqualToString:@"styled"]) [self runStyledChecks];
     else if ([scenario() isEqualToString:@"next"]) [self runNextChecks];
+    else if ([scenario() isEqualToString:@"retro"]) [self runRetroChecks];
     else if ([scenario() isEqualToString:@"switch"]) [self runSwitchChecks:(UIStackView *)bottom chips:floatingView progress:track];
     else if ([scenario() isEqualToString:@"visualiser"]) [self runVisualiserChecks];
     else if ([scenario() isEqualToString:@"header"]) [self runHeaderChecks];
@@ -1666,6 +1669,70 @@ static UIView *withIdentifier(UIView *root, NSString *identifier) {
         play(@"none", @"two", @"", NO);
         play(@"one", @"none", @"|one|one more", YES);
         NSLog(@"[harness] next checks: %lu of %lu right -- %@", (unsigned long)(self->_checks - self->_failures), (unsigned long)self->_checks, self->_failures ? @"FAIL" : @"PASS");
+    });
+}
+
+// Classic Amp, Media 9 and Media 11 with made up lines: a long line scrolls, a short one does not, and a song without any
+// has none and a dim Lyrics button. HARNESS_STYLE (SGRSkinMedia9 by default) stays on screen for a picture.
+- (void)runRetroChecks {
+    SGKaraokeLine *(^line)(NSString *, NSInteger) = ^(NSString *text, NSInteger start) {
+        SGKaraokeWord *word = [SGKaraokeWord new];
+        word.text = text;
+        word.start = start;
+        word.end = start + 60000;
+        SGKaraokeLine *made = [SGKaraokeLine new];
+        made.words = @[word];
+        made.start = start;
+        made.end = word.end;
+        return made;
+    };
+    NSString *longest = @"blue kettles hum beside the seven paper lanterns while a patient tortoise counts the spoons again";
+    NSDictionary *lines = @{@"sung": @[line(@"the first of three", 0), line(longest, 60000), line(@"and the last of them", 120000)]};
+    SGRHarnessNames(@"sung", lines);
+    NSUInteger (^scrolls)(UIView *) = ^(UIView *label) {
+        NSUInteger found = 0;
+        for (UIView *view in label.subviews) found += [view isKindOfClass:SGMarqueeLabel.class];
+        return found;
+    };
+    NSMutableArray<SGRSkinView *> *skins = [NSMutableArray array];
+    NSString *kept = NSProcessInfo.processInfo.environment[@"HARNESS_STYLE"] ?: @"SGRSkinMedia9";
+    for (NSString *name in @[@"SGRSkinAmp", @"SGRSkinMedia9", @"SGRSkinMedia11"]) {
+        SGRSkinView *skin = [[NSClassFromString(name) alloc] initWithFrame:self.window.bounds];
+        [self.window addSubview:skin];
+        skin.showing = YES;
+        [skins addObject:skin];
+    }
+    for (SGRSkinView *skin in skins) if ([NSStringFromClass(skin.class) isEqualToString:kept]) [self.window bringSubviewToFront:skin];
+    void (^play)(NSString *, NSInteger) = ^(NSString *track, NSInteger from) {
+        SGRHarnessPlayFrom(from);
+        SGRHarnessSetTrack([@"spotify:track:" stringByAppendingString:track], nil, NO);
+        for (SGRSkinView *skin in skins) {
+            [skin refresh];
+            [skin layoutIfNeeded];
+        }
+    };
+    after(1, ^{
+        sgr_harnessQuality = @"Very High";
+        play(@"sung", 61000);
+        for (SGRSkinView *skin in skins) {
+            NSArray<NSString *> *shown = [skin.lines valueForKey:@"text"];
+            CGFloat size = skin.lines[1].font.pointSize;
+            [self expect:skin.showsLines && [shown isEqualToArray:@[@"the first of three", longest, @"and the last of them"]] && !skin.lines[1].hidden
+                    step:[NSStringFromClass(skin.class) stringByAppendingString:@" shows the lines"] detail:[NSString stringWithFormat:@"%lu lines", (unsigned long)shown.count]];
+            [self expect:!scrolls(skin.lines[0]) && scrolls(skin.lines[1]) == 1 && !scrolls(skin.lines[2]) && size == skin.lines[0].font.pointSize
+                    step:@"  only the long one scrolls, at the others' size" detail:[NSString stringWithFormat:@"%lu %lu %lu at %.1f", (unsigned long)scrolls(skin.lines[0]), (unsigned long)scrolls(skin.lines[1]), (unsigned long)scrolls(skin.lines[2]), size]];
+            BOOL apart = CGRectGetMaxY(skin.lines[0].frame) <= CGRectGetMidY(skin.lines[1].frame) && CGRectGetMaxY(skin.lines[1].frame) <= CGRectGetMidY(skin.lines[2].frame);
+            [self expect:skin.lyrics.enabled && apart step:@"  the lines are apart and Lyrics can be pressed" detail:skin.lyrics.enabled ? @"enabled" : @"disabled"];
+        }
+        after(12, ^{
+            sgr_harnessQuality = nil;
+            play(@"bare", 1000);
+            for (SGRSkinView *skin in skins) {
+                [self expect:!skin.showsLines && skin.lines[1].hidden && !skin.lyrics.enabled
+                        step:[NSStringFromClass(skin.class) stringByAppendingString:@" has no lines for a song without"] detail:skin.lyrics.enabled ? @"Lyrics enabled" : @"Lyrics dim"];
+            }
+            NSLog(@"[harness] retro checks: %lu of %lu right -- %@", (unsigned long)(self->_checks - self->_failures), (unsigned long)self->_checks, self->_failures ? @"FAIL" : @"PASS");
+        });
     });
 }
 

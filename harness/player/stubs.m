@@ -390,6 +390,10 @@ void SGRPlayerSkinUpdate(void) {}
 BOOL SGRPlayerSkinFits(void) { return YES; }
 void SGRPlayerSkinFollowStyle(void) {}
 
+// PlayerQuality.x: what `retro` has Spotify report.
+NSString *sgr_harnessQuality;
+NSString *SGRPlayerQualityNow(void) { return sgr_harnessQuality; }
+
 UIFont *SGRLookFont(UIFont *font) { return font; }
 
 // NowPlayingBar.x: what the mini player's rows say until they are set, as on an iPhone.
