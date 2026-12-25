@@ -1480,7 +1480,8 @@ Redesigned:
                   first row's cover gives on Home's palette call, fading to clear at the top of the results list, crossfading
                   as the query or a filter changes item 0 and kept while that row is scrolled off. The first result is
                   large there and on the page typed into (SearchTopCard.x), which takes the cover's color too: the cover at
-                  120 pt (an artist's round) read at 640 px, the title and the line under it beside it, under them a white Play
+                  120 pt (an artist's round) read at 640 px (while typing once the first result has stayed 0.4 s, since Spotify
+                  answers nearly every key, and not in Low Data Mode), the title and the line under it beside it, under them a white Play
                   button (Pause while it is what plays) with the row's ⋯ and add buttons on glass, their bottoms level with
                   the cover's, and a line across the page under it all. An artist's Follow, which only the results page's
                   rows have, is the circle of the artist's page, a check or a plus. A tap on the cover or the text is a tap on Spotify's row: a song starts, as

@@ -42,6 +42,7 @@ static const CGFloat kDots = 18;                          // the ⋯ on glass, a
 static const CGFloat kPlayWidth = 112, kPlayInset = 14;   // Play's least width, and its own margins
 static const CGFloat kTextGap = 8;                        // the line under the title to the buttons
 static const CGFloat kTallestRow = 70;                    // Spotify's row is 64
+static const NSTimeInterval kTypingRest = 0.4;            // the first result has stayed so long, and its sharp cover is fetched
 static const CGFloat kRowMargin = 16;                     // Spotify's margin inside the row
 // Spotify lists five suggestions at most over the results (9.1.78); no row after this one is looked at.
 static const NSInteger kLastRowLookedAt = 10;
@@ -248,6 +249,7 @@ static BOOL canPlay(NSString *uri) {
 @property (nonatomic, copy) NSString *coverCurve;
 @property (nonatomic, copy) NSArray *read;            // what the two lines were made from
 @property (nonatomic, copy) NSString *address;        // of the picture wanted in `large`
+@property (nonatomic) NSUInteger wanted;              // counts the pictures wanted: a later one ends the wait of the one before
 @property (nonatomic, weak) UIImage *tinted;          // the cover the page took its color from
 @property (nonatomic, strong) UIColor *color;
 @property (nonatomic) BOOL looksAgain;                // the row had no cover or column yet, and is laid out again
@@ -390,6 +392,11 @@ static BOOL canPlay(NSString *uri) {
     if (_followCircle.source) [_followCircle feedFrom:_followCircle.source];
 }
 
+// On the page typed into, where Spotify answers nearly every key.
+- (BOOL)typedInto {
+    return SGRSearchIsTypedList(_cell.superview);
+}
+
 // The result's address and picture, read from the row as it is now.
 - (NSArray<NSString *> *)result {
     UIView *element = elementIn(_cell.contentView);
@@ -488,21 +495,10 @@ static NSCache<NSString *, UIImage *> *largePictures(void) {
     return cache;
 }
 
-// The result's address for Play, and its sharp picture: from memory, else fetched, and dropped when the card has moved
-// on to another by then. A fetch that failed is not kept, and Spotify's picture stays.
-static void readResult(SGRSearchTopCard *card) {
-    if (card.address) return;
-    NSArray<NSString *> *result = [card result];
-    if (!result) return;
-    card.play.uri = result[0];
-    [card.play draw];
-    NSString *address = largeAddress(result[1]);
-    card.address = address ?: @"";
-    card.large.image = address ? [largePictures() objectForKey:address] : nil;
-    NSURL *url = address && !card.large.image ? [NSURL URLWithString:address] : nil;
-    if (!url) return;
+static void fetchLarge(SGRSearchTopCard *card, NSString *address, NSURL *url) {
     __weak SGRSearchTopCard *weakCard = card;
-    NSURLRequest *request = [NSURLRequest requestWithURL:url cachePolicy:NSURLRequestReturnCacheDataElseLoad timeoutInterval:20];
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url cachePolicy:NSURLRequestReturnCacheDataElseLoad timeoutInterval:20];
+    request.allowsConstrainedNetworkAccess = NO;   // Low Data Mode keeps Spotify's own picture
     [[NSURLSession.sharedSession dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
         NSInteger status = [response isKindOfClass:NSHTTPURLResponse.class] ? ((NSHTTPURLResponse *)response).statusCode : 0;
         UIImage *image = data.length && status == 200 ? [UIImage imageWithData:data] : nil;
@@ -517,6 +513,31 @@ static void readResult(SGRSearchTopCard *card) {
             if (strongCard && [strongCard.address isEqualToString:address]) strongCard.large.image = image;
         });
     }] resume];
+}
+
+// The result's address for Play, and its sharp picture: from memory, else fetched, once the typing rests, and dropped when
+// the card has moved on to another by then. A fetch that failed is not kept, and Spotify's picture stays.
+static void readResult(SGRSearchTopCard *card) {
+    if (card.address) return;
+    NSArray<NSString *> *result = [card result];
+    if (!result) return;
+    card.play.uri = result[0];
+    [card.play draw];
+    NSString *address = largeAddress(result[1]);
+    card.address = address ?: @"";
+    card.large.image = address ? [largePictures() objectForKey:address] : nil;
+    NSURL *url = address && !card.large.image ? [NSURL URLWithString:address] : nil;
+    if (!url) return;
+    NSUInteger wanted = ++card.wanted;
+    if (![card typedInto]) {
+        fetchLarge(card, address, url);
+        return;
+    }
+    __weak SGRSearchTopCard *weakCard = card;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kTypingRest * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        SGRSearchTopCard *strongCard = weakCard;
+        if (strongCard.wanted == wanted && [strongCard.address isEqualToString:address]) fetchLarge(strongCard, address, url);
+    });
 }
 
 // The page typed into takes its color from the cover, which often lands after the row is laid out.
