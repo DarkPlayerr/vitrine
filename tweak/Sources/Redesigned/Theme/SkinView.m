@@ -504,10 +504,13 @@ static NSString *songTrack(void) {
 }
 
 // Whether a sheet is over the style and dims it. One that does not, as Customize Player, is there for the style to be
-// watched above it.
+// watched above it. Spotify's own sheets say that they do not, and dim it themselves.
 - (BOOL)underSheet {
     UIViewController *top = SGTopController();
-    return top.viewIfLoaded && ![self isDescendantOfView:top.view] && !top.sheetPresentationController.largestUndimmedDetentIdentifier;
+    if (!top.viewIfLoaded || [self isDescendantOfView:top.view]) return NO;
+    UISheetPresentationController *sheet = top.sheetPresentationController;
+    BOOL theSystems = [NSBundle bundleForClass:sheet.class] == [NSBundle bundleForClass:UIView.class];
+    return !theSystems || !sheet.largestUndimmedDetentIdentifier;
 }
 
 - (void)updateMotion {
