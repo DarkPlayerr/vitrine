@@ -36,8 +36,8 @@ static void silverPill(CGContextRef context, CGRect r, CGFloat left, CGFloat rig
 }
 
 @implementation SGRSkinMedia11 {
-    SGRSkinButton *_minimize, *_maximize, *_arrow, *_back, *_header, *_display;
-    UIButton *_chooser;
+    SGRSkinButton *_minimize, *_maximize, *_arrow, *_back, *_forward, *_header, *_display;
+    UIButton *_chooser, *_playing;
     UIImageView *_large;
     UIView *_picked;
     UILabel *_marker;
@@ -69,6 +69,15 @@ static void silverPill(CGContextRef context, CGRect r, CGFloat left, CGFloat rig
     for (SGRSkinButton *button in @[self.close, self.more, self.previous, self.play, self.next, self.like, self.lyrics, self.device, self.queue]) [self bare:button];
     _minimize = [self spot:SGL(@"Minimize") tap:^(SGRSkinRetro *skin) { [skin fire:@"now-playing-minimize-button"]; }];
     _back = [self spot:SGL(@"Back") tap:^(SGRSkinRetro *skin) { [skin fire:@"now-playing-minimize-button"]; }];
+    _forward = [self spot:SGL(@"Next visualization") tap:^(SGRSkinRetro *skin) { [skin pickVisualization:skin.pick + 1]; }];
+    _playing = [self menu:SGL(@"Visualizer") items:^(SGRSkinRetro *skin) {
+        NSArray<NSString *> *names = @[@"Alchemy : Random", @"Bars and Waves : Bars", SGL(@"Artwork")];
+        NSMutableArray<UIMenuElement *> *items = [NSMutableArray array];
+        for (NSInteger i = 0; i < (NSInteger)names.count; i++) {
+            [items addObject:[skin item:names[(NSUInteger)i] on:i == skin.pick tap:^(SGRSkinRetro *s) { [s pickVisualization:i]; }]];
+        }
+        return (NSArray<UIMenuElement *> *)items;
+    }];
     _maximize = [self spot:SGL(@"Full screen") tap:^(SGRSkinRetro *skin) { [skin toggleMaximized]; }];
     _arrow = [self spot:SGL(@"Full screen") tap:^(SGRSkinRetro *skin) { [skin toggleMaximized]; }];
     _header = [self spot:SGL(@"Lyrics") tap:^(SGRSkinRetro *skin) { SGRPlayerToggleLyrics(); }];
@@ -105,11 +114,11 @@ static void silverPill(CGContextRef context, CGRect r, CGFloat left, CGFloat rig
         SGRBox(context, CGRectMake(5, 105 + t, 73, 40), 20, SGRHex(0x050812, 0.75));
         SGREdge(context, CGRectMake(5.5, 105.5 + t, 72, 39), 19.5, SGRHex(0x909cba, 1), 1);
         SGRGlossOrb(context, 25, 125 + t, 13, 0xa6dcff, 0x0a42a4);
-        SGRGlossOrb(context, 58, 125 + t, 13, 0xaab2c2, 0x454d60);
+        SGRGlossOrb(context, 58, 125 + t, 13, 0xa6dcff, 0x0a42a4);
         flat(context, CGRectMake(24, 123.5 + t, 10, 3), 0xffffff, 1);
         SGRTriangle(context, 23, 125 + t, 12, -1, white);
-        flat(context, CGRectMake(51, 123.5 + t, 10, 3), 0xd2d7e2, 1);
-        SGRTriangle(context, 62, 125 + t, 12, 1, SGRHex(0xd2d7e2, 1));
+        flat(context, CGRectMake(49, 123.5 + t, 10, 3), 0xffffff, 1);
+        SGRTriangle(context, 60, 125 + t, 12, 1, white);
         CGPathRef tab = SGRCorners(CGRectMake(88, 104 + t, 112, 46), 5, 5, 0, 0);
         SGRShade(context, tab, CGPointMake(0, 104 + t), CGPointMake(0, 150 + t), SGRStops({0, 0x7b9ade, 1}, {0.44, 0x3a62b8, 1}, {0.5, 0x0e2c74, 1}, {0.88, 0x1757c2, 1}, {1, 0x3fd0ff, 1}));
         SGRStroke(context, tab, SGRHex(0x080f26, 1), 1);
@@ -151,7 +160,7 @@ static void silverPill(CGContextRef context, CGRect r, CGFloat left, CGFloat rig
         CGContextSaveGState(context);
         CGContextTranslateCTM(context, 0, -l);
         // the two curves
-        NSString *sweep = @"M-2 840 H4 C34 840 42 922 84 922 H356 C398 922 406 840 436 840 H442";
+        NSString *sweep = @"M-2 840 H38 C68 840 76 922 118 922 H322 C364 922 372 840 402 840 H442";
         CGPathRef under = SGRPathMake([sweep stringByAppendingString:@" V1200 H-2 Z"]), line = SGRPathMake(sweep);
         SGRFill(context, under, SGRHex(0x000000, 0.35));
         SGRStroke(context, line, SGRHex(0x000000, 0.85), 3);
@@ -161,9 +170,9 @@ static void silverPill(CGContextRef context, CGRect r, CGFloat left, CGFloat rig
         CGContextRestoreGState(context);
         CGPathRelease(under);
         CGPathRelease(line);
-        SGRShadeBox(context, CGRectMake(60, 854, 320, 48), 24, SGRStops({0, 0x7887aa, 0.28}, {0.5, 0x0a0d18, 0.55}, {1, 0x000000, 0.6}));
-        SGREdge(context, CGRectMake(60.5, 854.5, 319, 47), 24, SGRHex(0x000000, 0.9), 1);
-        SGREdge(context, CGRectMake(61.5, 856, 317, 46), 23, SGRHex(0xa0b4e1, 0.3), 1);
+        SGRShadeBox(context, CGRectMake(94, 854, 252, 48), 24, SGRStops({0, 0x7887aa, 0.28}, {0.5, 0x0a0d18, 0.55}, {1, 0x000000, 0.6}));
+        SGREdge(context, CGRectMake(94.5, 854.5, 251, 47), 24, SGRHex(0x000000, 0.9), 1);
+        SGREdge(context, CGRectMake(95.5, 856, 249, 46), 23, SGRHex(0xa0b4e1, 0.3), 1);
         silverPill(context, CGRectMake(141, 863, 64, 30), 15, 4);
         silverPill(context, CGRectMake(235, 863, 64, 30), 4, 15);
         flat(context, CGRectMake(155, 872, 2.5, 12), 0xffffff, 1);
@@ -182,10 +191,9 @@ static void silverPill(CGContextRef context, CGRect r, CGFloat left, CGFloat rig
         SGRDot(context, 220, 878, 29, SGRHex(0x0d44a4, 1));
         CGContextRestoreGState(context);
         SGRGlossOrb(context, 220, 878, 29, 0x74d4ff, 0x052a78);
-        if (volume) {
-            SGRSpeakerGlyph(context, 309, 878, SGRHex(0xeef4ff, 1));
-        }
         CGContextRestoreGState(context);
+        // Under the bar, which has no room for it.
+        if (volume) SGRSpeakerGlyph(context, 150, 938 - l, SGRHex(0xeef4ff, 1));
     };
 }
 
@@ -197,7 +205,9 @@ static void silverPill(CGContextRef context, CGRect r, CGFloat left, CGFloat rig
     [self put:_maximize x:369 y:77 + t w:41 h:40];
     [self put:self.close x:410 y:77 + t w:40 h:40];
     _chooser.frame = [self x:8 y:62 + t w:240 h:36];
-    [self put:_back x:25 y:125 + t w:36 h:44];
+    [self put:_back x:25 y:125 + t w:33 h:44];
+    [self put:_forward x:58 y:125 + t w:33 h:44];
+    _playing.frame = [self x:88 y:104 + t w:112 h:46];
     [self put:self.lyrics x:249 y:125 + t w:62 h:44];
     [self put:self.queue x:311 y:125 + t w:62 h:44];
     [self put:self.device x:374 y:125 + t w:62 h:44];
@@ -214,6 +224,7 @@ static void silverPill(CGContextRef context, CGRect r, CGFloat left, CGFloat rig
     for (UIView *view in @[self.art, self.title, self.artist, self.like, _header]) view.hidden = max;
     for (UILabel *line in self.lines) line.alpha = max ? 0 : 1;
     [self put:_arrow x:414 y:max ? 165 + t : 580 - l w:36 h:30];
+    [self bringSubviewToFront:_arrow];   // over the display's own tap, or it cannot be left
     self.art.frame = [self x:23 y:583 - l w:86 h:86];
     self.title.text = self.songTitle;
     [self line:self.title font:SGRNarrowFont(15 * unit, YES) x:130 y:597 - l w:262];
@@ -236,12 +247,12 @@ static void silverPill(CGContextRef context, CGRect r, CGFloat left, CGFloat rig
     }];
     self.progress.lineWidth = 5 * unit;
 
-    [self put:self.shuffle x:86 y:878 - l w:31 h:34];
-    [self put:self.repeat x:117 y:878 - l w:31 h:34];
+    [self put:self.shuffle x:118 y:878 - l w:36 h:36];
+    [self put:self.repeat x:322 y:878 - l w:36 h:36];
     [self put:self.previous x:164 y:878 - l w:44 h:36];
     [self put:self.play x:220 y:878 - l w:66 h:66];
     [self put:self.next x:276 y:878 - l w:44 h:36];
-    [self placeVolume:CGRectMake(320, 857 - l, 54, 42)];
+    [self placeVolume:CGRectMake(164, 918 - l, 126, 40)];
 }
 
 - (void)showFaces {
@@ -257,12 +268,20 @@ static void silverPill(CGContextRef context, CGRect r, CGFloat left, CGFloat rig
     self.like.face = [self face:CGSizeMake(44, 40) draw:^(CGContextRef context) {
         SGRHeartGlyph(context, 22, 20, liked ? 13 : 12, SGRHex(liked ? 0xe3202c : 0x6f7b94, 1), liked);
     }];
-    self.shuffle.face = [self face:CGSizeMake(31, 34) draw:^(CGContextRef context) {
-        SGRShuffleGlyph(context, 15.5, 17, SGRHex(shuffling ? 0x5cbcff : 0xe4ecfc, 1));
-    }];
-    self.repeat.face = [self face:CGSizeMake(31, 34) draw:^(CGContextRef context) {
-        SGRRepeatGlyph(context, 15.5, 17, SGRHex(repeating ? 0x5cbcff : 0xe4ecfc, 1), one);
-    }];
+    // On, a button sits in a lit blue disc.
+    void (^mode)(SGRSkinButton *, BOOL, BOOL) = ^(SGRSkinButton *button, BOOL on, BOOL repeat) {
+        button.face = [self face:CGSizeMake(36, 36) draw:^(CGContextRef context) {
+            if (on) {
+                SGRBall(context, CGPointMake(18, 18), 16, CGPointMake(18, 26), 26, SGRHex(0x74d4ff, 1), SGRHex(0x0a3f98, 1));
+                SGREdge(context, CGRectMake(2.5, 2.5, 31, 31), 15.5, SGRHex(0xbfe6ff, 0.9), 1.2);
+            }
+            UIColor *ink = SGRHex(on ? 0xffffff : 0xc3cce0, 1);
+            if (repeat) SGRRepeatGlyph(context, 18, 18, ink, one);
+            else SGRShuffleGlyph(context, 18, 18, ink);
+        }];
+    };
+    mode(self.shuffle, shuffling, NO);
+    mode(self.repeat, repeating, YES);
 }
 
 - (void)showCover:(BOOL)animated {

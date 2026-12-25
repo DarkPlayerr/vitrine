@@ -34,6 +34,8 @@ static const CGFloat kVolumeShare = 0.6;
     _repeat = [self spot:SGL(@"Repeat") tap:^(SGRSkinRetro *skin) { [skin fire:kRepeatControl]; }];
 }
 
++ (Class)labelClass { return SGRSlidingLabel.class; }
+- (void)fitLines {}   // a long line scrolls (SGRSlidingLabel) at its own size
 - (BOOL)isLight { return NO; }
 - (void (^)(CGContextRef))page { return ^(CGContextRef context) {}; }
 - (void)showFaces {}
@@ -74,6 +76,15 @@ static const CGFloat kVolumeShare = 0.6;
 - (void)playerStateDidChange:(SPTPlayerState *)state {
     [super playerStateDidChange:state];
     if (self.window) [self readModes];
+}
+
+// A change of repeat is not among what -playerStateDidChange: is told of, so the reports are read too.
+- (void)playerStateDidReport:(SPTPlayerState *)state {
+    [super playerStateDidReport:state];
+    if (!self.window) return;
+    SPTPlayerOptions *options = SGPlayerState().options;
+    BOOL one = options.repeatingTrack;
+    if (options.shufflingContext != _shuffling || (one || options.repeatingContext) != _repeating || one != _repeatingOne) [self readModes];
 }
 
 // Shuffle and repeat are there where Spotify's own are, and under the switches that hide those.

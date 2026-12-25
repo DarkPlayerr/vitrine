@@ -52,6 +52,10 @@ void SGRWindowGlyphs(CGContextRef context, CGFloat top, BOOL maximized);
 // A picture of `size` page units at `unit` points each, `draw` in page units.
 UIImage *SGRArtImage(CGSize size, CGFloat unit, void (^draw)(CGContextRef context));
 
-// A label in pixel type where it can be; its font's size sets the dot, one eighth of it.
-@interface SGRPixelLabel : UILabel
+// A label whose text scrolls where it does not fit (SGMarqueeLabel), instead of shrinking or being cut.
+@interface SGRSlidingLabel : UILabel
+@end
+
+// The same in pixel type where it can be; its font's size sets the dot, one eighth of it.
+@interface SGRPixelLabel : SGRSlidingLabel
 @end

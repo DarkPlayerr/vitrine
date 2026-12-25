@@ -48,9 +48,10 @@ static void captionButton(CGContextRef context, CGFloat x, CGFloat y, BOOL red) 
     SGREdge(context, CGRectInset(r, 0.5, 0.5), 5, UIColor.whiteColor, 1.2);
 }
 
-static void paneIcon(CGContextRef context, CGFloat x, CGFloat y, int kind) {
+static void paneIcon(CGContextRef context, CGFloat x, CGFloat y, int kind, BOOL on) {
     CGRect r = CGRectMake(x - 9, y - 9, 18, 18);
-    SGRShadeBox(context, r, 2, SGRStops({0, 0x8d93a8, 1}, {1, 0x4b5068, 1}));
+    if (on) SGRShadeBox(context, r, 2, SGRStops({0, 0x9be0ff, 1}, {1, 0x1670d8, 1}));
+    else SGRShadeBox(context, r, 2, SGRStops({0, 0x8d93a8, 1}, {1, 0x4b5068, 1}));
     SGREdge(context, CGRectInset(r, 0.5, 0.5), 2, SGRHex(0xc9cddd, 1), 1);
     CGContextSetStrokeColorWithColor(context, UIColor.whiteColor.CGColor);
     CGContextSetLineWidth(context, 1);
@@ -84,19 +85,22 @@ static SGRNine measure(CGFloat top, CGFloat less, CGFloat height, BOOL max) {
     SGRNine m = {top, less, height};
     m.stageX = max ? 14 : 114;
     m.stageW = 430 - m.stageX;
-    m.visH = (max ? 444 : 384) - less - top;
-    m.bar = 204 + top + m.visH + 18;
+    m.visH = 402 - less - top;
+    m.bar = 190 + top + m.visH + 14;
     m.header = m.bar + 14;
     m.tab = 198 + top;
     m.step = MIN(63, ((624 - less) - m.tab - 40) / 6);
     return m;
 }
 
+static NSArray<NSString *> *visNames(void) {
+    return @[@"Ambience : Water", @"Battery : Spiral", @"Bars and Waves : Ocean", @"Bars and Waves : Bars"];
+}
+
 @implementation SGRSkinMedia9 {
-    SGRSkinButton *_minimize, *_maximize, *_restore, *_handle, *_pane, *_back, *_forward, *_full, *_list;
+    SGRSkinButton *_minimize, *_maximize, *_restore, *_pane, *_back, *_forward, *_full, *_list;
     SGRSkinButton *_tabQueue, *_rewind, *_onward, *_picture;
-    UIButton *_chooser, *_styles;
-    NSArray<UIButton *> *_menus;
+    UIButton *_chooser, *_styles, *_playing, *_extra;
 }
 
 - (void)build {
@@ -104,8 +108,7 @@ static SGRNine measure(CGFloat top, CGFloat less, CGFloat height, BOOL max) {
     UIColor *white = UIColor.whiteColor;
     self.title.textColor = white;
     self.artist.textColor = SGRHex(0xe4e8ff, 1);
-    self.elapsed.textColor = SGRHex(0x35e035, 1);
-    self.remaining.alpha = 0;
+    self.elapsed.textColor = self.remaining.textColor = SGRHex(0x7dff7d, 1);
     for (UILabel *line in self.lines) line.textColor = white;
     self.lines[1].textColor = SGRHex(0x7dff7d, 1);
 
@@ -114,7 +117,6 @@ static SGRNine measure(CGFloat top, CGFloat less, CGFloat height, BOOL max) {
     void (^toggle)(SGRSkinRetro *) = ^(SGRSkinRetro *skin) { [skin toggleMaximized]; };
     _maximize = [self spot:SGL(@"Full screen") tap:toggle];
     _restore = [self spot:SGL(@"Full screen") tap:toggle];
-    _handle = [self spot:SGL(@"Full screen") tap:toggle];
     _pane = [self spot:SGL(@"Full screen") tap:toggle];
     _full = [self spot:SGL(@"Full screen") tap:toggle];
     _back = [self spot:SGL(@"Previous visualization") tap:^(SGRSkinRetro *skin) { [skin pickVisualization:skin.pick - 1]; }];
@@ -128,7 +130,23 @@ static SGRNine measure(CGFloat top, CGFloat less, CGFloat height, BOOL max) {
     _onward = [self spot:SGL(@"Forward 10 seconds") tap:^(SGRSkinRetro *skin) { [skin seekBy:10]; }];
     _chooser = [self menu:SGL(@"Player style") items:^(SGRSkinRetro *skin) { return [skin styleItems]; }];
     _styles = [self menu:SGL(@"Player style") items:^(SGRSkinRetro *skin) { return [skin styleItems]; }];
-    _menus = [self menuBar];
+    _extra = [self menu:SGL(@"Visualizer") items:^(SGRSkinRetro *skin) {
+        NSMutableArray<UIMenuElement *> *items = [NSMutableArray array];
+        NSArray<NSString *> *names = visNames();
+        for (NSInteger i = 0; i < (NSInteger)names.count; i++) {
+            [items addObject:[skin item:names[(NSUInteger)i] on:i == skin.pick tap:^(SGRSkinRetro *s) { [s pickVisualization:i]; }]];
+        }
+        [items addObject:[skin item:SGL(@"Full screen") on:skin.maximized tap:^(SGRSkinRetro *s) { [s toggleMaximized]; }]];
+        return (NSArray<UIMenuElement *> *)items;
+    }];
+    _playing = [self menu:SGL(@"Visualizer") items:^(SGRSkinRetro *skin) {
+        NSMutableArray<UIMenuElement *> *items = [NSMutableArray array];
+        NSArray<NSString *> *names = visNames();
+        for (NSInteger i = 0; i < (NSInteger)names.count; i++) {
+            [items addObject:[skin item:names[(NSUInteger)i] on:i == skin.pick tap:^(SGRSkinRetro *s) { [s pickVisualization:i]; }]];
+        }
+        return (NSArray<UIMenuElement *> *)items;
+    }];
     [self addVolume:SGRHex(0x23bd23, 1) empty:SGRHex(0x98a7d2, 1)];
 
     SGRSkinProgress *progress = self.progress;
@@ -138,44 +156,13 @@ static SGRNine measure(CGFloat top, CGFloat less, CGFloat height, BOOL max) {
     [self visualizations:@[@(SGRVisWater), @(SGRVisVortex), @(SGRVisWaves), @(SGRVisBars)] key:@"spotifyglass.redesign.player.vis9"];
 }
 
-// File, View, Play, Tools and Help, each a menu of what the player can do.
-- (NSArray<UIButton *> *)menuBar {
-    UIButton *file = [self menu:SGL(@"File") items:^(SGRSkinRetro *skin) {
-        return @[[skin item:SGL(@"Add to Library") on:skin.liked tap:^(SGRSkinRetro *s) { [s fire:@"Components.UI.AddToButton"]; }],
-                 [skin item:SGL(@"Minimize") on:NO tap:^(SGRSkinRetro *s) { [s fire:@"now-playing-minimize-button"]; }]];
-    }];
-    UIButton *view = [self menu:SGL(@"View") items:^(SGRSkinRetro *skin) {
-        NSArray<NSString *> *names = @[@"Ambience : Water", @"Battery : Spiral", @"Bars and Waves : Ocean", @"Bars and Waves : Bars"];
-        NSMutableArray<UIMenuElement *> *items = [NSMutableArray array];
-        for (NSInteger i = 0; i < (NSInteger)names.count; i++) {
-            [items addObject:[skin item:names[(NSUInteger)i] on:i == skin.pick tap:^(SGRSkinRetro *s) { [s pickVisualization:i]; }]];
-        }
-        [items addObject:[skin item:SGL(@"Full screen") on:skin.maximized tap:^(SGRSkinRetro *s) { [s toggleMaximized]; }]];
-        return (NSArray<UIMenuElement *> *)items;
-    }];
-    UIButton *play = [self menu:SGL(@"Play") items:^(SGRSkinRetro *skin) {
-        return @[[skin item:SGL(@"Shuffle") on:skin.shuffling tap:^(SGRSkinRetro *s) { [s fire:@"Components.UI.ShuffleButton"]; }],
-                 [skin item:SGL(@"Repeat") on:skin.repeating tap:^(SGRSkinRetro *s) { [s fire:@"Nowplaying-RepeatButton"]; }]];
-    }];
-    UIButton *tools = [self menu:SGL(@"Tools") items:^(SGRSkinRetro *skin) {
-        return @[[skin item:SGL(@"Devices") on:NO tap:^(SGRSkinRetro *s) { [s fire:@"Components.ConnectButtonOutputSwitcher"]; }],
-                 [UIMenu menuWithTitle:SGL(@"Player style") children:[skin styleItems]]];
-    }];
-    UIButton *help = [self menu:SGL(@"Help") items:^(SGRSkinRetro *skin) {
-        UIAction *about = [skin item:[@"Vitrine Media Player " stringByAppendingString:@SG_VERSION] on:NO tap:^(SGRSkinRetro *s) {}];
-        about.attributes = UIMenuElementAttributesDisabled;
-        return @[about];
-    }];
-    return @[file, view, play, tools, help];
-}
-
 - (void (^)(CGContextRef))page {
     SGRNine m = measure(self.top, self.less, self.bounds.size.height / self.unit, self.maximized);
     BOOL max = self.maximized, volume = self.volume != nil;
     NSArray<NSString *> *menus = @[SGL(@"File"), SGL(@"View"), SGL(@"Play"), SGL(@"Tools"), SGL(@"Help")];
     NSString *nowPlaying = SGL(@"Now Playing");
     NSArray<NSString *> *tabs = @[nowPlaying, SGL(@"Lyrics"), SGL(@"Queue"), SGL(@"Devices"), SGL(@"Add to Library"), SGL(@"Skin Chooser")];
-    NSString *name = @[@"Ambience : Water", @"Battery : Spiral", @"Bars and Waves : Ocean", @"Bars and Waves : Bars"][(NSUInteger)self.pick];
+    NSString *name = visNames()[(NSUInteger)self.pick];
     return ^(CGContextRef context) {
         CGFloat t = m.top, l = m.less, x0 = m.stageX, w0 = m.stageW;
         UIColor *white = UIColor.whiteColor;
@@ -194,6 +181,7 @@ static SGRNine measure(CGFloat top, CGFloat less, CGFloat height, BOOL max) {
         flat(context, CGRectMake(0, 126 + t, 440, 2), 0xffffff, 1);
         CGFloat at[5] = {14, 56, 104, 150, 204}, wide[5] = {40, 46, 44, 52, 60};
         for (int i = 0; i < 5; i++) SGRText(menus[(NSUInteger)i], at[i], 113 + t, SGRNarrowFont(13, NO), UIColor.blackColor, -1, wide[i]);
+        for (int i = -1; i <= 1; i++) SGRDot(context, 408 + i * 7, 113 + t, 2.4, UIColor.blackColor);
         // what the skin floats on
         flat(context, CGRectMake(0, 128 + t, 440, m.height - 128 - t), 0xb4bbda, 1);
         SGRShadeBox(context, CGRectMake(0, 128 + t, 440, 24), 0, SGRStops({0, 0x56618a, 1}, {1, 0xb6bcda, 1}));
@@ -219,7 +207,8 @@ static SGRNine measure(CGFloat top, CGFloat less, CGFloat height, BOOL max) {
         // the light panel: an S into its top and, with the tabs, a curve back into the frame at its foot
         NSString *top = [NSString stringWithFormat:@"M10 %f Q10 %f 26 %f H90 C110 %f 108 %f 128 %f H434", 206 + t, 190 + t, 190 + t, 190 + t, 182 + t, 182 + t];
         NSString *panel = max ? [top stringByAppendingFormat:@" V%f H10 Z", 812 - l]
-            : [top stringByAppendingFormat:@" V%f H108 V%f C108 %f 78 %f 48 %f C22 %f 10 %f 10 %f Z", 812 - l, 702 - l, 668 - l, 668 - l, 658 - l, 650 - l, 644 - l, 624 - l];
+            : [top stringByAppendingFormat:@" V%f H10 V%f Q10 %f 26 %f H86 C100 %f 108 %f 108 %f V%f C108 %f 78 %f 48 %f C22 %f 10 %f 10 %f Z",
+                812 - l, 782 - l, 774 - l, 774 - l, 774 - l, 764 - l, 750 - l, 702 - l, 668 - l, 668 - l, 658 - l, 650 - l, 644 - l, 624 - l];
         CGPathRef light = SGRPathMake(panel);
         SGRShade(context, light, CGPointMake(10, 0), CGPointMake(112, 0), SGRStops({0, 0xffffff, 1}, {0.55, 0xe3e9f9, 1}, {1, 0xc5d2ee, 1}));
         CGPathRelease(light);
@@ -244,9 +233,6 @@ static SGRNine measure(CGFloat top, CGFloat less, CGFloat height, BOOL max) {
             }
             CGFloat chevrons = m.tab + 6 * m.step + 12;
             for (int i = 0; i < 2; i++) path(context, [NSString stringWithFormat:@"M45 %f L52 %f L59 %f", chevrons + i * 7, chevrons + 7 + i * 7, chevrons + i * 7], 0, kInk, 1, 3);
-            SGRBox(context, CGRectMake(102, 372 + t / 2 - l / 2, 9, 92), 4.5, SGRHex(0xe6ebfa, 1));
-            SGREdge(context, CGRectMake(102.5, 372.5 + t / 2 - l / 2, 8, 91), 4, SGRHex(0x8b99c6, 1), 1);
-            SGRText(@"›", 106.5, 417 + t / 2 - l / 2, SGRNarrowFont(13, YES), SGRHex(kInk, 1), 0, 0);
             path(context, [NSString stringWithFormat:@"M10 %f C36 %f 92 %f 104 %f", 660 - l, 678 - l, 672 - l, 706 - l], 0, 0xbed0ff, 0.75, 2);
         }
         // the stage
@@ -255,22 +241,21 @@ static SGRNine measure(CGFloat top, CGFloat less, CGFloat height, BOOL max) {
         SGRFill(context, stage, UIColor.blackColor);
         CGPathRelease(stage);
         SGRShadeBox(context, CGRectMake(x0, m.bar - 14, w0, 28), 0, SGRStops({0, 0x2a3054, 1}, {1, 0x1c2140, 1}));
-        paneIcon(context, x0 + 16, m.bar, 0);
+        paneIcon(context, x0 + 16, m.bar, 0, max);
         arrowKey(context, x0 + 38, m.bar, -1);
         arrowKey(context, x0 + 58, m.bar, 1);
         SGRText(name, x0 + 73, m.bar + 1, SGRNarrowFont(12, NO), white, -1, w0 - 140);
-        paneIcon(context, x0 + w0 - 40, m.bar, 1);
-        paneIcon(context, x0 + w0 - 16, m.bar, 2);
+        paneIcon(context, x0 + w0 - 40, m.bar, 1, max);
+        paneIcon(context, x0 + w0 - 16, m.bar, 2, NO);
         SGRShadeBox(context, CGRectMake(x0, m.header, w0, 72), 0, SGRStops({0, 0x6b7ccb, 1}, {1, 0x5a6ab6, 1}));
-        if (!max) {
-            flat(context, CGRectMake(x0, m.header + 72, w0, 2), 0x8793c6, 1);
-            flat(context, CGRectMake(x0, m.header + 74, w0, MAX(0, (752 - l) - m.header - 74)), 0x353f6b, 1);
-        }
-        SGRTriangle(context, x0 + 14, 763 - l, 8, 1, SGRHex(0x35e035, 1));
+        flat(context, CGRectMake(x0, m.header + 72, w0, 2), 0x8793c6, 1);
+        CGPathRef foot = SGRCorners(CGRectMake(x0, m.header + 74, w0, MAX(0, (776 - l) - m.header - 74)), 0, 0, 12, 12);
+        SGRFill(context, foot, SGRHex(0x353f6b, 1));
+        CGPathRelease(foot);
         // the grooves the seek handle and the volume run in
-        SGRShadeBox(context, CGRectMake(148, 792 - l, 246, 5), 2.5, SGRStops({0, 0x8391c0, 1}, {1, 0xf2f5ff, 1}));
+        SGRShadeBox(context, CGRectMake(48, 792 - l, 344, 5), 2.5, SGRStops({0, 0x8391c0, 1}, {1, 0xf2f5ff, 1}));
         for (int side = 0; side < 2; side++) {
-            CGFloat x = side ? 396 : 112, way = side ? 1 : -1;
+            CGFloat x = side ? 394 : 12, way = side ? 1 : -1;
             aquaPill(context, CGRectMake(x, 785 - l, 34, 18));
             SGRTriangle(context, x + 17 - 4 * way, 794 - l, 6.5, (int)way, SGRHex(kInk, 1));
             SGRTriangle(context, x + 17 + 4 * way, 794 - l, 6.5, (int)way, SGRHex(kInk, 1));
@@ -325,25 +310,23 @@ static SGRNine measure(CGFloat top, CGFloat less, CGFloat height, BOOL max) {
     [self put:_minimize x:327 y:80 + t w:38 h:40];
     [self put:_maximize x:368 y:80 + t w:38 h:40];
     [self put:self.close x:409 y:80 + t w:38 h:40];
-    for (int i = 0; i < 5; i++) {
-        CGFloat at[5] = {10, 50, 98, 144, 198}, wide[5] = {40, 46, 44, 52, 52};
-        _menus[(NSUInteger)i].frame = [self x:at[i] y:100 + t w:wide[i] h:28];
-    }
     _chooser.frame = [self x:8 y:62 + t w:240 h:38];
     [self put:_restore x:25 y:167 + t w:24 h:24];
     [self put:self.queue x:343 y:166 + t w:166 h:25];
-    for (SGRSkinButton *tab in @[self.lyrics, _tabQueue, self.device, self.like, self.more]) tab.hidden = max;
-    _styles.hidden = _handle.hidden = max;
+    for (SGRSkinButton *tab in @[self.lyrics, _tabQueue, self.device, self.like]) tab.hidden = max;
+    _styles.hidden = _playing.hidden = _extra.hidden = max;
+    _playing.frame = [self x:12 y:m.tab w:90 h:m.step];
     NSArray<UIView *> *tabs = @[self.lyrics, _tabQueue, self.device, self.like, _styles];
     for (NSUInteger i = 0; i < tabs.count; i++) {
         CGRect frame = [self x:12 y:m.tab + (i + 1) * m.step w:90 h:m.step];
         if ([tabs[i] isKindOfClass:UIButton.class]) tabs[i].frame = frame;
         else [self put:tabs[i] x:57 y:m.tab + (i + 1.5) * m.step w:90 h:m.step];
     }
-    [self put:self.more x:52 y:m.tab + 6 * m.step + 19 w:44 h:30];
-    [self put:_handle x:106 y:418 + t / 2 - l / 2 w:16 h:92];
+    _extra.frame = [self x:30 y:m.tab + 6 * m.step + 4 w:44 h:30];
+    // Spotify's song menu opens only for a touch near the corner its own ⋯ is in.
+    [self put:self.more x:408 y:113 + t w:44 h:28];
 
-    self.vis.frame = [self x:x0 y:204 + t w:w0 h:m.visH];
+    self.vis.frame = [self x:x0 y:190 + t w:w0 h:m.visH];
     _picture.frame = self.vis.frame;
     [self put:_pane x:x0 + 16 y:m.bar w:20 h:28];
     [self put:_back x:x0 + 38 y:m.bar w:20 h:28];
@@ -356,16 +339,17 @@ static SGRNine measure(CGFloat top, CGFloat less, CGFloat height, BOOL max) {
     self.title.text = self.songTitle;
     [self line:self.title font:title x:x0 + 10 y:m.header + 27 w:w0 - 88];
     [self line:self.artist font:artist x:x0 + 10 y:m.header + 47 w:w0 - 88];
-    for (UILabel *line in self.lines) line.alpha = max ? 0 : 1;
     CGFloat step = MIN(17, MAX(12, ((752 - l) - m.header - 80) / 3));
     [self lines:self.lines font:SGRNarrowFont(11.5 * unit, NO) x:x0 + 10 y:m.header + 74 + step * 0.7 step:step w:w0 - 20];
 
-    [self line:self.elapsed font:SGRNarrowFont(11 * unit, YES) x:x0 + w0 - 10 y:764 - l w:-70];
-    CGPoint chorus = CGPointMake((x0 + 80) * unit, (764 - l) * unit);
+    UIFont *times = SGRNarrowFont(11 * unit, YES);
+    [self line:self.elapsed font:times x:x0 + 10 y:764 - l w:70];
+    [self line:self.remaining font:times x:x0 + w0 - 10 y:764 - l w:-70];
+    CGPoint chorus = CGPointMake((x0 + w0 / 2) * unit, (764 - l) * unit);
     [self.chorus placeAt:chorus like:self.elapsed];
     self.chorus.reach = UIEdgeInsetsMake(10, 12, 10, 12);
 
-    [self progressX:148 y:794.5 - l w:246 knob:CGSizeMake(26, 19) draw:^(CGContextRef context) {
+    [self progressX:48 y:794.5 - l w:344 knob:CGSizeMake(26, 19) draw:^(CGContextRef context) {
         CGRect r = CGRectMake(0, 0, 26, 19);
         SGRShadeBox(context, r, 5, SGRStops({0, 0xffffff, 1}, {1, 0xcfe0ee, 1}));
         CGContextSaveGState(context);
@@ -378,8 +362,8 @@ static SGRNine measure(CGFloat top, CGFloat less, CGFloat height, BOOL max) {
         SGREdge(context, CGRectInset(r, 0.5, 0.5), 5, SGRHex(0x2d5a48, 1), 1);
     }];
     self.progress.lineWidth = 3 * unit;
-    [self put:_rewind x:129 y:794 - l w:34 h:28];
-    [self put:_onward x:413 y:794 - l w:34 h:28];
+    [self put:_rewind x:29 y:794 - l w:34 h:28];
+    [self put:_onward x:411 y:794 - l w:34 h:28];
 
     [self put:self.play x:48 y:856 - l w:64 h:64];
     [self put:self.previous x:107 y:860 - l w:40 h:44];

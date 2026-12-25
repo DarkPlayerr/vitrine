@@ -27,7 +27,9 @@ static const CGFloat SGRSkinPage = 440;
 + (Class)labelClass;                  // what `title`, the times and `lines` are made of
 - (void)showPlaying:(BOOL)playing;
 - (void)showTimes:(double)position;
+- (void)fitLines;
 - (void)playerStateDidChange:(SPTPlayerState *)state;
+- (void)playerStateDidReport:(SPTPlayerState *)state;
 @property (nonatomic, readonly) NSString *songTitle, *artistNames;
 @property (nonatomic, readonly) BOOL moves;   // what -setMoving: was last told
 - (void)build;

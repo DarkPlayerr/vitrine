@@ -1,4 +1,5 @@
 #import "SkinArt.h"
+#import "Settings/SGMarquee.h"
 
 UIColor *SGRHex(uint32_t rgb, CGFloat alpha) {
     return [UIColor colorWithRed:((rgb >> 16) & 0xff) / 255.0 green:((rgb >> 8) & 0xff) / 255.0 blue:(rgb & 0xff) / 255.0 alpha:alpha];
@@ -220,15 +221,74 @@ void SGRPixel(CGContextRef context, NSString *text, CGFloat x, CGFloat y, CGFloa
     }
 }
 
+@implementation SGRSlidingLabel {
+    SGMarqueeLabel *_run;   // there while the text does not fit
+    NSString *_running;     // what it was made for
+}
+
+- (CGFloat)textWidth { return [self.text sizeWithAttributes:@{NSFontAttributeName: self.font}].width; }
+- (void)fill:(SGMarqueeLabel *)run {
+    run.text = self.text;
+    run.font = self.font;
+    run.textColor = self.textColor;
+}
+
+// A new scroll for another text, type, color or room; none while the text fits, which the label then draws itself.
+- (void)slide {
+    CGSize size = self.bounds.size;
+    BOOL over = self.text.length && size.width > 0 && [self textWidth] > size.width + 0.5;
+    NSString *what = over ? [NSString stringWithFormat:@"%@|%@|%.2f|%@|%@", self.text, self.font.fontName, self.font.pointSize, self.textColor, NSStringFromCGSize(size)] : nil;
+    if (what == _running || [what isEqualToString:_running]) return;
+    _running = what;
+    [_run removeFromSuperview];
+    _run = nil;
+    if (over) {
+        _run = [[SGMarqueeLabel alloc] initWithFrame:self.bounds];
+        _run.userInteractionEnabled = NO;
+        _run.accessibilityElementsHidden = YES;   // this label says it
+        [self fill:_run];
+        [self addSubview:_run];
+    }
+    [self setNeedsDisplay];
+}
+
+- (void)setText:(NSString *)text { [super setText:text]; [self slide]; }
+- (void)setFont:(UIFont *)font { [super setFont:font]; [self slide]; }
+- (void)setTextColor:(UIColor *)color { [super setTextColor:color]; [self slide]; }
+- (void)layoutSubviews { [super layoutSubviews]; [self slide]; }
+- (void)drawTextInRect:(CGRect)rect { if (!_run) [super drawTextInRect:rect]; }
+@end
+
 @implementation SGRPixelLabel
+- (CGFloat)textWidth {
+    return SGRPixelCan(self.text) ? SGRPixelWidth(self.text, self.font.pointSize / 8) : [super textWidth];
+}
+
+// The pixel line goes in as one picture.
+- (void)fill:(SGMarqueeLabel *)run {
+    if (!SGRPixelCan(self.text)) {
+        [super fill:run];
+        return;
+    }
+    CGFloat dot = self.font.pointSize / 8;
+    NSString *text = self.text;
+    UIColor *color = self.textColor;
+    NSTextAttachment *picture = [NSTextAttachment new];
+    picture.image = SGRArtImage(CGSizeMake(ceil([self textWidth]) + 1, ceil(7 * dot)), 1, ^(CGContextRef context) {
+        SGRPixel(context, text, 0, 0, dot, color, -1);
+    });
+    picture.bounds = CGRectMake(0, 0, picture.image.size.width, picture.image.size.height);
+    run.attributedText = [NSAttributedString attributedStringWithAttachment:picture];
+}
+
 - (void)drawTextInRect:(CGRect)rect {
     NSString *text = self.text;
     if (!text.length) return;
-    if (!SGRPixelCan(text)) {
-        [super drawTextInRect:rect];
+    if (!SGRPixelCan(text) || [self textWidth] > self.bounds.size.width + 0.5) {
+        [super drawTextInRect:rect];   // which draws nothing while the text scrolls
         return;
     }
-    CGFloat dot = MIN(self.font.pointSize / 8, rect.size.width / MAX(1, SGRPixelWidth(text, 1)));
+    CGFloat dot = self.font.pointSize / 8;
     NSTextAlignment align = self.textAlignment;
     CGFloat x = align == NSTextAlignmentRight ? CGRectGetMaxX(rect) : align == NSTextAlignmentCenter ? CGRectGetMidX(rect) : CGRectGetMinX(rect);
     SGRPixel(UIGraphicsGetCurrentContext(), text, x, CGRectGetMidY(rect) - 3.5 * dot, dot, self.textColor,
