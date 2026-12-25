@@ -47,13 +47,16 @@ static char kHeaderKey, kCoverKey, kTitleKey, kParentKey, kMetaKey, kAddKey, kPl
 static char kHeroKey, kHeroHeightKey, kHeaderHeightKey, kInfoKey, kHeaderWatchedKey, kRetryKey;
 static char kExploreKey, kRowWatchedKey, kMoreKey, kPinnedMoreKey, kFollowKey, kBellKey, kSettingsKey;
 static char kPageURIKey, kDrawnHostKey, kLineRoomKey, kShowAskedKey, kShowCoverKey, kRoomWaitsKey;
-// From the bottom of Local Files' or a podcast's square cover to the title, as under an album's, and the longer way to it
-// with the cover across the page.
+// From the bottom of Local Files' square cover to the title, as under an album's, and the longer way to it on a podcast
+// and with the cover across the page.
 static const CGFloat kDrawnGap = 16, kDrawnAcrossGap = 24;
 // A pull uncovers the find field by moving the page this far.
 static const CGFloat kDrawnFindPull = 52;
-// Where the text goes by with a cover across the page.
+// A podcast's square is this far down, and so is where Local Files' text goes by with a cover across the page.
 static const CGFloat kDrawnTop = 68;
+// A podcast's field comes out over that square: a pull of this much uncovers it, and the square gives up this much of its
+// side to clear it (9.1.78, 2026-12-22).
+static const CGFloat kShowFindPull = 48, kShowFindClear = 52;
 // Spotify's column of rows sits this far down its header.
 static const CGFloat kDrawnColumnTop = 8;
 // Over how much of the scroll Local Files' title and buttons go before the bar.
@@ -767,9 +770,12 @@ static void applyHero(UIView *header, UIView *cover, CGFloat bottom, SGRWidePane
 // The page's list, and how far down the screen its content starts at rest. The list rests short of its top, with the find
 // row hidden above, so what pulls the cover is measured from here and not from the list's inset.
 @property (nonatomic, weak) UIScrollView *list;
-// A podcast's cover rather than Local Files'.
+// A podcast's or an audiobook's cover: always the square, as its artwork carries the name and the network's mark up to its
+// edges, and at the size and place Spotify's has, which leaves the first episodes on the screen.
 @property (nonatomic, readonly) BOOL show;
 - (instancetype)initForShow:(BOOL)show;
+// The page has a find row that a pull uncovers. An audiobook's has none.
+@property (nonatomic) BOOL findRow;
 @property (nonatomic) CGFloat restTop;
 // The title and the buttons, and how far into the scroll they are gone, where Spotify shows the name in the bar.
 @property (nonatomic, weak) UIView *info;
@@ -836,12 +842,15 @@ static NSString *const kOpaqueKey = @"spotifyglass.redesign.opaque";
     if (info && info.alpha != shown) info.alpha = shown;
 }
 
-// Where an album's is: still in the header, and down with a pull, at its size.
+// Where an album's is: still in the header, and down with a pull, at its size. A podcast's starts higher and makes way for
+// the find field.
 - (void)placeSquare {
     CGFloat width = self.bounds.size.width;
     if (width < 1) return;
-    CGFloat side = _disc ? SGRPlaylistSquareSide(width, self.window) : SGRSquareCoverSide(width);
-    CGRect square = CGRectMake((width - side) / 2, SGRSquareCoverTop(width) + self.stretch, side, side);
+    CGFloat pull = self.stretch, cleared = _show && _findRow ? kShowFindClear * MIN(1, pull / kShowFindPull) : 0;
+    CGFloat side = _show ? SGRSpotifyCoverSide(width) - cleared : _disc ? SGRPlaylistSquareSide(width, self.window) : SGRSquareCoverSide(width);
+    CGFloat top = _show ? kDrawnTop + cleared : SGRSquareCoverTop(width);
+    CGRect square = CGRectMake((width - side) / 2, top + pull, side, side);
     CGRect disc = _disc ? SGRDiscBeside(&square, width) : CGRectZero;
     [self drawSquare:square];
     if (!_disc) return;
@@ -871,7 +880,7 @@ static NSString *const kOpaqueKey = @"spotifyglass.redesign.opaque";
     _picture.contentMode = UIViewContentModeScaleAspectFill;
     _picture.clipsToBounds = YES;
     [self.content addSubview:_picture];
-    if (SGRFullBleedCovers()) return self;
+    if (!show && SGRFullBleedCovers()) return self;
     self.dissolves = NO;
     self.scrim.hidden = YES;
     _picture.layer.cornerRadius = SGRRadiusHeaderCover;
@@ -969,7 +978,7 @@ static CGFloat showRoom(UIView *header, UIStackView *column, SGRHeaderInfo *info
                         withHorizontalFittingPriority:UILayoutPriorityRequired verticalFittingPriority:UILayoutPriorityFittingSizeLevel].height - now;
     CGFloat room = round(wanted - own - 2 * kDrawnColumnTop);
     // `fitted`, an audiobook's: Spotify's concealed rows are taller than what is drawn over them, so the margin goes below
-    // 0 and Page Match follows the buttons, where it stood 60pt under them, 124 in full width (9.2.10, 2026-12-25).
+    // 0 and Page Match follows the buttons, where it stood 124pt under them (9.2.10, 2026-12-25).
     return fitted ? room : MAX(0, room);
 }
 
@@ -1060,8 +1069,9 @@ static void applyDrawnCover(UIView *header, SGRHeaderInfo *info, CGFloat bottom,
         return;
     }
     CGFloat width = across.size.width;
-    CGFloat under = (SGRFullBleedCovers() ? kDrawnTop + SGRSpotifyCoverSide(width) + kDrawnAcrossGap
-                                           : SGRSquareCoverTop(width) + (show ? SGRSquareCoverSide(width) : SGRPlaylistSquareSide(width, header.window)) + kDrawnGap) - inset;
+    BOOL square = !show && !SGRFullBleedCovers();
+    CGFloat under = (square ? SGRSquareCoverTop(width) + SGRPlaylistSquareSide(width, header.window) + kDrawnGap
+                            : kDrawnTop + SGRSpotifyCoverSide(width) + kDrawnAcrossGap) - inset;
     CGFloat room = sideways ? 0 : show ? showRoom(header, column, info, under, !hasFindRow(page)) : localFilesRoom(column, title, under);
     NSDirectionalEdgeInsets margins = column.directionalLayoutMargins;
     if (!column.layoutMarginsRelativeArrangement || fabs(margins.top - room) > 0.5) {
@@ -1096,6 +1106,7 @@ static void applyDrawnCover(UIView *header, SGRHeaderInfo *info, CGFloat bottom,
     setFrame(host, CGRectMake(across.origin.x, -inset, across.size.width, sideways ? SGRSidewaysHeaderHeight() : inset + bottom));
     hero.sidewaysFrame = SGRSidewaysCoverIn(header);
     hero.list = list;
+    hero.findRow = show && hasFindRow(page);
     hero.restTop = inset;
     hero.info = info;
     hero.infoGone = show ? 0 : header.bounds.size.height - list.safeAreaInsets.top + inset;

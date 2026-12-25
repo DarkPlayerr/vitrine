@@ -2506,7 +2506,6 @@ const char *const SGLanguage_nl[] = {
     "Adjust background", "Achtergrond aanpassen",
     "Adjust style", "Stijl aanpassen",
     "Album and playlist covers", "Hoezen van albums en playlists",
-    "Album, playlist and podcast covers", "Hoezen van albums, playlists en podcasts",
     "Also for the player and the lock screen", "Ook voor de speler en het toegangsscherm",
     "Also shows on Apple Watch (iOS 18) and in CarPlay (iOS 26).", "Verschijnt ook op Apple Watch (iOS 18) en in CarPlay (iOS 26).",
     "An AI you choose gets the words of your request", "Een AI die je kiest krijgt de woorden van je verzoek",

@@ -38,7 +38,7 @@ static NSInteger coverLook(void) {
 }
 
 static SGModRow *coverRow(void) {
-    SGModRow *row = SGPictureRow(@"Album, playlist and podcast covers", @[@"Square", @"Full width", @"CD cover", @"Vinyl"], ^NSInteger { return coverLook(); },
+    SGModRow *row = SGPictureRow(@"Album and playlist covers", @[@"Square", @"Full width", @"CD cover", @"Vinyl"], ^NSInteger { return coverLook(); },
                                  ^(NSInteger index) {
         BOOL disc = index >= 2, vinyl = index == 3, fullBleed = index == 1;
         if (SGHidden(SGRKeyDiscVinyl) != vinyl) SGSetEnabled(SGRKeyDiscVinyl, vinyl);
@@ -51,7 +51,7 @@ static SGModRow *coverRow(void) {
     row.pictureSize = CGSizeMake(72, 96);
     row.picturesLead = YES;
     row.subtitle = @"An animated cover still fills the top";
-    row.searchTerms = @[@"Cover", @"Full bleed covers", @"Album and playlist covers", @"CD cover", @"Vinyl"];   // its names before
+    row.searchTerms = @[@"Cover", @"Full bleed covers", @"CD cover", @"Vinyl"];   // its names before
     return row;
 }
 

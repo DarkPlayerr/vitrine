@@ -2506,7 +2506,6 @@ const char *const SGLanguage_ko[] = {
     "Adjust background", "배경 조절",
     "Adjust style", "스타일 조절",
     "Album and playlist covers", "앨범 및 플레이리스트 커버",
-    "Album, playlist and podcast covers", "앨범, 플레이리스트 및 팟캐스트 커버",
     "Also for the player and the lock screen", "플레이어와 잠금 화면에도 적용",
     "Also shows on Apple Watch (iOS 18) and in CarPlay (iOS 26).", "Apple Watch(iOS 18)와 CarPlay(iOS 26)에도 표시돼요.",
     "An AI you choose gets the words of your request", "직접 고른 AI에는 신청한 말이 전달돼요",
