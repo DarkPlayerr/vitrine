@@ -1724,6 +1724,20 @@ static UIView *withIdentifier(UIView *root, NSString *identifier) {
             BOOL apart = CGRectGetMaxY(skin.lines[0].frame) <= CGRectGetMidY(skin.lines[1].frame) && CGRectGetMaxY(skin.lines[1].frame) <= CGRectGetMidY(skin.lines[2].frame);
             [self expect:skin.lyrics.enabled && apart step:@"  the lines are apart and Lyrics can be pressed" detail:skin.lyrics.enabled ? @"enabled" : @"disabled"];
         }
+        // The song goes on with no sound of this phone's, so the visualizations draw for two seconds and then rest.
+        Method render = class_getInstanceMethod(NSClassFromString(@"SGRSkinVis"), NSSelectorFromString(@"render:"));
+        void (*draw)(id, SEL, int) = (void (*)(id, SEL, int))method_getImplementation(render);
+        __block NSUInteger drawn = 0;
+        method_setImplementation(render, imp_implementationWithBlock(^(id view, int warm) {
+            drawn++;
+            draw(view, NSSelectorFromString(@"render:"), warm);
+        }));
+        for (SGRSkinView *skin in skins) skin.showing = NO;
+        for (SGRSkinView *skin in skins) skin.showing = YES;
+        after(5, ^{
+            NSUInteger before = drawn;
+            after(3, ^{ [self expect:drawn == before step:@"no visualization draws without sound" detail:[NSString stringWithFormat:@"%lu frames in 3 seconds", (unsigned long)(drawn - before)]]; });
+        });
         after(12, ^{
             sgr_harnessQuality = nil;
             play(@"bare", 1000);
