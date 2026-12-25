@@ -1493,8 +1493,9 @@ Redesigned:
                   and Search on, the cover moves once when nobody has typed or scrolled for a second, if it shows an album or
                   a song of one
                   (SearchResultAlbum.swift). No other row does or is looked up: a list is scanned in seconds, and one that
-                  moves draws the eye from the best match. A taller row (an episode) and the pages of one filter keep
-                  Spotify's rows. While typing, Spotify's first suggestion that goes on from the text completes it in gray
+                  moves draws the eye from the best match. A playlist's row on the results page has a name
+                  of its own (PlaylistRowSearchComplex) and is large too. A taller row (an episode) and the pages of one
+                  filter keep Spotify's rows. While typing, Spotify's first suggestion that goes on from the text completes it in gray
                   after the caret, with an arrow that takes it, and the other suggestions are one row of glass pills in
                   place of a row each (SearchCompletion.x); a pill's tap is its row's. Left-to-right fields only for the
                   gray text. On an iPad the large result keeps to the column of the rows under it. The switches "Top result's color", "Top result card" and "Search completion" (on until

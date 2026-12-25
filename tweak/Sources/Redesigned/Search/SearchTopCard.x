@@ -11,8 +11,9 @@
 // the results page's with id=search.results, the typed page's under a view with id=AutocompleteSERPViewController. A row is
 // an Element_List.CollectionViewCell {402, 64} whose content view's class names EntityElementProps on the typed page, with
 // AutocompleteQuery in it for a suggestion, and MainSERPListContentStructure on the results page, whose headers and
-// carousels have it too. A result has an id=...RowSearch view, and in it one stack holds the 48x48 cover, the text's
-// column and the buttons.
+// carousels have it too. A result has an id=...RowSearch view (a playlist's on the results page is
+// Components.PlaylistRowSearchComplex, 9.1.90 and 9.2.10), and in it one stack holds the 48x48 cover, the text's column and
+// the buttons.
 // Tree (9.2.10, 2026-12-25): that stack is 48 tall, 16pt in from the row's edges. The cover is a 48pt picture at 3x, and
 // the result it is drawn from names a larger one (SearchResultAlbum.swift). The buttons are a sibling of the cover and
 // the text: ⋯ and add in one stack (Components.UI.ContextMenuButton, Components.UI.AddToButton), or Follow
@@ -67,7 +68,7 @@ BOOL SGRSearchIsTypedList(UIView *list) {
 
 // Spotify's row in a cell that shows a result, by its identifier; nil in a header's or a carousel's.
 static UIView *resultRow(UIView *content) {
-    return SGFirstView(content, ^BOOL(UIView *v) { return [v.accessibilityIdentifier hasSuffix:@"RowSearch"]; });
+    return SGFirstView(content, ^BOOL(UIView *v) { return [v.accessibilityIdentifier containsString:@"RowSearch"]; });
 }
 
 // The view Spotify draws the row in, which keeps the result it was drawn from.
@@ -793,6 +794,17 @@ static void takeOff(UICollectionViewCell *cell) {
 }
 
 %hook SGRSearchTopRowCell
+// What holds the add button can be narrower than its circle (34 pt round a playlist's on the results page), and the rest
+// of the circle would be a tap on the row.
+- (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
+    SGRSearchTopCard *card = objc_getAssociatedObject(self, &kCardKey);
+    UIButton *add = card.add;
+    if (!add || !SGShownUnder(add, (UIView *)self)) return %orig;
+    CGPoint middle = [add convertPoint:CGPointMake(CGRectGetMidX(add.bounds), CGRectGetMidY(add.bounds)) toView:(UIView *)self];
+    BOOL onCircle = hypot(point.x - middle.x, point.y - middle.y) <= kButtonSide / 2;
+    return %orig(onCircle ? middle : point, event);
+}
+
 - (UICollectionViewLayoutAttributes *)preferredLayoutAttributesFittingAttributes:(UICollectionViewLayoutAttributes *)attributes {
     UICollectionViewCell *cell = (UICollectionViewCell *)self;
     BOOL suggestion = SGRSearchIsSuggestionRow(cell);
