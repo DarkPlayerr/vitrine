@@ -160,7 +160,7 @@ static void silverPill(CGContextRef context, CGRect r, CGFloat left, CGFloat rig
         CGContextSaveGState(context);
         CGContextTranslateCTM(context, 0, -l);
         // the two curves, drawn out around the wider bar the volume needs
-        NSString *sweep = volume ? @"M-2 840 H0 C8 840 6 922 30 922 H410 C434 922 432 840 440 840 H442"
+        NSString *sweep = volume ? @"M-2 840 H14 C34 840 34 922 60 922 H380 C406 922 406 840 426 840 H442"
                                  : @"M-2 840 H38 C68 840 76 922 118 922 H322 C364 922 372 840 402 840 H442";
         CGPathRef under = SGRPathMake([sweep stringByAppendingString:@" V1200 H-2 Z"]), line = SGRPathMake(sweep);
         SGRFill(context, under, SGRHex(0x000000, 0.35));
@@ -171,7 +171,7 @@ static void silverPill(CGContextRef context, CGRect r, CGFloat left, CGFloat rig
         CGContextRestoreGState(context);
         CGPathRelease(under);
         CGPathRelease(line);
-        CGRect bar = volume ? CGRectMake(18, 854, 404, 48) : CGRectMake(94, 854, 252, 48);
+        CGRect bar = volume ? CGRectMake(46, 854, 348, 48) : CGRectMake(94, 854, 252, 48);
         SGRShadeBox(context, bar, 24, SGRStops({0, 0x7887aa, 0.28}, {0.5, 0x0a0d18, 0.55}, {1, 0x000000, 0.6}));
         SGREdge(context, CGRectInset(bar, 0.5, 0.5), 24, SGRHex(0x000000, 0.9), 1);
         SGREdge(context, CGRectMake(bar.origin.x + 1.5, 856, bar.size.width - 3, 46), 23, SGRHex(0xa0b4e1, 0.3), 1);
@@ -247,12 +247,12 @@ static void silverPill(CGContextRef context, CGRect r, CGFloat left, CGFloat rig
     }];
     self.progress.lineWidth = 5 * unit;
 
-    [self put:self.shuffle x:self.volume ? 57 : 118 y:878 - l w:36 h:36];
-    [self put:self.repeat x:self.volume ? 104 : 322 y:878 - l w:36 h:36];
+    [self put:self.shuffle x:self.volume ? 74 : 118 y:878 - l w:36 h:36];
+    [self put:self.repeat x:self.volume ? 114 : 322 y:878 - l w:36 h:36];
     [self put:self.previous x:164 y:878 - l w:44 h:36];
     [self put:self.play x:220 y:878 - l w:66 h:66];
     [self put:self.next x:276 y:878 - l w:44 h:36];
-    [self placeVolume:CGRectMake(314, 857 - l, 92, 42)];
+    [self placeVolume:CGRectMake(312.5, 857 - l, 67.5, 42)];
     [self volumeKnob:CGSizeMake(22, 22) draw:^(CGContextRef context) {
         SGRGlossOrb(context, 11, 11, 9, 0xe8f6ff, 0x2a78d8);
     }];
