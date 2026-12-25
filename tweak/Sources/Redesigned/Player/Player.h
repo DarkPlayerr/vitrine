@@ -136,6 +136,8 @@ void SGRPlayerSetCoverHidden(BOOL hidden);
 #pragma mark - the lyrics in the player (PlayerLyrics.x)
 
 BOOL SGRPlayerLyricsAvailable(void);
+// None yet, but they are being looked for: the button works, and the page says so until they are here.
+BOOL SGRPlayerLyricsComing(void);
 BOOL SGRPlayerLyricsOpen(void);
 // The listener touched the player: lyrics that the DJ's words put away do not come back with the song.
 void SGRPlayerLyricsStayAway(void);
@@ -293,6 +295,22 @@ void SGRPlayerShowRoute(SGRGlyphView *glyph);
 NSString *SGRPlayerRouteName(void);
 void SGRPlayerOpenConnect(void);
 extern NSNotificationName const SGRPlayerRouteDidChangeNotification;
+
+// Device name (PlayerDeviceName.m): that name under the device button of the upright player and of the player styles that
+// have one. Off until switched on; SGRPlayerDeviceNameChanged after the switch applies it at once.
+#define SGRKeyPlayerDeviceName @"spotifyglass.redesign.player.deviceName"
+void SGRPlayerDeviceNameChanged(void);
+// The name, hidden while the switch is off or the phone's own speaker plays. It keeps itself up to date, and a tap opens
+// the device picker. The text is at the top of its bounds, in the middle.
+@interface SGRDeviceName : UIControl
+@property (nonatomic) UIFont *font;
+@property (nonatomic) UIColor *textColor;
+- (void)refresh;
+@end
+// Under `glyph`, Connect's in the footer `row`, whose next glyph is `spacing` away. SGRPlayerDeviceNameIn is the one in
+// `row`, nil if none was ever shown.
+void SGRPlayerPlaceDeviceName(UIView *row, UIView *glyph, CGFloat spacing);
+SGRDeviceName *SGRPlayerDeviceNameIn(UIView *row);
 // The color of a lit control: the accent, or the cover's with Follow the cover (PlayerCoverAccent.x).
 UIColor *SGRPlayerLitColor(void);
 // The player's ⋯ menu on the landscape screen's own ⋯, whose touch up inside runs Spotify's, with the way back first

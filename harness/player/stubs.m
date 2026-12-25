@@ -136,7 +136,9 @@ NSArray<SGKaraokeLine *> *SGKaraokeLinesForTrack(NSString *trackID) { return sg_
 void SGKaraokeKeepLines(NSString *trackID, NSArray<SGKaraokeLine *> *lines) { sg_lines = lines; }
 void SGKaraokeRequestLyrics(NSString *trackID) {}
 NSNotificationName const SGKaraokeLinesKeptNotification = @"harness.karaokeLinesKept";
-BOOL SGKaraokeLooking(NSString *trackID) { return NO; }
+static BOOL sg_looking;   // the `late` scenario: the lines are still being looked for
+void SGRHarnessLooking(BOOL looking) { sg_looking = looking; }
+BOOL SGKaraokeLooking(NSString *trackID) { return sg_looking; }
 id SGKaraokePlayer(void) { return nil; }
 SPTPlayerTrack *SGKaraokeTrackFor(NSString *trackID) { return nil; }
 void SGKaraokeRememberTrack(SPTPlayerTrack *track, NSString *trackID) {}
@@ -371,7 +373,12 @@ void SGRDJPlayerMenuWatch(UIView *button) {}
 // Shared/LyricsPiP.
 void SGLyricsPiPWatch(UIView *lyrics) { NSLog(@"harness: the Picture in Picture window is told of the lyrics in %@", lyrics.window.class); }
 // SGRPlainCheck.x.
-BOOL SGRPlainCheckOn(void) { return NSProcessInfo.processInfo.environment[@"HARNESS_PLAIN"] != nil; }
+static BOOL starLook(void) { return NSProcessInfo.processInfo.environment[@"HARNESS_STAR"] != nil; }
+BOOL SGRPlainCheckOn(void) { return starLook() || NSProcessInfo.processInfo.environment[@"HARNESS_PLAIN"] != nil; }
+NSString *SGRSaveSymbol(BOOL saved) {
+    if (starLook()) return saved ? @"star.fill" : @"star";
+    return saved ? @"checkmark" : @"plus";
+}
 // ArtistBlock.m: the mock tracks have one artist each, which the landscape player reads from the track itself.
 NSString *const SGArtistName = @"name";
 NSArray<NSDictionary *> *SGArtistsOfTrack(id track) { return @[]; }

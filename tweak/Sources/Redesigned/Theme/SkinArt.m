@@ -261,6 +261,7 @@ void SGRPixel(CGContextRef context, NSString *text, CGFloat x, CGFloat y, CGFloa
 }
 
 - (void)setHeld:(BOOL)held { _held = held; _run.held = held; [self slide]; }
+- (void)scrollAgain { [_run scrollAgain]; }
 - (void)setText:(NSString *)text { [super setText:text]; [self slide]; }
 - (void)setFont:(UIFont *)font { [super setFont:font]; [self slide]; }
 - (void)setTextColor:(UIColor *)color { [super setTextColor:color]; [self slide]; }

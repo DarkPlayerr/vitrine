@@ -83,6 +83,14 @@ static const CGFloat kVolumeShare = 0.6;
     [self holdText];
 }
 
+// A long title rests after two turns, and the player opened again shows it once more.
+- (void)setShowing:(BOOL)showing {
+    BOOL opened = showing && !self.showing;
+    [super setShowing:showing];
+    if (!opened) return;
+    for (UIView *view in self.subviews) if ([view isKindOfClass:SGRSlidingLabel.class]) [(SGRSlidingLabel *)view scrollAgain];
+}
+
 // Long text stands still while nothing else moves, the song paused among the reasons.
 - (void)holdText {
     for (UIView *view in self.subviews) {

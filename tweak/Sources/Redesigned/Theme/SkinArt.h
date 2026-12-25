@@ -56,6 +56,7 @@ UIImage *SGRArtImage(CGSize size, CGFloat unit, void (^draw)(CGContextRef contex
 @interface SGRSlidingLabel : UILabel
 @property (nonatomic) BOOL hurried;   // a lyric line: it sets off almost at once
 @property (nonatomic) BOOL held;      // no new turn begins, as SGMarqueeLabel's
+- (void)scrollAgain;                  // from the start, as SGMarqueeLabel's
 @end
 
 // The same in pixel type where it can be; its font's size sets the dot, one eighth of it.
