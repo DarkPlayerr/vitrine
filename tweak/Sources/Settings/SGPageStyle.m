@@ -306,6 +306,11 @@ UIImageView *SGOutsideArrow(void) {
 
 static const CGFloat kValueMaxWidth = 170;
 
+BOOL SGValueTooWide(NSString *value, BOOL besideInfo) {
+    CGFloat room = kValueMaxWidth - (besideInfo ? 50 : 0);   // the ⓘ and its gap
+    return ceil([value sizeWithAttributes:@{NSFontAttributeName: SGTitleFont()}].width) > room;
+}
+
 UILabel *SGValueLabel(NSString *value) {
     UILabel *label = [UILabel new];
     label.font = SGTitleFont();
@@ -527,16 +532,17 @@ void SGEndWithValue(UITableViewCell *cell, NSString *value) {
     cell.accessoryView = SGChevronView();
 }
 
-UIButton *SGMenuButton(NSString *title, NSString *value, NSArray<UIMenuElement *> *items) {
+UIButton *SGMenuButton(NSString *title, NSString *value, BOOL besideInfo, NSArray<UIMenuElement *> *items) {
     UIButtonConfiguration *look = [UIButtonConfiguration plainButtonConfiguration];
-    NSString *shown = SGAccessibilityTextSize() ? nil : value;   // under the title instead
+    NSString *shown = SGAccessibilityTextSize() || SGValueTooWide(value, besideInfo) ? nil : value;   // under the title instead
     look.attributedTitle = shown ? [[NSAttributedString alloc] initWithString:shown attributes:@{NSFontAttributeName: SGTitleFont()}] : nil;
     look.titleLineBreakMode = NSLineBreakByTruncatingTail;
     look.image = [UIImage systemImageNamed:@"chevron.up.chevron.down" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:11 weight:UIImageSymbolWeightSemibold]];
     look.imagePlacement = NSDirectionalRectEdgeTrailing;
     look.imagePadding = 5;
     look.baseForegroundColor = SGGrey();
-    look.contentInsets = NSDirectionalEdgeInsetsMake(14, 12, 14, 0);
+    // With the value under the title the arrows are all there is to touch, so they keep about 44pt of width.
+    look.contentInsets = NSDirectionalEdgeInsetsMake(14, shown ? 12 : 32, 14, 0);
     UIButton *button = [UIButton buttonWithConfiguration:look primaryAction:nil];
     button.menu = [UIMenu menuWithChildren:items];
     button.showsMenuAsPrimaryAction = YES;
@@ -551,9 +557,9 @@ UIButton *SGMenuButton(NSString *title, NSString *value, NSArray<UIMenuElement *
 
 void SGEndWithMenu(UITableViewCell *cell, UIView *end, NSString *value) {
     cell.accessoryView = end;
-    if (!SGAccessibilityTextSize()) return;
+    if (!SGAccessibilityTextSize() && !SGValueTooWide(value, end != SGEndWithoutInfo(end))) return;
     UIListContentConfiguration *content = (UIListContentConfiguration *)cell.contentConfiguration;
-    content.secondaryText = value;
+    content.secondaryText = content.secondaryText.length ? [NSString stringWithFormat:@"%@\n%@", value, content.secondaryText] : value;
     cell.contentConfiguration = content;
 }
 

@@ -660,7 +660,7 @@ static NSInteger headRows(SGDSPEffect *e) { return e.key ? 1 : 0; }
                 if ((NSInteger)i == index) item.state = UIMenuElementStateOn;
                 [items addObject:item];
             }];
-            SGEndWithMenu(cell, SGMenuButton(SGL(row.title), SGL(name), items), SGL(name));
+            SGEndWithMenu(cell, SGMenuButton(SGL(row.title), SGL(name), NO, items), SGL(name));
             return cell;
         }
         case SGDSPRowPage:
