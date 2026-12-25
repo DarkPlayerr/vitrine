@@ -226,7 +226,7 @@ static BOOL canPlay(NSString *uri) {
 @property (nonatomic, strong) UILongPressGestureRecognizer *hold;
 @property (nonatomic, weak) UIView *more;                    // the row's ⋯
 @property (nonatomic, weak) UIButton *add;                   // the row's add button, on glass; it takes its circle's touches
-@property (nonatomic, weak) UIButton *named;                 // the add button, where VoiceOver has its name from the card
+@property (nonatomic, copy) NSString *addName;               // the name VoiceOver has for it from the card
 @property (nonatomic, weak) UIImageView *icon;               // ⋯'s own, hidden under the dots
 @property (nonatomic, strong) UIImageView *dots;
 @property (nonatomic, strong) NSHashTable<UIGestureRecognizer *> *stilled;   // the row's swipe
@@ -295,6 +295,19 @@ static BOOL canPlay(NSString *uri) {
     return self;
 }
 
+// Most rows' add button has no name, since VoiceOver does not get to it in Spotify's row. A name of Spotify's stays.
+- (void)nameAdd {
+    UIButton *add = _add;
+    if (!add || (add.accessibilityLabel && ![add.accessibilityLabel isEqualToString:_addName])) return;
+    _addName = add.isSelected ? SGL(@"Saved") : SGL(@"Add");
+    if (![add.accessibilityLabel isEqualToString:_addName]) add.accessibilityLabel = _addName;
+}
+
+- (void)unnameAdd {
+    if (_addName && [_add.accessibilityLabel isEqualToString:_addName]) _add.accessibilityLabel = nil;
+    _addName = nil;
+}
+
 // What VoiceOver goes through: the result, Play, Follow, add and ⋯. Nil before the card is laid out.
 - (NSArray *)elements {
     UICollectionViewCell *cell = _cell;
@@ -309,6 +322,7 @@ static BOOL canPlay(NSString *uri) {
     _element.row = row;
     // What is over the buttons, so that a finger on one of them finds the button.
     _element.accessibilityFrameInContainerSpace = CGRectMake(0, 0, cell.bounds.size.width, kCoverTop + kCardCover - kButtonSide - kTextGap / 2);
+    [self nameAdd];
     NSMutableArray *elements = [NSMutableArray arrayWithObject:_element];
     UIView *follow = _followHolder.superview ? _followCircle : _plainFollow;
     for (UIView *button in @[_play, follow ?: NSNull.null, _add ?: NSNull.null, _more ?: NSNull.null]) {
@@ -395,6 +409,11 @@ static BOOL canPlay(NSString *uri) {
 // On the page typed into, where Spotify answers nearly every key.
 - (BOOL)typedInto {
     return SGRSearchIsTypedList(_cell.superview);
+}
+
+// A cell put away for reuse keeps its card until it is used again.
+- (BOOL)onScreen {
+    return _cell.window && !_cell.hidden;
 }
 
 // The result's address and picture, read from the row as it is now.
@@ -536,7 +555,9 @@ static void readResult(SGRSearchTopCard *card) {
     __weak SGRSearchTopCard *weakCard = card;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kTypingRest * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         SGRSearchTopCard *strongCard = weakCard;
-        if (strongCard.wanted == wanted && [strongCard.address isEqualToString:address]) fetchLarge(strongCard, address, url);
+        if (strongCard.wanted != wanted || ![strongCard.address isEqualToString:address]) return;
+        if ([strongCard onScreen]) fetchLarge(strongCard, address, url);
+        else strongCard.address = nil;   // read again when it comes back
     });
 }
 
@@ -825,16 +846,11 @@ static void layoutCard(UICollectionViewCell *cell, SGRSearchTopCard *card) {
     whiteDots(card, more);
     card.more = more;
     UIButton *plus = [add isKindOfClass:UIButton.class] ? (UIButton *)add : nil;
+    if (card.add != plus) [card unnameAdd];
     if (card.add && card.add != plus) SGRPlainCheckOnGlass(card.add, NO);
     card.add = plus;
     if (plus) SGRPlainCheckOnGlass(plus, YES);
-    // Most rows' button has no name, since VoiceOver does not get to it in Spotify's row.
-    if (card.named != plus) card.named.accessibilityLabel = nil;
-    if (card.named != plus) card.named = nil;
-    if (plus && !plus.accessibilityLabel) {
-        plus.accessibilityLabel = SGL(@"Add");
-        card.named = plus;
-    }
+    [card nameAdd];
     for (UIView *view in card.moved.allObjects) if (![moving containsObject:view]) view.transform = CGAffineTransformIdentity;
 
     SGRRestingCoverNote(cell, NO, ^UIImageView *(UIView *view) {
@@ -856,7 +872,7 @@ static void takeOff(UICollectionViewCell *cell) {
     [card.dots removeFromSuperview];
     card.icon.alpha = 1;
     if (card.add) SGRPlainCheckOnGlass(card.add, NO);
-    card.named.accessibilityLabel = nil;
+    [card unnameAdd];
     [card.followHolder removeFromSuperview];
     card.follow.alpha = 1;
     for (UIView *view in card.moved.allObjects) view.transform = CGAffineTransformIdentity;

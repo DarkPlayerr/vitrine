@@ -16,19 +16,11 @@ static const CGFloat kRowCover = 48;
 static char kCoverKey, kLookKey;
 static Class sListClass;
 
-// NO when the cell has no cover of that side, or none sized yet. `other` says whether it has a picture of another shape,
-// an episode's, and so is laid out and will get no cover.
-static BOOL roundCover(UIView *cell, CGFloat side, CGFloat radius, BOOL *other) {
-    __block BOOL seen = NO;
+// NO when the cell has no cover of that side, or none sized yet.
+static BOOL roundCover(UIView *cell, CGFloat side, CGFloat radius) {
     UIView *cover = SGFindRemembered(cell, &kCoverKey, ^BOOL(UIView *v) {
-        if (!v.clipsToBounds) return NO;
-        CGSize size = v.bounds.size;
-        if (fabs(size.height - side) >= 0.5) return NO;
-        if (fabs(size.width - side) < 0.5) return YES;
-        if (size.width > side && size.width <= 2 * side) seen = YES;
-        return NO;
+        return v.clipsToBounds && fabs(v.bounds.size.width - side) < 0.5 && fabs(v.bounds.size.height - side) < 0.5;
     });
-    if (other) *other = seen;
     if (!cover) return NO;
     if (!CGAffineTransformIsIdentity(cover.transform)) return YES;   // the first result's, drawn large
     CALayer *layer = cover.layer;
@@ -39,10 +31,12 @@ static BOOL roundCover(UIView *cell, CGFloat side, CGFloat radius, BOOL *other) 
 }
 
 // A cell in which no cover was found, a heading's or an episode's (its picture is wider) or one not laid out yet: looked at
-// again a few times, one look at a time, then left alone. A layout pass looks only when the cell has another size or was
-// reused, since these passes come while the list scrolls.
+// again a few times, one look at a time. A layout pass of the same size and use looks once a second at most, since these
+// passes come while the list scrolls.
+static const CFTimeInterval kLookEvery = 1;
 @interface SGRCoverLook : NSObject
 @property (nonatomic) CGSize size;
+@property (nonatomic) CFTimeInterval at;
 @end
 @implementation SGRCoverLook
 @end
@@ -55,8 +49,7 @@ static void lookAgain(UIView *cell, SGRCoverLook *look, NSUInteger times, CGFloa
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(wait * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         UIView *strongCell = weakCell;
         if (!strongCell || objc_getAssociatedObject(strongCell, &kLookKey) != look) return;
-        // Off screen, or a cover: the next layout pass looks for itself.
-        if (!strongCell.window || roundCover(strongCell, side, radius, NULL)) objc_setAssociatedObject(strongCell, &kLookKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        if (strongCell.window && roundCover(strongCell, side, radius)) objc_setAssociatedObject(strongCell, &kLookKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         else lookAgain(strongCell, look, times + 1, side, radius);
     });
 }
@@ -70,14 +63,21 @@ static void lookAgain(UIView *cell, SGRCoverLook *look, NSUInteger times, CGFloa
     if (!card && ![cell.superview isKindOfClass:sListClass]) return;
     CGFloat side = card ? cell.bounds.size.width : kRowCover, radius = card ? SGRRadiusCover : SGRRadiusThumb;
     SGRCoverLook *look = objc_getAssociatedObject(cell, &kLookKey);
-    if (look && CGSizeEqualToSize(look.size, cell.bounds.size)) return;
-    BOOL other = NO, found = roundCover(cell, side, radius, &other);
-    if (found && !look) return;
-    look = found ? nil : [SGRCoverLook new];
-    look.size = cell.bounds.size;
-    objc_setAssociatedObject(cell, &kLookKey, look, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    CFTimeInterval now = CACurrentMediaTime();
+    BOOL same = look && CGSizeEqualToSize(look.size, cell.bounds.size);
+    if (same && now - look.at < kLookEvery) return;
+    if (roundCover(cell, side, radius)) {
+        if (look) objc_setAssociatedObject(cell, &kLookKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        return;
+    }
+    if (!same) {
+        look = [SGRCoverLook new];
+        look.size = cell.bounds.size;
+        objc_setAssociatedObject(cell, &kLookKey, look, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    look.at = now;
     // An album's row is sized after the cell's first pass, and the cell is laid out no more.
-    if (look && !other) lookAgain(cell, look, 0, side, radius);
+    if (!same) lookAgain(cell, look, 0, side, radius);
 }
 
 - (void)prepareForReuse {
