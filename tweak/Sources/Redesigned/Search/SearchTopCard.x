@@ -1,11 +1,11 @@
 // Search redesign: the first result, on the page typed into and on the results page, large: its cover at 120pt, its
 // title and the line under it beside it, under them a Play button with the row's ⋯ and add buttons on glass, or an
 // artist's Follow as the circle their page has, and a line across the page under it all. A tap on the cover or the text
-// opens a page: a song's is SongDNA (its own address and ":dna"), anything else the one its row opens. A press held on a
-// result with a ⋯ opens its menu. Spotify's own row stays and does the rest (its buttons, VoiceOver, and for Play its tap): its
-// cell grows, its cover is scaled up and its buttons are moved, by transforms, and its two lines of text are drawn larger
-// in the place of its own. Its swipe to the queue is off, and its ⋯ lights no card behind it. The page typed into takes
-// the cover's color (SearchResultColor.x washes the results page itself). Off with the switch (read at launch).
+// is a tap on Spotify's row: a song starts, anything else opens its page. A press held on a result with a ⋯ opens its
+// menu. Spotify's own row stays and does the rest (its buttons, VoiceOver, and for Play its tap): its cell grows, its
+// cover is scaled up and its buttons are moved, by transforms, and its two lines of text are drawn larger in the place
+// of its own. Its swipe to the queue is off, and its ⋯ lights no card behind it. The page typed into takes the cover's
+// color (SearchResultColor.x washes the results page itself). Off with the switch (read at launch).
 //
 // Tree (9.1.78, typing and results recorded 2026-12-21): both pages list in a Search_FeatureImpl.TouchCancellingCollectionView,
 // the results page's with id=search.results, the typed page's under a view with id=AutocompleteSERPViewController. A row is
@@ -29,7 +29,6 @@
 #import "Settings/SGModPage.h"
 #import "Shared/Player/PlayerState.h"
 #import "Shared/Player/SGPlace.h"
-#import "Shared/Navigation/Links.h"
 #import "Search.h"
 
 static const CGFloat kCover = 48, kCardCover = 120;       // Spotify's cover, and the card's
@@ -192,7 +191,6 @@ static BOOL canPlay(NSString *uri) {
     return parts.count > 2 && [@[@"track", @"album", @"artist", @"playlist", @"show", @"episode"] containsObject:parts[parts.count - 2]];
 }
 
-static SGRRestingCover *albumOf(UICollectionViewCell *cell);
 
 // The card of one cell. Kept on the cell while it is the first result.
 @interface SGRSearchTopCard : NSObject <UIGestureRecognizerDelegate>
@@ -273,30 +271,15 @@ static SGRRestingCover *albumOf(UICollectionViewCell *cell);
     if (cell) SGRActivate(cell.contentView);
 }
 
-// A tap on the card but for its buttons. A song's row would play it, so its page is opened instead: SongDNA, or its album
-// on a Spotify with none. An episode has a page of its own.
-- (void)open {
-    UICollectionViewCell *cell = _cell;
-    NSString *uri = [self result].firstObject ?: _play.uri;
-    if (!cell || !isSong(uri)) {
-        [self fireRow];
-        return;
-    }
-    NSURL *page = [NSURL URLWithString:[uri hasPrefix:@"spotify:track:"] ? [uri stringByAppendingString:@":dna"] : uri];
-    if (SGSpotifyURIRoute(page, NULL) == SGLinkRouteNone) page = [NSURL URLWithString:albumOf(cell).link ?: @""];
-    [cell.window endEditing:YES];
-    if (!SGOpenSpotifyURI(page)) SGLog(@"search: the top result's page did not open");
-}
-
 // The row's control. It takes a touch first and dims, and when a press held is taken from it it stays dimmed (9.2.10,
 // simulator), so the card undims it.
 - (UIControl *)row {
     return (UIControl *)SGFirstView(_cell.contentView, ^BOOL(UIView *v) { return [v isKindOfClass:UIControl.class]; });
 }
 
+// The row is shorter than the card: a tap over or under it is a tap on it.
 - (void)tapped:(UITapGestureRecognizer *)tap {
-    [self row].highlighted = NO;
-    [self open];
+    [self fireRow];
 }
 
 // A press held on the card opens the row's menu, as ⋯ does, and takes the touch from the row, which would play a song
@@ -320,15 +303,14 @@ static SGRRestingCover *albumOf(UICollectionViewCell *cell);
     SGRActivate(more);
 }
 
-// The buttons' taps are theirs. On the row, anything but a song is left to Spotify's tap, which notes it as a recent
-// search.
+// The buttons' taps are theirs. What lands on the row is Spotify's, but for a press held on a song, which is for its menu.
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)recognizer shouldReceiveTouch:(UITouch *)touch {
     UICollectionViewCell *cell = _cell;
     UIView *content = cell.contentView, *row = [self row];
     for (UIView *v = touch.view; v && v != cell; v = v.superview) {
         if (v != row && [v isKindOfClass:UIControl.class]) return NO;
     }
-    return ![touch.view isDescendantOfView:content] || isSong(_play.uri);
+    return ![touch.view isDescendantOfView:content] || (recognizer == _hold && isSong(_play.uri));
 }
 
 // A circle for each artist: one kept on would show the last artist's state until the new one's is in.
