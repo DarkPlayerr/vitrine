@@ -957,7 +957,7 @@ static CGFloat localFilesRoom(UIStackView *column, UIView *title, CGFloat under)
 
 // A podcast's: Spotify's column stands beside its cover, taller than the redesign's text, so the header is as tall as the
 // text under the square and not as the column, and the text starts under the square.
-static CGFloat showRoom(UIView *header, UIStackView *column, SGRHeaderInfo *info, CGFloat under) {
+static CGFloat showRoom(UIView *header, UIStackView *column, SGRHeaderInfo *info, CGFloat under, BOOL fitted) {
     info.pinnedTop = under;
     CGFloat width = header.bounds.size.width, now = column.layoutMarginsRelativeArrangement ? column.directionalLayoutMargins.top : 0;
     CGFloat wanted = under + [info contentHeightForWidth:SGRHeaderRoom(header).size.width] + SGRHeaderInfoBottom;
@@ -965,7 +965,10 @@ static CGFloat showRoom(UIView *header, UIStackView *column, SGRHeaderInfo *info
     // Asked of Auto Layout: the header on screen can still be the one from before the last change of the margin.
     CGFloat own = [column systemLayoutSizeFittingSize:CGSizeMake(width, UILayoutFittingCompressedSize.height)
                         withHorizontalFittingPriority:UILayoutPriorityRequired verticalFittingPriority:UILayoutPriorityFittingSizeLevel].height - now;
-    return MAX(0, round(wanted - own - 2 * kDrawnColumnTop));
+    CGFloat room = round(wanted - own - 2 * kDrawnColumnTop);
+    // `fitted`, an audiobook's: Spotify's concealed rows are taller than what is drawn over them, so the margin goes below
+    // 0 and Page Match follows the buttons, where it stood 60pt under them, 124 in full width (9.2.10, 2026-12-25).
+    return fitted ? room : MAX(0, room);
 }
 
 // Spotify's own column of rows in the header, the outermost of its stacks.
@@ -983,12 +986,19 @@ static UIScrollView *listAbove(UIView *header) {
     return (UIScrollView *)v;
 }
 
+// A podcast's page has the find row over its header. An audiobook's, on the same page controller under the same kind of
+// URI, has none and rests at its top: taken for a podcast's, its cover stood 52pt low (9.2.10, 2026-12-25).
+static BOOL hasFindRow(UIView *page) {
+    static char kFindKey;
+    return SGRFindByIdentifier(page, @"Components.Header.UI.Toolbar.SearchField", &kFindKey) != nil;
+}
+
 // How far down the screen the header starts with the page at rest. An album's starts at its top; a podcast's and Local
 // Files' under the bar, with the find row hidden above (applyDrawnCover). An iPhone Duo has no bar at the top: there a podcast
 // rests 14pt down with the find row in view (9.2.10, 2026-12-24). 0 before the page has its insets.
 static CGFloat aboveHeader(UIScrollView *list, UIView *page) {
     CGFloat top = list.contentInset.top;
-    if (SGRAlbumIsShow(page)) return round(top > kDrawnFindPull ? top - kDrawnFindPull : top);
+    if (SGRAlbumIsShow(page)) return round(hasFindRow(page) && top > kDrawnFindPull ? top - kDrawnFindPull : top);
     return SGRAlbumIsLocalFiles(page) ? round(list.safeAreaInsets.top - kDrawnFindPull) : 0;
 }
 
@@ -1044,7 +1054,7 @@ static void applyDrawnCover(UIView *header, SGRHeaderInfo *info, CGFloat bottom,
     CGFloat width = across.size.width;
     CGFloat under = (SGRFullBleedCovers() ? kDrawnTop + SGRSpotifyCoverSide(width) + kDrawnAcrossGap
                                            : SGRSquareCoverTop(width) + (show ? SGRSquareCoverSide(width) : SGRPlaylistSquareSide(width, header.window)) + kDrawnGap) - inset;
-    CGFloat room = sideways ? 0 : show ? showRoom(header, column, info, under) : localFilesRoom(column, title, under);
+    CGFloat room = sideways ? 0 : show ? showRoom(header, column, info, under, !hasFindRow(page)) : localFilesRoom(column, title, under);
     NSDirectionalEdgeInsets margins = column.directionalLayoutMargins;
     if (!column.layoutMarginsRelativeArrangement || fabs(margins.top - room) > 0.5) {
         // The column ignored its margins until now, so its sides are to have none.
@@ -1072,6 +1082,9 @@ static void applyDrawnCover(UIView *header, SGRHeaderInfo *info, CGFloat bottom,
     }
     if (host.superview != header) [header insertSubview:host atIndex:0];
     else if (header.subviews.firstObject != host) [header sendSubviewToBack:host];
+    // A show's picture ends by where its title is put. Measured back from the header's height, as `bottom` is, an
+    // audiobook's ran behind the buttons, by the rows it has under them (9.2.10, 2026-12-25).
+    if (show) bottom = under + SGRHeaderInfoTitleRise;
     setFrame(host, CGRectMake(across.origin.x, -inset, across.size.width, sideways ? SGRSidewaysHeaderHeight() : inset + bottom));
     hero.sidewaysFrame = SGRSidewaysCoverIn(header);
     hero.list = list;
@@ -1329,6 +1342,8 @@ static SGRHeaderInfo *applyInfo(UIView *header, UIView *page, SGRWidePane *pane,
     BOOL sideways = SGRSideways(header);
     info.leading = sideways || pane;
     info.fillsRow = pane != nil;
+    // An episode and an audiobook have no shuffle, so their buttons are centered without its place.
+    info.unshuffled = [pageURI(page) hasPrefix:@"spotify:episode:"] || (SGRAlbumIsShow(page) && !hasFindRow(page));
     if (!pane) setFrame(info, sideways ? CGRectOffset(SGRHeaderRoom(header), 0, -aboveHeader(listAbove(header), page)) : SGRHeaderRoom(header));
     if (info.leading) info.pinnedTop = info.aboutRoom = 0;
 
