@@ -237,7 +237,8 @@ void SGRPixel(CGContextRef context, NSString *text, CGFloat x, CGFloat y, CGFloa
 // A new scroll for another text, type, color or room; none while the text fits, which the label then draws itself.
 - (void)slide {
     CGSize size = self.bounds.size;
-    BOOL over = self.text.length && size.width > 0 && [self textWidth] > size.width + 0.5;
+    // A clear label is there for VoiceOver alone, and a scroll no one sees costs as much as another.
+    BOOL over = self.text.length && size.width > 0 && CGColorGetAlpha(self.textColor.CGColor) > 0 && [self textWidth] > size.width + 0.5;
     NSString *what = over ? [NSString stringWithFormat:@"%@|%@|%.2f|%@|%@", self.text, self.font.fontName, self.font.pointSize, self.textColor, NSStringFromCGSize(size)] : nil;
     if (what == _running || [what isEqualToString:_running]) return;
     _running = what;

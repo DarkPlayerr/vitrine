@@ -1,6 +1,7 @@
 // The visualizations of the three retro player styles, drawn from what Spotify plays (Player/SGRSpectrum.h). The GPU
 // draws each frame into a small picture (Metal), 30 a second while the style is moving; held
-// still, the view keeps its last frame and reads no sound. Main thread only.
+// still, the view keeps its last frame and reads no sound; moving with none to draw (the song plays on another device),
+// it keeps the frame too and looks for sound a few times a second. Main thread only.
 #import <UIKit/UIKit.h>
 
 typedef NS_ENUM(NSInteger, SGRVisKind) {

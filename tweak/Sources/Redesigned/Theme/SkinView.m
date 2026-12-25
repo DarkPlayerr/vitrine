@@ -360,11 +360,13 @@ static NSString *clockText(double seconds) {
     return _showing && self.window && UIApplication.sharedApplication.applicationState != UIApplicationStateBackground && !SGRCoveredByWindow(self);
 }
 
-// Once a second, as the position passes a whole one: the times change then and the line moves by a point or two.
+// Once a second, as the position passes a whole one: the times change then and the line moves by a point or two. A sheet
+// that came over the player or left it is noticed here too, as nothing reports one.
 - (void)tick {
     [_clock invalidate];
     _clock = nil;
     if (!self.clockRuns) return;
+    [self updateMotion];
     SPTPlayerState *state = SGPlayerVoiceShown(SGPlayerState());
     double position = state.position, duration = state.duration;
     if (!_progress.tracking) {
@@ -483,7 +485,7 @@ static NSString *songTrack(void) {
     NSProcessInfo *phone = NSProcessInfo.processInfo;
     BOOL moves = _showing && self.window && self.isPlaying && UIApplication.sharedApplication.applicationState == UIApplicationStateActive
               && !SGRPlayerIsTransitioning() && !SGRReduceMotion() && !phone.lowPowerModeEnabled
-              && phone.thermalState < NSProcessInfoThermalStateSerious && !SGRCoveredByWindow(self);
+              && phone.thermalState < NSProcessInfoThermalStateSerious && !SGRCoveredByWindow(self) && !SGRPlayerCoveredBySheet();
     if (moves == _moves) return;
     _moves = moves;
     [self setMoving:moves];

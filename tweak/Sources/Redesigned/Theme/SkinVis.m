@@ -418,6 +418,11 @@ static void draw(id<MTLRenderCommandEncoder> encoder, NSData *shapes, id<MTLRend
 @property (nonatomic, weak) SGRSkinVis *view;
 @end
 
+// With no sound to draw the link only looks for some.
+#define kFrames CAFrameRateRangeMake(20, 30, 30)
+#define kIdleFrames CAFrameRateRangeMake(2, 4, 4)
+static const CFTimeInterval kIdleAfter = 2;
+
 @interface SGRSkinVis ()
 - (void)tick:(CADisplayLink *)link;
 @end
@@ -434,7 +439,7 @@ static void draw(id<MTLRenderCommandEncoder> encoder, NSData *shapes, id<MTLRend
     uint64_t _generation;
     CFTimeInterval _fresh;
     SGRVisCanvas *_canvas;
-    BOOL _drawing;
+    BOOL _drawing, _idle;
     CGSize _sized;
 }
 
@@ -478,8 +483,9 @@ static dispatch_queue_t drawingQueue(void) {
         tick.view = self;
         // repeats: the visualization moves with the sound; ends when the style stops moving (-setMoving:NO)
         _link = [CADisplayLink displayLinkWithTarget:tick selector:@selector(tick:)];
-        _link.preferredFrameRateRange = CAFrameRateRangeMake(20, 30, 30);
+        _link.preferredFrameRateRange = kFrames;
         _last = 0;
+        _idle = NO;
         [_link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
     } else if (_link) {
         [_link invalidate];
@@ -580,6 +586,12 @@ static dispatch_queue_t drawingQueue(void) {
     _sound.kick = fmaxf(fminf(1, fmaxf(0, (low - _low) * 3.5f)), _sound.kick * (1 - 6 * dt));
     _low += (low - _low) * fminf(1, dt * 4);
     _sound.time += dt;
-    [self render:1];
+    // Every bar and cap is down by then, and the frame on screen is the last until sound comes back.
+    BOOL idle = now - _fresh > kIdleAfter;
+    if (idle != _idle) {
+        _idle = idle;
+        link.preferredFrameRateRange = idle ? kIdleFrames : kFrames;
+    }
+    if (!idle) [self render:1];
 }
 @end
