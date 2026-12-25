@@ -506,7 +506,7 @@ static void fitSquare(UIViewController<SGPlaylistHeaderHeights> *header) {
         if (c.firstAttribute == NSLayoutAttributeBottom && c.secondAttribute == NSLayoutAttributeTop) under = c.secondItem;
     }
     // A mix has no artwork square, only the full bleed picture, and its block where a playlist's is under a 182pt one.
-    UIView *layout = view && !cover ? layoutIn(view) : nil;
+    UIView *layout = view && !cover && !SGRFullBleedCovers() ? layoutIn(view) : nil;
     UIView *mix = layout ? fullbleedIn(layout) : nil;
     if (mix) under = blockIn(layout, mix, mix);
     // Kept whatever comes of it, as squareMisfits asks for another -update by it: Spotify's first ones come before the cover
@@ -1542,15 +1542,6 @@ static void applyHeader(UIView *layout) {
     } else if (info.window && modelString(model, @"playlistName")) {
         // No cover at all, so there is nothing for the page to wait for once it has its title.
         SGRPlaylistShowPage(layout);
-        // Once for each kind of page: what tells a page that should have a drawn cover from one with none to give.
-        static NSMutableSet<NSString *> *logged;
-        if (!logged) logged = [NSMutableSet set];
-        NSString *kind = [NSString stringWithFormat:@"%@, model %@ of type %@", NSStringFromClass([headerControllerOf(headerVC) class]),
-                          NSStringFromClass([model class]), modelString(model, @"formatListType")];
-        if (![logged containsObject:kind]) {
-            [logged addObject:kind];
-            SGLog(@"redesign playlist: no cover, header %@", kind);
-        }
     }
 }
 

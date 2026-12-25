@@ -801,13 +801,15 @@ static NSString *const kOpaqueKey = @"spotifyglass.redesign.opaque";
     else [faded addObserver:self forKeyPath:@"alpha" options:NSKeyValueObservingOptionInitial context:kFadedContext];
 }
 
-// An animation from 1 to 1 over a podcast's alpha, which stays what Spotify wrote. Core Animation drops it as the app
+// An animation from 1 to 1 over a podcast's alpha, which stays what Spotify wrote. Paused, so it holds its value and
+// draws no frame of its own. Core Animation drops it as the app
 // leaves the front, so a scroll adds it again.
 - (void)keepOpaque {
     if (!_show || !_faded || [_faded.layer animationForKey:kOpaqueKey]) return;
     CABasicAnimation *opaque = [CABasicAnimation animationWithKeyPath:@"opacity"];
     opaque.fromValue = opaque.toValue = @1;
     opaque.duration = 1e9;
+    opaque.speed = 0;
     opaque.removedOnCompletion = NO;
     [_faded.layer addAnimation:opaque forKey:kOpaqueKey];
 }
@@ -989,8 +991,14 @@ static UIScrollView *listAbove(UIView *header) {
 // A podcast's page has the find row over its header. An audiobook's, on the same page controller under the same kind of
 // URI, has none and rests at its top: taken for a podcast's, its cover stood 52pt low (9.2.10, 2026-12-25).
 static BOOL hasFindRow(UIView *page) {
-    static char kFindKey;
-    return SGRFindByIdentifier(page, @"Components.Header.UI.Toolbar.SearchField", &kFindKey) != nil;
+    static char kFindKey, kMissKey;
+    // A miss is not remembered by the lookup, and it walks the whole page, on an audiobook's several times a layout pass.
+    CFTimeInterval now = CACurrentMediaTime();
+    NSNumber *missed = objc_getAssociatedObject(page, &kMissKey);
+    if (missed && now - missed.doubleValue < 0.5) return NO;
+    BOOL found = SGRFindByIdentifier(page, @"Components.Header.UI.Toolbar.SearchField", &kFindKey) != nil;
+    if (!found) objc_setAssociatedObject(page, &kMissKey, @(now), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return found;
 }
 
 // How far down the screen the header starts with the page at rest. An album's starts at its top; a podcast's and Local
