@@ -1416,6 +1416,10 @@ Redesigned:
                   alpha, since glass under a layer brought back from opacity 0 is not drawn again. The Library's and the
                   playlist's dock (Kit/SGRSearchDock.m) hides the field's glass the same way. The results'
                   section headings have the 22 pt of the other pages, and "More releases" the page's margin (SearchResults.x).
+                  The covers of the recents, the page typed into and the results page have the Kit's continuous corners, a
+                  row's at the thumbnail radius and a carousel card's at the release cover's, and an artist's stays a
+                  circle (SearchCovers.x). An album's row is sized only after its cell's one layout pass, so it gets its
+                  corner on a repeated pass, a couple of frames after its placeholder shows.
                   The results page takes the color of its top result (SearchResultColor.x): a wash 480pt tall, the color the
                   first row's cover gives on Home's palette call, fading to clear at the top of the results list, crossfading
                   as the query or a filter changes item 0 and kept while that row is scrolled off. The first result is a
