@@ -27,6 +27,8 @@ BOOL SGRAccentSwap(CGFloat *r, CGFloat *g, CGFloat *b);
 #define SGRKeyPlainCheck @"spotifyglass.redesign.plainCheck"
 BOOL SGRPlainCheckOn(void);
 void SGRBounceCheck(UIImageView *check);   // a song or album just saved; nothing with Reduce Motion
+// An Add button put on a glass circle, or taken off it: there its plus is drawn plain with the setting off too.
+void SGRPlainCheckOnGlass(UIButton *button, BOOL on);
 // A saved song's plain checkmark, a template image: Follow the cover (Player/PlayerCoverAccent.x) sets its tint.
 #define SGRPlainCheckIdentifier @"spotifyglass.plainCheck"
 

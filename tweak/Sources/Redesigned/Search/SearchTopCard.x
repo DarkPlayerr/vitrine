@@ -1,8 +1,10 @@
 // Search redesign: the first result, on the page typed into and on the results page, large: its cover at 120pt, its
 // title and the line under it beside it, under them a Play button with the row's ⋯ and add buttons on glass, or an
-// artist's Follow as the circle their page has, and a line across the page under it all. Spotify's own row stays and
-// does the work (its tap, long press, buttons, VoiceOver): its cell grows, its cover is scaled up and its buttons are
-// moved, by transforms, and its two lines of text are drawn larger in the place of its own. The page typed into takes
+// artist's Follow as the circle their page has, and a line across the page under it all. A tap on the cover or the text
+// opens a page: a song's is SongDNA (its own address and ":dna"), anything else the one its row opens. A press held on a
+// result with a ⋯ opens its menu. Spotify's own row stays and does the rest (its buttons, VoiceOver, and for Play its tap): its
+// cell grows, its cover is scaled up and its buttons are moved, by transforms, and its two lines of text are drawn larger
+// in the place of its own. Its swipe to the queue is off, and its ⋯ lights no card behind it. The page typed into takes
 // the cover's color (SearchResultColor.x washes the results page itself). Off with the switch (read at launch).
 //
 // Tree (9.1.78, typing and results recorded 2026-12-21): both pages list in a Search_FeatureImpl.TouchCancellingCollectionView,
@@ -14,7 +16,10 @@
 // Tree (9.2.10, 2026-12-25): that stack is 48 tall, 16pt in from the row's edges. The cover is a 48pt picture at 3x, and
 // the result it is drawn from names a larger one (SearchResultAlbum.swift). The buttons are a sibling of the cover and
 // the text: ⋯ and add in one stack (Components.UI.ContextMenuButton, Components.UI.AddToButton), or Follow
-// (Components.UI.FollowButton, its button Components.UI.StateButton).
+// (Components.UI.FollowButton, its button Components.UI.StateButton). The row is Spotify's SwipeView
+// (id=Components.UI.TrackRowSearch for a song), with a horizontal pan for the swipe and a UIControl in it that takes the
+// tap. A search row has no long press menu of its own, so a hold let go is a tap on it. ⋯'s icon is a grey picture drawn
+// as it is.
 // Threading: main thread only.
 #import "Core/SGCore.h"
 #import "Redesigned/Kit/SGRKit.h"
@@ -24,15 +29,16 @@
 #import "Settings/SGModPage.h"
 #import "Shared/Player/PlayerState.h"
 #import "Shared/Player/SGPlace.h"
+#import "Shared/Navigation/Links.h"
 #import "Search.h"
 
 static const CGFloat kCover = 48, kCardCover = 120;       // Spotify's cover, and the card's
-static const CGFloat kCoverTop = 4, kCoverBottom = 12;    // over the cover in its cell, and from it to the line
+static const CGFloat kCoverTop = 4, kCoverBottom = 16;    // over the cover in its cell, and from it to the line
 static const CGFloat kAfterLine = 8;                      // from the line to what follows
 static const CGFloat kCardHeight = kCoverTop + kCardCover + kCoverBottom + kAfterLine;
 static const CGFloat kColumnGap = 12;                     // the cover to the text and buttons
-static const CGFloat kSurfaceInset = 8;                   // the page's edges to what lights under the row's menu
 static const CGFloat kButtonSide = 40, kButtonGap = 8;
+static const CGFloat kDots = 18;                          // the ⋯ on glass, as large as the other circles' glyphs
 static const CGFloat kPlayWidth = 112, kPlayInset = 14;   // Play's least width, and its own margins
 static const CGFloat kTextGap = 8;                        // the line under the title to the buttons
 static const CGFloat kTallestRow = 70;                    // Spotify's row is 64
@@ -186,11 +192,19 @@ static BOOL canPlay(NSString *uri) {
     return parts.count > 2 && [@[@"track", @"album", @"artist", @"playlist", @"show", @"episode"] containsObject:parts[parts.count - 2]];
 }
 
+static SGRRestingCover *albumOf(UICollectionViewCell *cell);
+
 // The card of one cell. Kept on the cell while it is the first result.
-@interface SGRSearchTopCard : NSObject
-// Behind the row and clear: it takes the taps beside the row, and is what the row's menu lights (ContextMenuNative26.x
-// finds the card behind a row by its color and corners).
-@property (nonatomic, strong) UIView *backdrop;
+@interface SGRSearchTopCard : NSObject <UIGestureRecognizerDelegate>
+// Behind the row, drawing nothing: it tells the row's ⋯ menu to light no card (ContextMenuNative26.x).
+@property (nonatomic, strong) UIView *mark;
+@property (nonatomic, strong) UITapGestureRecognizer *tap;   // on the cell, for what is not a button
+@property (nonatomic, strong) UILongPressGestureRecognizer *hold;
+@property (nonatomic, weak) UIView *more;                    // the row's ⋯
+@property (nonatomic, weak) UIButton *add;                   // the row's add button, on glass; it takes its circle's touches
+@property (nonatomic, weak) UIImageView *icon;               // ⋯'s own, hidden under the dots
+@property (nonatomic, strong) UIImageView *dots;
+@property (nonatomic, strong) NSHashTable<UIGestureRecognizer *> *stilled;   // the row's swipe
 @property (nonatomic, strong) UIView *rule;           // everything over the line, which is drawn under it
 @property (nonatomic, strong) UILabel *title, *subtitle;
 @property (nonatomic, strong) SGRSearchPlay *play;
@@ -223,12 +237,15 @@ static BOOL canPlay(NSString *uri) {
     if (!(self = [super init])) return nil;
     _cell = cell;
     _rowY = -1;
-    _backdrop = [UIView new];
-    _backdrop.backgroundColor = UIColor.clearColor;
-    _backdrop.layer.cornerRadius = SGRRadiusCard;
-    _backdrop.layer.cornerCurve = kCACornerCurveContinuous;
-    // The row is shorter than the card: a tap over or under it is a tap on it.
-    [_backdrop addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(tapped)]];
+    _mark = [UIView new];
+    _mark.userInteractionEnabled = NO;
+    _mark.accessibilityIdentifier = SGRUnlitRowIdentifier;
+    _tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(tapped:)];
+    _tap.delegate = self;
+    _hold = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(held:)];
+    _hold.minimumPressDuration = 0.45;
+    _hold.delegate = self;
+    _stilled = [NSHashTable weakObjectsHashTable];
     _rule = [UIView new];
     _rule.userInteractionEnabled = NO;
     _title = [UILabel new];
@@ -250,9 +267,68 @@ static BOOL canPlay(NSString *uri) {
     return self;
 }
 
-- (void)tapped {
+// Spotify's tap on the row: a song starts, anything else opens its page.
+- (void)fireRow {
     UICollectionViewCell *cell = _cell;
     if (cell) SGRActivate(cell.contentView);
+}
+
+// A tap on the card but for its buttons. A song's row would play it, so its page is opened instead: SongDNA, or its album
+// on a Spotify with none. An episode has a page of its own.
+- (void)open {
+    UICollectionViewCell *cell = _cell;
+    NSString *uri = [self result].firstObject ?: _play.uri;
+    if (!cell || !isSong(uri)) {
+        [self fireRow];
+        return;
+    }
+    NSURL *page = [NSURL URLWithString:[uri hasPrefix:@"spotify:track:"] ? [uri stringByAppendingString:@":dna"] : uri];
+    if (SGSpotifyURIRoute(page, NULL) == SGLinkRouteNone) page = [NSURL URLWithString:albumOf(cell).link ?: @""];
+    [cell.window endEditing:YES];
+    if (!SGOpenSpotifyURI(page)) SGLog(@"search: the top result's page did not open");
+}
+
+// The row's control. It takes a touch first and dims, and when a press held is taken from it it stays dimmed (9.2.10,
+// simulator), so the card undims it.
+- (UIControl *)row {
+    return (UIControl *)SGFirstView(_cell.contentView, ^BOOL(UIView *v) { return [v isKindOfClass:UIControl.class]; });
+}
+
+- (void)tapped:(UITapGestureRecognizer *)tap {
+    [self row].highlighted = NO;
+    [self open];
+}
+
+// A press held on the card opens the row's menu, as ⋯ does, and takes the touch from the row, which would play a song
+// when it is let go.
+- (void)held:(UILongPressGestureRecognizer *)hold {
+    UIView *more = _more;
+    if (hold.state != UIGestureRecognizerStateBegan) return;
+    [self row].highlighted = NO;
+    if (!more) return;
+    [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleMedium] impactOccurred];
+    // The redesign's button over ⋯ has the system menu; without it ⋯ is Spotify's own.
+    UIButton *front = (UIButton *)SGFirstView(more, ^BOOL(UIView *v) {
+        return v != more && [v isKindOfClass:UIButton.class] && ((UIButton *)v).showsMenuAsPrimaryAction;
+    });
+    if (@available(iOS 17.4, *)) {
+        if (front) {
+            [front performPrimaryAction];
+            return;
+        }
+    }
+    SGRActivate(more);
+}
+
+// The buttons' taps are theirs. On the row, anything but a song is left to Spotify's tap, which notes it as a recent
+// search.
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)recognizer shouldReceiveTouch:(UITouch *)touch {
+    UICollectionViewCell *cell = _cell;
+    UIView *content = cell.contentView, *row = [self row];
+    for (UIView *v = touch.view; v && v != cell; v = v.superview) {
+        if (v != row && [v isKindOfClass:UIControl.class]) return NO;
+    }
+    return ![touch.view isDescendantOfView:content] || isSong(_play.uri);
 }
 
 // A circle for each artist: one kept on would show the last artist's state until the new one's is in.
@@ -299,7 +375,7 @@ static BOOL canPlay(NSString *uri) {
         if (state.isPaused) [player resume:nil];
         else [player pause:nil];
     } else if (!uri || isSong(uri) || !SGPlayContext(uri)) {
-        [self tapped];
+        [self fireRow];
     }
 }
 
@@ -503,6 +579,27 @@ static UIView *buttonIn(UIView *content, UIView *column, NSString *identifier) {
     });
 }
 
+// Spotify's ⋯ is a grey picture it draws as it is; on glass it gets white dots, as bright as the other circles' glyphs.
+static void whiteDots(SGRSearchTopCard *card, UIView *more) {
+    UIImageView *icon = [more isKindOfClass:UIButton.class] ? ((UIButton *)more).imageView : nil;
+    if (card.icon && card.icon != icon) card.icon.alpha = 1;
+    card.icon = icon;
+    if (!icon) {
+        [card.dots removeFromSuperview];
+        return;
+    }
+    if (!card.dots) {
+        UIImageSymbolConfiguration *size = [UIImageSymbolConfiguration configurationWithPointSize:kDots weight:UIImageSymbolWeightBold];
+        card.dots = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"ellipsis" withConfiguration:size]];
+        card.dots.contentMode = UIViewContentModeCenter;
+        card.dots.tintColor = SGRPrimary();
+        card.dots.isAccessibilityElement = NO;
+    }
+    if (card.dots.superview != more) [more addSubview:card.dots];
+    if (!CGRectEqualToRect(card.dots.frame, more.bounds)) card.dots.frame = more.bounds;
+    if (icon.alpha != 0) icon.alpha = 0;
+}
+
 static void glassCircle(SGRSearchTopCard *card, UIView *button) {
     if (!button) return;
     SGRGlassInside(button, &kGlassKey, kButtonSide);
@@ -517,9 +614,10 @@ static void layoutCard(UICollectionViewCell *cell, SGRSearchTopCard *card) {
     CGSize size = cell.bounds.size;
     // Spotify keeps its rows to a column in the middle of a wide page, and the card keeps to it.
     CGFloat wide = MIN(size.width, SGRHeaderColumn), start = round((size.width - wide) / 2);
-    if (card.backdrop.superview != cell) [cell insertSubview:card.backdrop atIndex:0];
-    CGRect surface = CGRectMake(start + kSurfaceInset, 0, wide - 2 * kSurfaceInset, size.height - kAfterLine - kCoverTop);
-    if (!CGRectEqualToRect(card.backdrop.frame, surface)) card.backdrop.frame = surface;
+    if (card.mark.superview != cell) [cell insertSubview:card.mark atIndex:0];
+    if (!CGRectEqualToRect(card.mark.frame, cell.bounds)) card.mark.frame = cell.bounds;
+    if (card.tap.view != cell) [cell addGestureRecognizer:card.tap];
+    if (card.hold.view != cell) [cell addGestureRecognizer:card.hold];
     // The line goes across the whole page.
     if (card.rule.superview != cell) [cell insertSubview:card.rule atIndex:0];
     CGRect over = CGRectMake(0, 0, size.width, size.height - kAfterLine);
@@ -540,6 +638,13 @@ static void layoutCard(UICollectionViewCell *cell, SGRSearchTopCard *card) {
         return;
     }
     if (content.alpha != 1) content.alpha = 1;
+    // Spotify's swipe to the queue drags the row, which under the card is a strip across the cover: off while it is one.
+    UIView *row = SGFirstView(content, ^BOOL(UIView *v) { return [v.accessibilityIdentifier hasSuffix:@"RowSearch"]; });
+    for (UIGestureRecognizer *pan in row.gestureRecognizers) {
+        if (!pan.enabled || ![pan isKindOfClass:UIPanGestureRecognizer.class]) continue;
+        pan.enabled = NO;
+        [card.stilled addObject:pan];
+    }
     readText(card);
     readResult(card);
     followCover(card, cell);
@@ -566,9 +671,10 @@ static void layoutCard(UICollectionViewCell *cell, SGRSearchTopCard *card) {
     NSInteger lines = ceil(2 * titleFont.lineHeight) + under <= kCardCover + 6 ? 2 : 1;
     if (card.title.numberOfLines != lines) card.title.numberOfLines = lines;
     CGFloat titleHeight = ceil([card.title sizeThatFits:CGSizeMake(columnWidth, CGFLOAT_MAX)].height);
-    CGFloat block = titleHeight + under;
-    CGFloat top = MAX(0, kCoverTop + round((kCardCover - block) / 2));
-    CGFloat buttonsY = buttons ? top + block - kButtonSide / 2 : kCoverTop + kCardCover / 2;   // their middle
+    // The buttons end where the cover does, and the title and its line are in the middle of the room over them.
+    CGFloat above = kCardCover - (buttons ? kButtonSide + kTextGap : 0);
+    CGFloat top = MAX(0, kCoverTop + round((above - titleHeight - subtitleHeight) / 2));
+    CGFloat buttonsY = buttons ? kCoverTop + kCardCover - kButtonSide / 2 : kCoverTop + kCardCover / 2;   // their middle
 
     // Spotify's row is held where its buttons' middle is ours, so that they stay inside what takes their touches.
     CGFloat heldY = round(buttonsY - card.natural / 2);
@@ -602,8 +708,7 @@ static void layoutCard(UICollectionViewCell *cell, SGRSearchTopCard *card) {
     }
     if (card.column.alpha != 0) card.column.alpha = 0;
 
-    // Beside Spotify's own text, in the widest view of its height, so they move with the row when it is swiped to the
-    // queue.
+    // Beside Spotify's own text, in the widest view of its height, so they are inside what takes the row's touches.
     UIView *host = card.column.superview;
     for (UIView *v = host.superview; v && v != content && fabs(v.bounds.size.height - host.bounds.size.height) < 0.5; v = v.superview) {
         // Not one of Spotify's stacks: an Encore stack passes no touches to a view that is not its own.
@@ -664,6 +769,12 @@ static void layoutCard(UICollectionViewCell *cell, SGRSearchTopCard *card) {
     }
     glassCircle(card, more);
     glassCircle(card, add);
+    whiteDots(card, more);
+    card.more = more;
+    UIButton *plus = [add isKindOfClass:UIButton.class] ? (UIButton *)add : nil;
+    if (card.add && card.add != plus) SGRPlainCheckOnGlass(card.add, NO);
+    card.add = plus;
+    if (plus) SGRPlainCheckOnGlass(plus, YES);
     for (UIView *view in card.moved.allObjects) if (![moving containsObject:view]) view.transform = CGAffineTransformIdentity;
 
     SGRRestingCoverNote(cell, NO, ^UIImageView *(UIView *view) {
@@ -678,7 +789,13 @@ static void takeOff(UICollectionViewCell *cell) {
     if (!card) return;
     SGRRestingCoversMoved();
     objc_setAssociatedObject(cell, &kCardKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    for (UIView *own in @[card.backdrop, card.rule, card.title, card.subtitle, card.play, card.large]) [own removeFromSuperview];
+    for (UIView *own in @[card.mark, card.rule, card.title, card.subtitle, card.play, card.large]) [own removeFromSuperview];
+    [cell removeGestureRecognizer:card.tap];
+    [cell removeGestureRecognizer:card.hold];
+    for (UIGestureRecognizer *pan in card.stilled.allObjects) pan.enabled = YES;
+    [card.dots removeFromSuperview];
+    card.icon.alpha = 1;
+    if (card.add) SGRPlainCheckOnGlass(card.add, NO);
     [card.followHolder removeFromSuperview];
     card.follow.alpha = 1;
     for (UIView *view in card.moved.allObjects) view.transform = CGAffineTransformIdentity;
