@@ -14,12 +14,17 @@ redesigned player's ⋯ (`LyricsPick.m`, issue #67). Every source is answered by
   what the track showed before any pick and the next request walks the order again;
 - with Prefer word-by-word timing, a timed imported LRC first in the order ends the walk (#111), and one below
   a source timed as finely does not;
+- in Lyrics Source, a source whose request was lost or refused is told from one without the song, and is asked again;
 - with Musixmatch's words on NetEase's timing, the two are asked together and joined at the place of the first in the order:
   a source above them wins, one of them off, silent, slow, failing, turned down or unlike the other leaves the walk as without
   the switch, a late one takes the shown lines' place only when it is timed finer, and a pick, an imported file and lyrics saved
   under the other setting are not joined (`settings.m` checks the switch's row);
 - Automatic for a track whose record is gone (40 picks later) asks for the track again as on a first play,
   and never drops the lines shown for none.
+
+- the first timed answer goes out while the walk asks on for words timed, once, and the walk's own answer replaces it: not
+  lines that are not judged yet, plain text, or a picked source's;
+- the song up next is asked for one source at a time and stands still before Musixmatch until it plays; a saved one asks nothing.
 
 - a slow connection, with the walk's waits a tenth as long (`SGLyricsSecond`, set by `build.sh`):
   - with every source answering, one is asked at a time, in the order, and none after the first timed answer;
