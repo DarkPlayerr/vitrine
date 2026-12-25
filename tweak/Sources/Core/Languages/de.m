@@ -2506,6 +2506,7 @@ const char *const SGLanguage_de[] = {
     "Adjust background", "Hintergrund anpassen",
     "Adjust style", "Stil anpassen",
     "Album and playlist covers", "Album- und Playlist-Cover",
+    "Album, playlist and podcast covers", "Album-, Playlist- und Podcast-Cover",
     "Also for the player and the lock screen", "Auch für den Player und den Sperrbildschirm",
     "Also shows on Apple Watch (iOS 18) and in CarPlay (iOS 26).", "Erscheint auch auf der Apple Watch (iOS 18) und in CarPlay (iOS 26).",
     "An AI you choose gets the words of your request", "Eine KI, die du auswählst, bekommt die Worte deines Wunsches",

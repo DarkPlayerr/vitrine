@@ -2506,6 +2506,7 @@ const char *const SGLanguage_pl[] = {
     "Adjust background", "Dostosuj tło",
     "Adjust style", "Dostosuj styl",
     "Album and playlist covers", "Okładki albumów i playlist",
+    "Album, playlist and podcast covers", "Okładki albumów, playlist i podcastów",
     "Also for the player and the lock screen", "Także dla odtwarzacza i ekranu blokady",
     "Also shows on Apple Watch (iOS 18) and in CarPlay (iOS 26).", "Widoczne także na Apple Watchu (iOS 18) i w CarPlay (iOS 26).",
     "An AI you choose gets the words of your request", "Wybrana AI otrzymuje treść Twojej prośby",

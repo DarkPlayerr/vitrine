@@ -2506,6 +2506,7 @@ const char *const SGLanguage_vi[] = {
     "Adjust background", "Chỉnh nền",
     "Adjust style", "Chỉnh kiểu",
     "Album and playlist covers", "Ảnh bìa album và playlist",
+    "Album, playlist and podcast covers", "Ảnh bìa album, playlist và podcast",
     "Also for the player and the lock screen", "Cả cho trình phát và màn hình khóa",
     "Also shows on Apple Watch (iOS 18) and in CarPlay (iOS 26).", "Cũng hiện trên Apple Watch (iOS 18) và trong CarPlay (iOS 26).",
     "An AI you choose gets the words of your request", "AI bạn chọn sẽ nhận nội dung yêu cầu của bạn",
