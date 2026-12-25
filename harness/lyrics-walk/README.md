@@ -14,6 +14,10 @@ redesigned player's ⋯ (`LyricsPick.m`, issue #67). Every source is answered by
   what the track showed before any pick and the next request walks the order again;
 - with Prefer word-by-word timing, a timed imported LRC first in the order ends the walk (#111), and one below
   a source timed as finely does not;
+- with Musixmatch's words on NetEase's timing, the two are asked together and joined at the place of the first in the order:
+  a source above them wins, one of them off, silent, slow, failing, turned down or unlike the other leaves the walk as without
+  the switch, a late one takes the shown lines' place only when it is timed finer, and a pick, an imported file and lyrics saved
+  under the other setting are not joined (`settings.m` checks the switch's row);
 - Automatic for a track whose record is gone (40 picks later) asks for the track again as on a first play,
   and never drops the lines shown for none.
 
@@ -74,7 +78,9 @@ redesigned player's ⋯ (`LyricsPick.m`, issue #67). Every source is answered by
     are asked about once more, and kept when no source has the word;
   - an imported file is left as it is;
   - page text from another source than the lines gets the same words;
-  - a pick and Automatic each have their own words, and a pick made while words are looked for ends the look.
+  - a pick and Automatic each have their own words, and a pick made while words are looked for ends the look;
+- a source with another song's words: turned down when Spotify's are known, also after they were shown or saved, never
+  when picked, and by two agreeing sources where Spotify has none. Two that agree also outweigh Spotify's words.
 
 `./build.sh` prints `lyrics-walk: all checks passed`, or `FAILED line N` with the check that failed. Run it
 outside the Claude Code sandbox: the sandbox blocks the atomic file writes the saved lyrics use, and the
