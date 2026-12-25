@@ -80,6 +80,7 @@ const char *const SGLanguage_es[] = {
     "10 s", "10 s",
     "30 s", "30 s",
     "%ld s", "%ld s",
+    "%@ s", "%@ s",
     "10 songs", "10 canciones",
     "15 bands, with presets", "15 bandas, con preajustes",
     "2 minutes", "2 minutos",

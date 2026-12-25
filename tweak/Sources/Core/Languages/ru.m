@@ -81,6 +81,7 @@ const char *const SGLanguage_ru[] = {
     "10 s", "10 с",
     "30 s", "30 с",
     "%ld s", "%ld с",
+    "%@ s", "%@ с",
     "10 songs", "10 треков",
     "15 bands, with presets", "15 полос, с пресетами",
     "2 minutes", "2 минуты",

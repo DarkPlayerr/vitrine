@@ -385,28 +385,40 @@ void SGSeparatorFrom(UITableViewCell *cell, CGFloat start) {
     cell.separatorInset = UIEdgeInsetsMake(0, start, 0, end);
 }
 
-static UIFont *segmentFont(NSArray<NSString *> *titles, CGFloat width) {
+// The type the titles are drawn in. Equal parts, while each word fits one in type no smaller than 11 pt; where the
+// longest does not ("Meilleure qualité" among four), `byWords` is set and each part is as wide as its word.
+static UIFont *segmentFont(NSArray<NSString *> *titles, CGFloat width, BOOL *byWords) {
     static const CGFloat kSmallest = 11, kPadding = 12;   // a segment's own, both sides
     UIFont *font = SGTitleFont();
-    CGFloat widest = 0, room = width / MAX((CGFloat)1, titles.count) - kPadding;
-    for (NSString *title in titles) widest = MAX(widest, [title sizeWithAttributes:@{NSFontAttributeName: font}].width);
+    CGFloat widest = 0, all = 0, room = width / MAX((CGFloat)1, titles.count) - kPadding;
+    for (NSString *title in titles) {
+        CGFloat word = [title sizeWithAttributes:@{NSFontAttributeName: font}].width;
+        widest = MAX(widest, word);
+        all += word;
+    }
+    if (byWords) *byWords = NO;
     if (room <= 0 || widest <= room) return font;
-    return [font fontWithSize:MAX(kSmallest, floor(font.pointSize * room / widest))];
+    CGFloat equal = floor(font.pointSize * room / widest);
+    if (equal >= kSmallest) return [font fontWithSize:equal];
+    if (byWords) *byWords = YES;
+    CGFloat space = width - kPadding * titles.count;
+    return all <= space ? font : [font fontWithSize:MAX(kSmallest, floor(font.pointSize * space / all))];
 }
 
 static CGFloat segmentHeight(UIFont *font) { return MAX(32, ceil(font.lineHeight) + 14); }
 
 CGFloat SGSegmentsHeight(NSArray<NSString *> *titles, CGFloat width) {
-    return segmentHeight(segmentFont(titles, width));
+    return segmentHeight(segmentFont(titles, width, NULL));
 }
 
 CGFloat SGFitSegments(UISegmentedControl *control, CGFloat width) {
     NSMutableArray<NSString *> *titles = [NSMutableArray array];
     for (NSUInteger i = 0; i < control.numberOfSegments; i++) [titles addObject:[control titleForSegmentAtIndex:i] ?: @""];
-    UIFont *font = segmentFont(titles, width);
-    // Called from layout, and setting the same font again would ask for another.
+    BOOL byWords;
+    UIFont *font = segmentFont(titles, width, &byWords);
+    // Called from layout, and setting the same font or widths again would ask for another.
+    if (control.apportionsSegmentWidthsByContent != byWords) control.apportionsSegmentWidthsByContent = byWords;
     if (![[control titleTextAttributesForState:UIControlStateNormal][NSFontAttributeName] isEqual:font]) {
-        control.apportionsSegmentWidthsByContent = NO;
         [control setTitleTextAttributes:@{NSFontAttributeName: font, NSForegroundColorAttributeName: UIColor.whiteColor} forState:UIControlStateNormal];
     }
     return segmentHeight(font);

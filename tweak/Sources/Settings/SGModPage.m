@@ -340,13 +340,12 @@ static BOOL hasInfo(SGModRow *row) {
     return row.info || row.looks || row.help;
 }
 
-// Whether the row's value stands under its title and not at its end: at the accessibility sizes, and where a value that
-// opens a page or a menu is too wide for the end, which cut it and squeezed the title beside it.
+// Whether the row's value stands under its title and not at its end: at the accessibility sizes, and where it is too
+// wide for the end, which cut it and squeezed the title beside it. A switch's row has no value at its end.
 static BOOL valueGoesUnder(SGModRow *row) {
     if (!row.value) return NO;
     if (SGAccessibilityTextSize()) return YES;
-    BOOL opens = row.page || row.menu || (row.action && row.actionStyle == SGActionStyleEdit);
-    return opens && SGValueTooWide(shownValue(row), hasInfo(row));
+    return !row.key && SGValueTooWide(shownValue(row), hasInfo(row));
 }
 
 static UIColor *titleColor(SGModRow *row) {
@@ -1569,7 +1568,7 @@ BOOL SGModRowIsWaiting(SGModRow *row, NSArray<SGModSection *> *sections) {
         [self setEnd:row.value && !valueGoesUnder(row) ? SGValueAndChevron(shownValue(row)) : SGChevronView() of:cell row:row];
         cell.selectionStyle = UITableViewCellSelectionStyleDefault;
     } else if (row.value) {
-        [self setEnd:SGAccessibilityTextSize() ? nil : valueView(row) of:cell row:row];
+        [self setEnd:valueGoesUnder(row) ? nil : valueView(row) of:cell row:row];
         cell.selectionStyle = row.action ? UITableViewCellSelectionStyleDefault : UITableViewCellSelectionStyleNone;
     } else if (row.action) {
         if (row.actionStyle == SGActionStyleLeave) [self setEnd:SGOutsideArrow() of:cell row:row];

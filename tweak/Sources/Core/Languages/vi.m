@@ -80,6 +80,7 @@ const char *const SGLanguage_vi[] = {
     "10 s", "10 giây",
     "30 s", "30 giây",
     "%ld s", "%ld giây",
+    "%@ s", "%@ giây",
     "10 songs", "10 bài",
     "15 bands, with presets", "15 dải, kèm cài đặt sẵn",
     "2 minutes", "2 phút",
