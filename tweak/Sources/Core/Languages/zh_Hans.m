@@ -2502,6 +2502,7 @@ const char *const SGLanguage_zh_Hans[] = {
     "Adjust background", "调整背景",
     "Adjust style", "调整样式",
     "Album and playlist covers", "专辑和歌单封面",
+    "Album, playlist and podcast covers", "专辑、歌单和播客封面",
     "Also for the player and the lock screen", "也用于播放器和锁定屏幕",
     "Also shows on Apple Watch (iOS 18) and in CarPlay (iOS 26).", "也会显示在 Apple Watch（iOS 18）和 CarPlay（iOS 26）中。",
     "An AI you choose gets the words of your request", "你选择的 AI 会收到你的点歌内容",

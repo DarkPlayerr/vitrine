@@ -47,19 +47,17 @@ static char kHeaderKey, kCoverKey, kTitleKey, kParentKey, kMetaKey, kAddKey, kPl
 static char kHeroKey, kHeroHeightKey, kHeaderHeightKey, kInfoKey, kHeaderWatchedKey, kRetryKey;
 static char kExploreKey, kRowWatchedKey, kMoreKey, kPinnedMoreKey, kFollowKey, kBellKey, kSettingsKey;
 static char kPageURIKey, kDrawnHostKey, kLineRoomKey, kShowAskedKey, kShowCoverKey, kRoomWaitsKey;
-// From the bottom of Local Files' cover to the title.
-static const CGFloat kDrawnGap = 24;
-// A podcast's square is 68pt down, and so is where Local Files' text goes by with a cover across the page.
+// From the bottom of Local Files' or a podcast's square cover to the title, as under an album's, and the longer way to it
+// with the cover across the page.
+static const CGFloat kDrawnGap = 16, kDrawnAcrossGap = 24;
+// A pull uncovers the find field by moving the page this far.
+static const CGFloat kDrawnFindPull = 52;
+// Where the text goes by with a cover across the page.
 static const CGFloat kDrawnTop = 68;
 // Spotify's column of rows sits this far down its header.
 static const CGFloat kDrawnColumnTop = 8;
-// How a playlist's drawn cover goes as the page is scrolled (Playlist/PlaylistHeader.x keeps its own copy), and over how
-// much of the scroll the title and the buttons go as they reach the bar.
-static const CGFloat kDrawnFadeStart = 24, kDrawnFadeEnd = 167, kSquareFadeEnd = 90, kDrawnShrink = 0.42 / 250, kDrawnInfoFade = 60;
-// A pull uncovers the find field by moving the page 52pt; the square gives up this much of its side to clear it.
-static const CGFloat kDrawnFindPull = 52, kDrawnFindClear = 42;
-// The same on a podcast's page, whose field lies 48pt over the rest (9.1.78, 2026-12-22).
-static const CGFloat kShowFindPull = 48, kShowFindClear = 52;
+// Over how much of the scroll Local Files' title and buttons go before the bar.
+static const CGFloat kDrawnInfoFade = 60;
 
 // The line under the title ("5 items • 0 of 100 import hours used"), as tall as Spotify lays it.
 static const CGFloat kDrawnLine = 18;
@@ -165,6 +163,11 @@ static void watch(UIView *view, const void *key, void (^laidOut)(UIView *view)) 
 @property (nonatomic, readonly) BOOL fullBleedUpright;   // sideways the picture always fills its frame
 // The CD cover, for a hero that has its album id when it is made, before its first layout.
 - (void)addDisc;
+// A podcast episode with a disc picked: the disc comes with a square picture, and a video's wide one gets none.
+@property (nonatomic) BOOL takesDisc;
+// An episode, and whether its picture turned out to be a square one, which then stands as an album's does.
+@property (nonatomic) BOOL episode;
+@property (nonatomic, readonly) BOOL squareArt;
 @end
 
 @implementation SGRAlbumHero {
@@ -459,6 +462,9 @@ static void *kReadyContext = &kReadyContext;
         // Stays square under an animated cover too: the clip covers the whole hero, so nothing moves under its fade.
         CGRect square = CGRectOffset(_square, 0, stretch);
         if (_disc) {
+            // An episode's picture is laid out wide: the square in the middle of it.
+            CGFloat cut = square.size.width - square.size.height;
+            if (cut > 0.5) square = CGRectInset(square, cut / 2, 0);
             CGFloat over = self.window.safeAreaInsets.top + kDiscTop - _square.origin.y;
             if (over > 0 && over < square.size.height / 2) {
                 square = CGRectMake(square.origin.x + over / 2, square.origin.y + over, square.size.width - over, square.size.height - over);
@@ -657,6 +663,11 @@ static void *kReadyContext = &kReadyContext;
         _disc.artwork = image;
         [self setNeedsLayout];   // the slide waits for the cover
     }
+    if (_episode && !_squareArt && fabs(image.size.width - image.size.height) <= image.size.width * 0.02) {
+        _squareArt = YES;
+        if (_takesDisc) [self addDisc];
+        [self.superview setNeedsLayout];   // the header makes room for the square
+    }
     SGRAlbumSetArtwork(self, image);
     static BOOL logged;
     if (late && !logged) {
@@ -692,6 +703,8 @@ static void setSquareBottom(UIView *header, UIView *cover, CGFloat bottom);
 // still loading is shorter than it will end up, and once the cover and the artist are in it settles and the
 // picture does not change size again.
 // In two columns (`pane`) it is a square in the pane.
+static NSString *pageURI(UIView *page);
+
 static void applyHero(UIView *header, UIView *cover, CGFloat bottom, SGRWidePane *pane) {
     SGRAlbumHero *hero = objc_getAssociatedObject(header, &kHeroKey);
     if (!hero) {
@@ -700,8 +713,13 @@ static void applyHero(UIView *header, UIView *cover, CGFloat bottom, SGRWidePane
         // Read once, by reflection: the header has its cover by now, so the page's controller has its URI. A podcast
         // episode, which shares this header, has no album id and keeps Spotify's cover.
         hero.albumID = SGRAlbumIDOf(SGRAlbumPageOf(header));
-        // So only an album has a disc: a podcast, an episode and Local Files have no album id.
-        if (hero.albumID && SGHidden(SGRKeyAlbumDisc)) [hero addDisc];
+        // An album has its disc from the start. An episode's waits for its picture; a show and Local Files have their
+        // covers drawn (SGRDrawnCoverHero).
+        hero.episode = !hero.albumID && [pageURI(SGRAlbumPageOf(header)) hasPrefix:@"spotify:episode:"];
+        if (SGHidden(SGRKeyAlbumDisc)) {
+            if (hero.albumID) [hero addDisc];
+            else hero.takesDisc = hero.episode;
+        }
     }
     UIView *host = pane ?: header;
     if (hero.superview != host) [host insertSubview:hero atIndex:0];
@@ -728,10 +746,13 @@ static void applyHero(UIView *header, UIView *cover, CGFloat bottom, SGRWidePane
     if (!hero.fullBleed) {
         CGRect square = [cover convertRect:cover.bounds toView:header];
         // The redesign's is wider than Spotify's and lower, under the pinned buttons. The rows go down until Spotify's ends
-        // where this one does. Beside a CD it keeps Spotify's size, and so does an episode's.
-        if (hero.albumID && !hero.hasDisc && square.size.width >= MAX(kMinCover, hero.spotifySide - 0.5)) {
+        // where this one does. Beside a CD an album keeps Spotify's size. An episode's picture is laid out wide, so a square
+        // one is given the side Local Files has, with or without the disc.
+        BOOL ours = hero.squareArt || (hero.albumID && !hero.hasDisc);
+        if (ours && square.size.width >= MAX(kMinCover, hero.spotifySide - 0.5)) {
             hero.spotifySide = MAX(hero.spotifySide, square.size.width);
-            CGFloat width = SGRHeaderRoom(header).size.width, side = SGRSquareCoverSide(width), top = SGRSquareCoverTop(width);
+            CGFloat width = SGRHeaderRoom(header).size.width, top = SGRSquareCoverTop(width);
+            CGFloat side = hero.hasDisc ? SGRPlaylistSquareSide(width, header.window) : SGRSquareCoverSide(width);
             setSquareBottom(header, cover, top + side);
             square = CGRectMake(CGRectGetMidX(square) - side / 2, top, side, side);
         }
@@ -752,7 +773,7 @@ static void applyHero(UIView *header, UIView *cover, CGFloat bottom, SGRWidePane
 // The page's list, and how far down the screen its content starts at rest. The list rests short of its top, with the find
 // row hidden above, so what pulls the cover is measured from here and not from the list's inset.
 @property (nonatomic, weak) UIScrollView *list;
-// A podcast's cover: always the square, as its artwork carries the name and the network's mark up to its edges.
+// A podcast's cover rather than Local Files'.
 @property (nonatomic, readonly) BOOL show;
 - (instancetype)initForShow:(BOOL)show;
 @property (nonatomic) CGFloat restTop;
@@ -763,23 +784,38 @@ static void applyHero(UIView *header, UIView *cover, CGFloat bottom, SGRWidePane
 @end
 
 static void *kFadedContext = &kFadedContext;
+static NSString *const kOpaqueKey = @"spotifyglass.redesign.opaque";
 
-// A playlist's fade and not an album's: the cover goes first, the title and the buttons stay as they are until the bar.
-// Spotify fades an album's whole header from the first point of the scroll, which left all of it grey in the middle of
-// the screen, so the alpha it writes on the header's element is put back as it is written. A podcast keeps Spotify's fade:
-// there Spotify reads the alpha back to bring the name into the bar, which stayed empty with it held (9.1.78, 2026-12-22).
+// The cover scrolls away with the page and nothing fades it, as an album's. Spotify fades the whole header from the first
+// point of the scroll. On Local Files the alpha it writes on the header's element is put back as it is written, and the
+// title and the buttons go at the bar. A podcast's is read back by Spotify to bring the name into the bar, which stayed
+// empty with it held (9.1.78, 2026-12-22), so there only what is on screen is held.
 @implementation SGRDrawnCoverHero {
-    SGRDiscView *_disc;   // beside Local Files' square when picked, nil otherwise and on a podcast
-    UIView *_faded;   // the element, an ancestor, held only while the hero is in a window
+    SGRDiscView *_disc;   // beside the square when picked, nil otherwise
+    CALayer *_shadow;     // under the square, which clips and so cannot cast its own
+    UIView *_faded;       // the element, an ancestor, held only while the hero is in a window
 }
 
 - (void)didMoveToWindow {
     [super didMoveToWindow];
-    UIView *faded = self.window && !_show ? self.superview.superview.superview : nil;   // the host, the header, its element
+    UIView *faded = self.window ? self.superview.superview.superview : nil;   // the host, the header, its element
     if (faded == _faded) return;
-    [_faded removeObserver:self forKeyPath:@"alpha" context:kFadedContext];
+    if (_show) [_faded.layer removeAnimationForKey:kOpaqueKey];
+    else [_faded removeObserver:self forKeyPath:@"alpha" context:kFadedContext];
     _faded = faded;
-    [faded addObserver:self forKeyPath:@"alpha" options:NSKeyValueObservingOptionInitial context:kFadedContext];
+    if (_show) [self keepOpaque];
+    else [faded addObserver:self forKeyPath:@"alpha" options:NSKeyValueObservingOptionInitial context:kFadedContext];
+}
+
+// An animation from 1 to 1 over a podcast's alpha, which stays what Spotify wrote. Core Animation drops it as the app
+// leaves the front, so a scroll adds it again.
+- (void)keepOpaque {
+    if (!_show || !_faded || [_faded.layer animationForKey:kOpaqueKey]) return;
+    CABasicAnimation *opaque = [CABasicAnimation animationWithKeyPath:@"opacity"];
+    opaque.fromValue = opaque.toValue = @1;
+    opaque.duration = 1e9;
+    opaque.removedOnCompletion = NO;
+    [_faded.layer addAnimation:opaque forKey:kOpaqueKey];
 }
 
 - (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary *)change context:(void *)context {
@@ -797,42 +833,38 @@ static void *kFadedContext = &kFadedContext;
 
 - (void)listDidScroll {
     CGFloat scrolled = [self scrolled];
-    // The square of Local Files is gone before the title is far over it.
-    BOOL square = !_show && !self.dissolves;
-    CGFloat start = square ? 0 : kDrawnFadeStart, end = square ? kSquareFadeEnd : kDrawnFadeEnd;
-    // With a disc the square scrolls away with the page, as an album's does.
-    CGFloat alpha = self.sideways || _disc ? 1 : MAX(0, MIN(1, (end - scrolled) / (end - start)));
+    [self keepOpaque];
     [_disc turnForScroll:scrolled];
-    if (self.alpha != alpha) self.alpha = alpha;
     UIView *info = _info;
     CGFloat shown = _infoGone > 0 ? MAX(0, MIN(1, (_infoGone - scrolled) / kDrawnInfoFade)) : 1;
     if (info && info.alpha != shown) info.alpha = shown;
-    if (!self.dissolves && !self.sideways && alpha > 0) [self placeSquare];
 }
 
-// Up to the end of its fade the square stays where it is on the screen and shrinks while the title rises over it, as a
-// playlist's does; the hero goes up with the header, so in it the square goes down by as much.
+// Where an album's is: still in the header, and down with a pull, at its size.
 - (void)placeSquare {
-    if (_disc) {
-        CGFloat across = self.bounds.size.width;
-        if (across < 1) return;
-        CGFloat side = SGRPlaylistSquareSide(across, self.window);
-        CGRect square = CGRectMake((across - side) / 2, SGRSquareCoverTop(across) + self.stretch, side, side);
-        CGRect disc = SGRDiscBeside(&square, across);
-        if (!CGRectEqualToRect(_picture.frame, square)) _picture.frame = square;
-        // By bounds and center: the slide holds a transform.
-        _disc.bounds = (CGRect){CGPointZero, disc.size};
-        _disc.center = CGPointMake(CGRectGetMidX(disc), CGRectGetMidY(disc));
-        [_disc slideOutFrom:CGRectGetMidX(square)];
-        return;
-    }
-    CGFloat pull = self.stretch, scrolled = MIN(kDrawnFadeEnd, [self scrolled]);
-    CGFloat width = self.bounds.size.width, top = _show ? kDrawnTop : SGRSquareCoverTop(width);
-    // One that starts lower is clear of the find field already.
-    CGFloat cleared = _show ? kShowFindClear * MIN(1, pull / kShowFindPull) : MAX(0, kDrawnFindClear - (top - kDrawnTop)) * MIN(1, pull / kDrawnFindPull);
-    CGFloat side = (_show ? SGRSpotifyCoverSide(width) : SGRSquareCoverSide(width)) * (1 - scrolled * kDrawnShrink) - cleared;
-    CGRect frame = CGRectMake((width - side) / 2, top + pull + cleared + scrolled, side, side);
-    if (!CGRectEqualToRect(_picture.frame, frame)) _picture.frame = frame;
+    CGFloat width = self.bounds.size.width;
+    if (width < 1) return;
+    CGFloat side = SGRPlaylistSquareSide(width, self.window);
+    CGRect square = CGRectMake((width - side) / 2, SGRSquareCoverTop(width) + self.stretch, side, side);
+    CGRect disc = _disc ? SGRDiscBeside(&square, width) : CGRectZero;
+    [self drawSquare:square];
+    if (!_disc) return;
+    // By bounds and center: the slide holds a transform.
+    _disc.bounds = (CGRect){CGPointZero, disc.size};
+    _disc.center = CGPointMake(CGRectGetMidX(disc), CGRectGetMidY(disc));
+    [_disc slideOutFrom:CGRectGetMidX(square)];
+}
+
+// The picture and its shadow, at once: a layer of our own would follow a step behind.
+- (void)drawSquare:(CGRect)square {
+    if (CGRectEqualToRect(_picture.frame, square) && CGRectEqualToRect(_shadow.frame, square)) return;
+    BOOL resized = !CGSizeEqualToSize(_shadow.frame.size, square.size);
+    _picture.frame = square;
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    _shadow.frame = square;
+    if (resized) _shadow.shadowPath = [UIBezierPath bezierPathWithRoundedRect:(CGRect){CGPointZero, square.size} cornerRadius:SGRRadiusHeaderCover].CGPath;
+    [CATransaction commit];
 }
 
 - (instancetype)initForShow:(BOOL)show {
@@ -843,17 +875,19 @@ static void *kFadedContext = &kFadedContext;
     _picture.contentMode = UIViewContentModeScaleAspectFill;
     _picture.clipsToBounds = YES;
     [self.content addSubview:_picture];
-    if (show || !SGRFullBleedCovers()) {
-        self.dissolves = NO;
-        self.scrim.hidden = YES;
-        _picture.layer.cornerRadius = show ? SGRRadiusCover : SGRRadiusHeaderCover;
-        _picture.layer.cornerCurve = kCACornerCurveContinuous;
-    }
+    if (SGRFullBleedCovers()) return self;
+    self.dissolves = NO;
+    self.scrim.hidden = YES;
+    _picture.layer.cornerRadius = SGRRadiusHeaderCover;
+    _picture.layer.cornerCurve = kCACornerCurveContinuous;
     // Full bleed covers is off with a disc picked, from the launch after.
-    if (!show && SGHidden(SGRKeyAlbumDisc) && !SGRFullBleedCovers()) {
+    if (SGHidden(SGRKeyAlbumDisc)) {
         _disc = [SGRDiscView new];
         [self.content insertSubview:_disc belowSubview:_picture];
     }
+    _shadow = [CALayer layer];
+    SGRSquareCoverShadow(_shadow);
+    [self.content.layer insertSublayer:_shadow below:_picture.layer];
     return self;
 }
 
@@ -865,7 +899,9 @@ static void *kFadedContext = &kFadedContext;
 - (void)layoutSubviews {
     [super layoutSubviews];
     _disc.covered = self.dissolves || self.sideways;   // as on an album's page, none beside a cover there
-    if (self.dissolves || self.sideways) _picture.frame = self.bounds;
+    BOOL whole = self.dissolves || self.sideways;
+    _shadow.hidden = whole;
+    if (whole) _picture.frame = self.bounds;
     else [self placeSquare];
 }
 
@@ -1012,8 +1048,8 @@ static void applyDrawnCover(UIView *header, SGRHeaderInfo *info, CGFloat bottom,
         return;
     }
     CGFloat width = across.size.width;
-    BOOL square = !show && !SGRFullBleedCovers();
-    CGFloat under = (square ? SGRSquareCoverTop(width) + SGRPlaylistSquareSide(width, header.window) : kDrawnTop + SGRSpotifyCoverSide(width)) + kDrawnGap - inset;
+    CGFloat under = (SGRFullBleedCovers() ? kDrawnTop + SGRSpotifyCoverSide(width) + kDrawnAcrossGap
+                                           : SGRSquareCoverTop(width) + SGRPlaylistSquareSide(width, header.window) + kDrawnGap) - inset;
     CGFloat room = sideways ? 0 : show ? showRoom(header, column, info, under) : localFilesRoom(column, title, under);
     NSDirectionalEdgeInsets margins = column.directionalLayoutMargins;
     if (!column.layoutMarginsRelativeArrangement || fabs(margins.top - room) > 0.5) {
@@ -1055,7 +1091,7 @@ static void applyDrawnCover(UIView *header, SGRHeaderInfo *info, CGFloat bottom,
     SGRAlbumSetArtwork(host, image);
 }
 
-// Spotify loads a podcast's cover at the 112pt it draws it, soft at the square's 242, so the large one is asked for once
+// Spotify loads a podcast's cover at the 112pt it draws it, soft at the square's size, so the large one is asked for once
 // and Spotify's shows until it is in.
 static void applyShowCover(UIView *header, UIView *cover, SGRHeaderInfo *info, UIView *page, CGFloat bottom) {
     __weak UIView *weakHeader = header;

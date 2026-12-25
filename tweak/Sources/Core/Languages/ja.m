@@ -2502,6 +2502,7 @@ const char *const SGLanguage_ja[] = {
     "Adjust background", "背景を調整",
     "Adjust style", "スタイルを調整",
     "Album and playlist covers", "アルバムとプレイリストのジャケット",
+    "Album, playlist and podcast covers", "アルバム、プレイリスト、ポッドキャストのジャケット",
     "Also for the player and the lock screen", "プレーヤーとロック画面にも適用します",
     "Also shows on Apple Watch (iOS 18) and in CarPlay (iOS 26).", "Apple Watch（iOS 18）とCarPlay（iOS 26）にも表示されます。",
     "An AI you choose gets the words of your request", "選んだAIには、リクエストの言葉が送られます",
