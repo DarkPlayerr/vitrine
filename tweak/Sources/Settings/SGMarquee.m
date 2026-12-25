@@ -145,7 +145,7 @@ static BOOL readsRightToLeft(NSString *text) {
     NSArray<NSNumber *> *away = @[@0, @(edge), @(1 - edge), @1];
     NSArray<NSNumber *> *atStart = _rightToLeft ? @[@0, @(edge), @1, @1] : @[@0, @0, @(1 - edge), @1];
     _fade.locations = atStart;
-    CFTimeInterval glide = turn / kSpeed;
+    CFTimeInterval glide = turn / (_speed > 0 ? _speed : kSpeed);
     // One way round: the copy arrives where the text began, so the jump back shows nothing.
     CABasicAnimation *scroll = [CABasicAnimation animationWithKeyPath:@"transform.translation.x"];
     scroll.fromValue = @0;
@@ -160,7 +160,7 @@ static BOOL readsRightToLeft(NSString *text) {
     [CATransaction setCompletionBlock:^{
         if (UIApplication.sharedApplication.applicationState != UIApplicationStateBackground) [weakSelf setNeedsLayout];
     }];
-    CFTimeInterval begin = [self.layer convertTime:CACurrentMediaTime() fromLayer:nil] + kRest;
+    CFTimeInterval begin = [self.layer convertTime:CACurrentMediaTime() fromLayer:nil] + (_rest > 0 ? _rest : kRest);
     for (CAAnimation *animation in @[scroll, start]) {
         animation.beginTime = begin;
         animation.duration = glide;

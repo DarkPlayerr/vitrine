@@ -11,4 +11,7 @@
 @property (nonatomic, copy) NSAttributedString *attributedText;
 @property (nonatomic, strong) UIFont *font;
 @property (nonatomic, strong) UIColor *textColor;
+// For a line that is not up for long, as a lyric's: the rest before each turn and the points a second. 0 is the usual.
+@property (nonatomic) CFTimeInterval rest;
+@property (nonatomic) CGFloat speed;
 @end

@@ -85,8 +85,8 @@ static SGRNine measure(CGFloat top, CGFloat less, CGFloat height, BOOL max) {
     SGRNine m = {top, less, height};
     m.stageX = max ? 14 : 114;
     m.stageW = 430 - m.stageX;
-    m.visH = 402 - less - top;
-    m.bar = 190 + top + m.visH + 14;
+    m.visH = 392 - less - top;
+    m.bar = 200 + top + m.visH + 14;
     m.header = m.bar + 14;
     m.tab = 198 + top;
     m.step = MIN(63, ((624 - less) - m.tab - 40) / 6);
@@ -236,8 +236,8 @@ static NSArray<NSString *> *visNames(void) {
             path(context, [NSString stringWithFormat:@"M10 %f C36 %f 92 %f 104 %f", 660 - l, 678 - l, 672 - l, 706 - l], 0, 0xbed0ff, 0.75, 2);
         }
         // the stage
-        SGRBox(context, CGRectMake(x0 - 2, 188 + t, w0 + 4, (778 - l) - (188 + t)), 8, SGRHex(0x8d9ccc, 1));
-        CGPathRef stage = SGRCorners(CGRectMake(x0, 190 + t, w0, (776 - l) - (190 + t)), 0, 0, 12, 12);
+        SGRBox(context, CGRectMake(x0 - 2, 198 + t, w0 + 4, (778 - l) - (198 + t)), 8, SGRHex(0x8d9ccc, 1));
+        CGPathRef stage = SGRCorners(CGRectMake(x0, 200 + t, w0, (776 - l) - (200 + t)), 0, 0, 12, 12);
         SGRFill(context, stage, UIColor.blackColor);
         CGPathRelease(stage);
         SGRShadeBox(context, CGRectMake(x0, m.bar - 14, w0, 28), 0, SGRStops({0, 0x2a3054, 1}, {1, 0x1c2140, 1}));
@@ -289,7 +289,6 @@ static NSArray<NSString *> *visNames(void) {
         if (volume) {
             aqua(context, 192, 860, 16);
             SGRSpeakerGlyph(context, 190, 860, SGRHex(kInk, 1));
-            path(context, @"M312 849 V867 L262 864 Z", 0xeef3fe, 0x98a7d2, 1, 1);
         }
         aqua(context, 350, 860, 17);
         aqua(context, 393, 860, 17);
@@ -326,7 +325,7 @@ static NSArray<NSString *> *visNames(void) {
     // Spotify's song menu opens only for a touch near the corner its own ⋯ is in.
     [self put:self.more x:408 y:113 + t w:44 h:28];
 
-    self.vis.frame = [self x:x0 y:190 + t w:w0 h:m.visH];
+    self.vis.frame = [self x:x0 y:200 + t w:w0 h:m.visH];
     _picture.frame = self.vis.frame;
     [self put:_pane x:x0 + 16 y:m.bar w:20 h:28];
     [self put:_back x:x0 + 38 y:m.bar w:20 h:28];
@@ -368,7 +367,13 @@ static NSArray<NSString *> *visNames(void) {
     [self put:self.play x:48 y:856 - l w:64 h:64];
     [self put:self.previous x:107 y:860 - l w:40 h:44];
     [self put:self.next x:148 y:860 - l w:40 h:44];
-    [self placeVolume:CGRectMake(214, 839 - l, 98, 42)];
+    [self placeVolume:CGRectMake(218, 839 - l, 98, 42)];
+    [self volumeKnob:CGSizeMake(14, 20) draw:^(CGContextRef context) {
+        CGRect r = CGRectMake(0, 0, 14, 20);
+        SGRShadeBox(context, r, 4, SGRStops({0, 0xffffff, 1}, {1, 0xcfe0ee, 1}));
+        SGRShadeBox(context, CGRectMake(5.5, 3, 3, 14), 1.5, SGRStops({0, 0x8ef27a, 1}, {0.45, 0x23bd23, 1}, {1, 0x0e7a14, 1}));
+        SGREdge(context, CGRectInset(r, 0.5, 0.5), 4, SGRHex(0x2d5a48, 1), 1);
+    }];
     [self put:self.shuffle x:350 y:860 - l w:36 h:36];
     [self put:self.repeat x:393 y:860 - l w:36 h:36];
 }

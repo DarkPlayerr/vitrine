@@ -60,6 +60,7 @@ static const CGFloat kVolumeShare = 0.6;
         knob.contentsScale = self.traitCollection.displayScale;
         knob.contents = (id)[self face:_knobSize draw:_knobArt].CGImage;
     }
+    for (UILabel *line in self.lines) ((SGRSlidingLabel *)line).hurried = YES;
     [self showFaces];
 }
 
@@ -202,6 +203,18 @@ static const CGFloat kVolumeShare = 0.6;
     _volume.transform = CGAffineTransformMakeScale(kVolumeShare, kVolumeShare);
     _volume.bounds = CGRectMake(0, 0, frame.size.width / kVolumeShare, frame.size.height / kVolumeShare);
     _volume.center = CGPointMake(CGRectGetMidX(frame), CGRectGetMidY(frame));
+}
+
+- (void)volumeKnob:(CGSize)size draw:(void (^)(CGContextRef))draw {
+    if (!_volume || self.unit <= 0) return;
+    // At the row's own scale, so it comes out `size` once the row is drawn small.
+    SGRPlayerVolumeRowKnob(_volume, SGRArtImage(size, self.unit / kVolumeShare, draw));
+}
+
+- (void)volumeBar:(CGSize)size full:(void (^)(CGContextRef))full empty:(void (^)(CGContextRef))empty {
+    if (!_volume || self.unit <= 0) return;
+    CGFloat unit = self.unit / kVolumeShare;
+    SGRPlayerVolumeRowBar(_volume, size.height * unit, SGRArtImage(size, unit, full), SGRArtImage(size, unit, empty));
 }
 
 - (void)progressX:(CGFloat)x y:(CGFloat)y w:(CGFloat)w knob:(CGSize)size draw:(void (^)(CGContextRef))draw {

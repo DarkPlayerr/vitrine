@@ -54,6 +54,7 @@ UIImage *SGRArtImage(CGSize size, CGFloat unit, void (^draw)(CGContextRef contex
 
 // A label whose text scrolls where it does not fit (SGMarqueeLabel), instead of shrinking or being cut.
 @interface SGRSlidingLabel : UILabel
+@property (nonatomic) BOOL hurried;   // a lyric line: it sets off almost at once
 @end
 
 // The same in pixel type where it can be; its font's size sets the dot, one eighth of it.

@@ -36,6 +36,10 @@
 // The row for the volume, drawn small: `rect` is where it goes, its height the area it takes a touch in.
 - (void)addVolume:(UIColor *)ink empty:(UIColor *)empty;
 - (void)placeVolume:(CGRect)rect;
+// The volume's thumb, `size` in page units.
+- (void)volumeKnob:(CGSize)size draw:(void (^)(CGContextRef context))draw;
+// The volume's track as a picture bar, `size` in page units: `full` up to the value, `empty` past it.
+- (void)volumeBar:(CGSize)size full:(void (^)(CGContextRef context))full empty:(void (^)(CGContextRef context))empty;
 // The progress as a straight groove the page draws, with `knob` riding on it.
 - (void)progressX:(CGFloat)x y:(CGFloat)y w:(CGFloat)w knob:(CGSize)size draw:(void (^)(CGContextRef context))draw;
 // The visualizations to step through and the setting that keeps the pick.

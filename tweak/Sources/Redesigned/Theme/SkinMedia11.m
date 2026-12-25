@@ -84,7 +84,7 @@ static void silverPill(CGContextRef context, CGRect r, CGFloat left, CGFloat rig
     _display = [self spot:SGL(@"Visualizer") tap:^(SGRSkinRetro *skin) { [skin pickVisualization:skin.pick + 1]; }];
     _display.pressColor = nil;
     _chooser = [self menu:SGL(@"Player style") items:^(SGRSkinRetro *skin) { return [skin styleItems]; }];
-    [self addVolume:SGRHex(0x3c9cf0, 1) empty:SGRHex(0x070a14, 1)];
+    [self addVolume:SGRHex(0x3c9cf0, 1) empty:SGRHex(0x6d7894, 1)];
 
     SGRSkinProgress *progress = self.progress;
     progress.fillColor = SGRHex(0x3c9cf0, 1);
@@ -159,8 +159,9 @@ static void silverPill(CGContextRef context, CGRect r, CGFloat left, CGFloat rig
         SGRBox(context, CGRectMake(14, 802 - l, 412, 5), 2.5, SGRHex(0x0d1222, 1));
         CGContextSaveGState(context);
         CGContextTranslateCTM(context, 0, -l);
-        // the two curves
-        NSString *sweep = @"M-2 840 H38 C68 840 76 922 118 922 H322 C364 922 372 840 402 840 H442";
+        // the two curves, drawn out around the wider bar the volume needs
+        NSString *sweep = volume ? @"M-2 840 H0 C22 840 30 922 66 922 H374 C410 922 418 840 440 840 H442"
+                                 : @"M-2 840 H38 C68 840 76 922 118 922 H322 C364 922 372 840 402 840 H442";
         CGPathRef under = SGRPathMake([sweep stringByAppendingString:@" V1200 H-2 Z"]), line = SGRPathMake(sweep);
         SGRFill(context, under, SGRHex(0x000000, 0.35));
         SGRStroke(context, line, SGRHex(0x000000, 0.85), 3);
@@ -170,9 +171,10 @@ static void silverPill(CGContextRef context, CGRect r, CGFloat left, CGFloat rig
         CGContextRestoreGState(context);
         CGPathRelease(under);
         CGPathRelease(line);
-        SGRShadeBox(context, CGRectMake(94, 854, 252, 48), 24, SGRStops({0, 0x7887aa, 0.28}, {0.5, 0x0a0d18, 0.55}, {1, 0x000000, 0.6}));
-        SGREdge(context, CGRectMake(94.5, 854.5, 251, 47), 24, SGRHex(0x000000, 0.9), 1);
-        SGREdge(context, CGRectMake(95.5, 856, 249, 46), 23, SGRHex(0xa0b4e1, 0.3), 1);
+        CGRect bar = volume ? CGRectMake(44, 854, 352, 48) : CGRectMake(94, 854, 252, 48);
+        SGRShadeBox(context, bar, 24, SGRStops({0, 0x7887aa, 0.28}, {0.5, 0x0a0d18, 0.55}, {1, 0x000000, 0.6}));
+        SGREdge(context, CGRectInset(bar, 0.5, 0.5), 24, SGRHex(0x000000, 0.9), 1);
+        SGREdge(context, CGRectMake(bar.origin.x + 1.5, 856, bar.size.width - 3, 46), 23, SGRHex(0xa0b4e1, 0.3), 1);
         silverPill(context, CGRectMake(141, 863, 64, 30), 15, 4);
         silverPill(context, CGRectMake(235, 863, 64, 30), 4, 15);
         flat(context, CGRectMake(155, 872, 2.5, 12), 0xffffff, 1);
@@ -191,9 +193,8 @@ static void silverPill(CGContextRef context, CGRect r, CGFloat left, CGFloat rig
         SGRDot(context, 220, 878, 29, SGRHex(0x0d44a4, 1));
         CGContextRestoreGState(context);
         SGRGlossOrb(context, 220, 878, 29, 0x74d4ff, 0x052a78);
+        if (volume) SGRSpeakerGlyph(context, 325, 878, SGRHex(0xeef4ff, 1));
         CGContextRestoreGState(context);
-        // Under the bar, which has no room for it.
-        if (volume) SGRSpeakerGlyph(context, 150, 938 - l, SGRHex(0xeef4ff, 1));
     };
 }
 
@@ -247,12 +248,15 @@ static void silverPill(CGContextRef context, CGRect r, CGFloat left, CGFloat rig
     }];
     self.progress.lineWidth = 5 * unit;
 
-    [self put:self.shuffle x:118 y:878 - l w:36 h:36];
-    [self put:self.repeat x:322 y:878 - l w:36 h:36];
+    [self put:self.shuffle x:self.volume ? 72.5 : 118 y:878 - l w:36 h:36];
+    [self put:self.repeat x:self.volume ? 112 : 322 y:878 - l w:36 h:36];
     [self put:self.previous x:164 y:878 - l w:44 h:36];
     [self put:self.play x:220 y:878 - l w:66 h:66];
     [self put:self.next x:276 y:878 - l w:44 h:36];
-    [self placeVolume:CGRectMake(164, 918 - l, 126, 40)];
+    [self placeVolume:CGRectMake(338, 857 - l, 37, 42)];
+    [self volumeKnob:CGSizeMake(16, 16) draw:^(CGContextRef context) {
+        SGRGlossOrb(context, 8, 8, 6, 0xe8f6ff, 0x2a78d8);
+    }];
 }
 
 - (void)showFaces {

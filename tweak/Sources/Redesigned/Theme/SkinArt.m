@@ -245,6 +245,8 @@ void SGRPixel(CGContextRef context, NSString *text, CGFloat x, CGFloat y, CGFloa
     if (over) {
         _run = [[SGMarqueeLabel alloc] initWithFrame:self.bounds];
         _run.userInteractionEnabled = NO;
+        _run.rest = _hurried ? 0.5 : 0;
+        _run.speed = _hurried ? 65 : 0;
         _run.accessibilityElementsHidden = YES;   // this label says it
         [self fill:_run];
         [self addSubview:_run];

@@ -186,6 +186,22 @@ static void skip(CGContextRef context, CGFloat x, CGFloat y, int way) {
     }];
     self.progress.lineWidth = 6 * unit;
     [self placeVolume:CGRectMake(66, 377 + top, 356, 44)];
+    CGRect bar = CGRectMake(0, 0, 356, 16);
+    [self volumeBar:bar.size full:^(CGContextRef context) {
+        CGPathRef path = CGPathCreateWithRect(bar, NULL);
+        SGRShade(context, path, CGPointZero, CGPointMake(bar.size.width, 0), SGRStops({0, 0x1f8a10, 1}, {0.6, 0xd6c61a, 1}, {1, 0xd0401a, 1}));
+        CGPathRelease(path);
+        bevel(context, bar, 0x10101a, 0x6a6a88, 2);
+    } empty:^(CGContextRef context) {
+        CGPathRef path = CGPathCreateWithRect(bar, NULL);
+        SGRShade(context, path, CGPointZero, CGPointMake(bar.size.width, 0), SGRStops({0, 0x123a0c, 1}, {0.6, 0x3a3414, 1}, {1, 0x421412, 1}));
+        CGPathRelease(path);
+        bevel(context, bar, 0x10101a, 0x6a6a88, 2);
+    }];
+    [self volumeKnob:CGSizeMake(28, 26) draw:^(CGContextRef context) {
+        SGRShadeBox(context, CGRectMake(0, 0, 28, 26), 0, SGRStops({0, 0xd9dae2, 1}, {1, 0x9a9bac, 1}));
+        bevel(context, CGRectMake(0, 0, 28, 26), 0xffffff, 0x3a3a4c, 3);
+    }];
     [self lines:self.lines font:small x:28 y:797 - less step:28 w:384];
     _picked.frame = [self x:22 y:813 - less w:396 h:24];
     _picked.hidden = !self.showsLines;
