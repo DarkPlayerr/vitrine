@@ -118,6 +118,9 @@ static SGRSkinView *make(void) {
         case SGRPlayerStyleRecord: return [SGRSkinRecord new];
         case SGRPlayerStyleHandheld: return [SGRSkinHandheld new];
         case SGRPlayerStyleWater: return [SGRSkinWater new];
+        case SGRPlayerStyleAmp: return [SGRSkinAmp new];
+        case SGRPlayerStyleMedia9: return [SGRSkinMedia9 new];
+        case SGRPlayerStyleMedia11: return [SGRSkinMedia11 new];
         case SGRPlayerStyleStandard: break;
     }
     return nil;

@@ -14,6 +14,10 @@
 @property (nonatomic) CGFloat corner;        // negative, the default: round
 @property (nonatomic) CGFloat shadow;        // the height a key stands at, 0 for none; it goes down when pressed
 @property (nonatomic, readonly) CALayer *plate;
+// For a style that draws its buttons itself: no glyph, `face` in its place if set, and `pressColor` while touched.
+@property (nonatomic) BOOL bare;
+@property (nonatomic, strong) UIImage *face;
+@property (nonatomic, strong) UIColor *pressColor;
 @end
 
 // The song's progress as a line of any shape. `point` answers where `share` (0 to 1) of the song is in the view's

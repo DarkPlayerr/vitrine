@@ -9,6 +9,23 @@ static const CGFloat kLeastTouch = 44;
 @implementation SGRSkinButton {
     UIImageView *_glyph;
     void (^_tapped)(void);
+    UIImageView *_picture;
+}
+
+- (void)setBare:(BOOL)bare {
+    _bare = bare;
+    _glyph.hidden = bare;
+}
+
+- (void)setFace:(UIImage *)face {
+    _face = face;
+    if (!_picture && face) {
+        _picture = [UIImageView new];
+        _picture.contentMode = UIViewContentModeScaleAspectFit;
+        _picture.frame = self.bounds;
+        [self addSubview:_picture];
+    }
+    _picture.image = face;
 }
 
 + (instancetype)buttonWithSymbol:(NSString *)symbol label:(NSString *)label onTap:(void (^)(void))tapped {
@@ -86,7 +103,7 @@ static const CGFloat kLeastTouch = 44;
         _plate.shadowOffset = CGSizeMake(0, _shadow * 0.7);
     }
     [CATransaction commit];
-    _glyph.frame = bounds;
+    _glyph.frame = _picture.frame = bounds;
 }
 
 - (BOOL)pointInside:(CGPoint)point withEvent:(UIEvent *)event {
@@ -98,6 +115,12 @@ static const CGFloat kLeastTouch = 44;
     if (highlighted == self.highlighted) return;
     [super setHighlighted:highlighted];
     CGFloat down = _shadow;
+    if (_pressColor) {
+        [CATransaction begin];
+        [CATransaction setDisableActions:YES];
+        _plate.backgroundColor = (highlighted ? _pressColor : _plateColor).CGColor;
+        [CATransaction commit];
+    }
     SGRAnimate(SGRMotionPress, ^{
         // A key goes down; a disc shrinks.
         self.transform = !highlighted ? CGAffineTransformIdentity
