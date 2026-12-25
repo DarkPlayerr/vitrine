@@ -5,8 +5,8 @@
 //
 // Tree (9.2.10): every row of those lists (Search_FeatureImpl.TouchCancellingCollectionView) keeps its cover as a
 // clipping 48x48 view: a Search_ECMKit.MaskView in a song's, an artist's and a recent's row (r=0, 24 and 4), a plain
-// UIView in an album's (r=0) and a playlist's (r=4). The first result's card (SearchTopCard.x) scales that same view up,
-// and the corner with it. A carousel is a list of its own in one of the results' cells, and each of its cells
+// UIView in an album's (r=0) and a playlist's (r=4). SearchTopCard.x may scale the first result's up and round it for
+// that size, so a scaled one is left alone. A carousel is a list of its own in one of the results' cells, and each of its cells
 // (RecommendationsCardElement) holds a clipping square as wide as itself, 113 pt.
 // Threading: main thread only.
 #import "Core/SGCore.h"
@@ -18,10 +18,12 @@ static Class sListClass;
 
 // NO when the cell has no cover of that side, or none sized yet.
 static BOOL roundCover(UIView *cell, CGFloat side, CGFloat radius) {
-    CALayer *layer = SGFindRemembered(cell, &kCoverKey, ^BOOL(UIView *v) {
+    UIView *cover = SGFindRemembered(cell, &kCoverKey, ^BOOL(UIView *v) {
         return v.clipsToBounds && fabs(v.bounds.size.width - side) < 0.5 && fabs(v.bounds.size.height - side) < 0.5;
-    }).layer;
-    if (!layer) return NO;
+    });
+    if (!cover) return NO;
+    if (!CGAffineTransformIsIdentity(cover.transform)) return YES;   // the first result's, drawn large
+    CALayer *layer = cover.layer;
     if (layer.cornerRadius >= side / 2 - 0.5) return YES;
     if (layer.cornerRadius != radius) layer.cornerRadius = radius;
     if (layer.cornerCurve != kCACornerCurveContinuous) layer.cornerCurve = kCACornerCurveContinuous;
