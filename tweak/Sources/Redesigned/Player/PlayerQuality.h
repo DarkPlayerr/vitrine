@@ -13,3 +13,6 @@ static inline NSString *SGRQualityName(NSString *level) {
     return @{@"low": @"Low", @"normal": @"Normal", @"high": @"High", @"very_high": @"Very High",
              @"hifi": @"Lossless", @"hifi_24": @"Lossless"}[level ?: @""];
 }
+
+// That label for the file playing now, not translated; nil while nothing tells. Whatever the switch says. Main thread.
+NSString *SGRPlayerQualityNow(void);

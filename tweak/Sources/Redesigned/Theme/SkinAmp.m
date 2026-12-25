@@ -3,6 +3,7 @@
 #import "SkinStyles.h"
 #import "Core/SGCore.h"
 #import "Redesigned/Player/Player.h"
+#import "Redesigned/Player/PlayerQuality.h"
 #import "Shared/Player/PlayerState.h"
 
 static const uint32_t kGreen = 0x2bef2b, kBrass = 0xd9c27a, kInk = 0x14141f, kText = 0xb9b9d0;
@@ -54,7 +55,7 @@ static void skip(CGContextRef context, CGFloat x, CGFloat y, int way) {
 }
 
 @implementation SGRSkinAmp {
-    SGRPixelLabel *_digits;
+    SGRPixelLabel *_digits, *_quality;
     UIImageView *_state;
     UIView *_crawl, *_picked;
     CALayer *_words;
@@ -75,6 +76,12 @@ static void skip(CGContextRef context, CGFloat x, CGFloat y, int way) {
     _digits.textColor = SGRHex(kGreen, 1);
     _digits.isAccessibilityElement = NO;
     [self addSubview:_digits];
+    _quality = [SGRPixelLabel new];
+    _quality.textColor = SGRHex(kGreen, 1);
+    _quality.backgroundColor = SGRHex(0x061206, 1);
+    _quality.textAlignment = NSTextAlignmentCenter;
+    _quality.accessibilityLabel = SGL(@"Streaming quality");
+    [self addSubview:_quality];
     _state = [UIImageView new];
     [self addSubview:_state];
     _crawl = [UIView new];
@@ -118,14 +125,6 @@ static void skip(CGContextRef context, CGFloat x, CGFloat y, int way) {
         for (int i = -1; i <= 1; i++) SGRDot(context, 412 + i * 6, 77 + top, 2, SGRHex(kInk, 1));
         well(context, CGRectMake(18, 96 + top, 404, 154), 0x000000);
         SGRPixel(context, @"88:88", 54, 108 + top, 6, SGRHex(0x0b260b, 1), -1);
-        flat(context, CGRectMake(28, 214 + top, 48, 24), 0x061206);
-        SGRPixel(context, @"320", 34, 219 + top, 2, SGRHex(kGreen, 1), -1);
-        SGRPixel(context, @"KBPS", 82, 219 + top, 2, SGRHex(0x9a9ab4, 1), -1);
-        flat(context, CGRectMake(144, 214 + top, 36, 24), 0x061206);
-        SGRPixel(context, @"44", 151, 219 + top, 2, SGRHex(kGreen, 1), -1);
-        SGRPixel(context, @"KHZ", 186, 219 + top, 2, SGRHex(0x9a9ab4, 1), -1);
-        SGRPixel(context, @"MONO", 268, 219 + top, 2, SGRHex(0x3c4a3c, 1), -1);
-        SGRPixel(context, @"STEREO", 406, 219 + top, 2, SGRHex(kGreen, 1), 1);
         flat(context, CGRectMake(18, 262 + top, 404, 18), kInk);
         bevel(context, CGRectMake(18, 262 + top, 404, 18), 0x08080e, 0x6c6c94, 2);
         key(context, CGRectMake(18, 310 + top, 92, 62));
@@ -172,6 +171,7 @@ static void skip(CGContextRef context, CGFloat x, CGFloat y, int way) {
     self.title.frame = [self x:28 y:172 + top w:192 h:30];
     self.artist.frame = [self x:220 y:172 + top w:192 h:30];
     [self showCrawl];
+    [self showQuality];
 
     CGFloat room = 262 - less - top;
     self.art.frame = [self x:220 - room / 2 y:469 + top w:room h:room];
@@ -205,6 +205,23 @@ static void skip(CGContextRef context, CGFloat x, CGFloat y, int way) {
     [self lines:self.lines font:small x:28 y:797 - less step:28 w:384];
     _picked.frame = [self x:22 y:813 - less w:396 h:24];
     _picked.hidden = !self.showsLines;
+}
+
+// The quality Spotify reports for the file playing, and nothing while it reports none.
+- (void)showQuality {
+    NSString *name = SGRPlayerQualityNow(), *text = name ? SGL(name).uppercaseString : nil;
+    _quality.hidden = !text;
+    if (!text) return;
+    _quality.accessibilityValue = SGL(name);
+    _quality.font = [UIFont systemFontOfSize:16 * self.unit];
+    _quality.frame = [self x:28 y:214 + self.top w:MIN(384, SGRPixelWidth(text, 2) + 14) h:24];
+    if (![_quality.text isEqualToString:text]) _quality.text = text;
+}
+
+// Every report, not only changes: the level can move within a song.
+- (void)playerStateDidReport:(SPTPlayerState *)state {
+    [super playerStateDidReport:state];
+    if (self.window) [self showQuality];
 }
 
 // The song's line goes by, over and over.
