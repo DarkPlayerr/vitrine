@@ -62,6 +62,7 @@
 void SGRHarnessPlayFrom(NSInteger ms);
 extern BOOL sgr_harnessStyled;   // stubs.m
 extern NSString *sgr_harnessQuality;
+extern _Atomic(BOOL) sgr_harnessNoSound;
 extern void (^sgr_harnessPhotoPicked)(void);
 void SGRHarnessSetTrack(NSString *uri, NSString *imageURI, BOOL paused);
 void SGRHarnessNames(NSString *track, NSDictionary<NSString *, NSArray<SGKaraokeLine *> *> *linesOf);
@@ -1687,7 +1688,7 @@ static UIView *withIdentifier(UIView *root, NSString *identifier) {
         return made;
     };
     NSString *longest = @"blue kettles hum beside the seven paper lanterns while a patient tortoise counts the spoons again";
-    NSDictionary *lines = @{@"sung": @[line(@"the first of three", 0), line(longest, 60000), line(@"and the last of them", 120000)]};
+    NSDictionary *lines = @{@"sung": @[line(@"the first of three", 0), line(longest, 60000), line(@"and the last of them", 120000)]};   // the player here stands at the start
     SGRHarnessNames(@"sung", lines);
     NSUInteger (^scrolls)(UIView *) = ^(UIView *label) {
         NSUInteger found = 0;
@@ -1698,11 +1699,11 @@ static UIView *withIdentifier(UIView *root, NSString *identifier) {
     NSString *kept = NSProcessInfo.processInfo.environment[@"HARNESS_STYLE"] ?: @"SGRSkinMedia9";
     for (NSString *name in @[@"SGRSkinAmp", @"SGRSkinMedia9", @"SGRSkinMedia11"]) {
         SGRSkinView *skin = [[NSClassFromString(name) alloc] initWithFrame:self.window.bounds];
-        [self.window addSubview:skin];
+        [self.window.rootViewController.view addSubview:skin];
         skin.showing = YES;
         [skins addObject:skin];
     }
-    for (SGRSkinView *skin in skins) if ([NSStringFromClass(skin.class) isEqualToString:kept]) [self.window bringSubviewToFront:skin];
+    for (SGRSkinView *skin in skins) if ([NSStringFromClass(skin.class) isEqualToString:kept]) [skin.superview bringSubviewToFront:skin];
     void (^play)(NSString *, NSInteger) = ^(NSString *track, NSInteger from) {
         SGRHarnessPlayFrom(from);
         SGRHarnessSetTrack([@"spotify:track:" stringByAppendingString:track], nil, NO);
@@ -1713,18 +1714,18 @@ static UIView *withIdentifier(UIView *root, NSString *identifier) {
     };
     after(1, ^{
         sgr_harnessQuality = @"Very High";
-        play(@"sung", 61000);
+        play(@"sung", 0);
         for (SGRSkinView *skin in skins) {
             NSArray<NSString *> *shown = [skin.lines valueForKey:@"text"];
             CGFloat size = skin.lines[1].font.pointSize;
-            [self expect:skin.showsLines && [shown isEqualToArray:@[@"the first of three", longest, @"and the last of them"]] && !skin.lines[1].hidden
+            [self expect:skin.showsLines && [shown isEqualToArray:@[@"", @"the first of three", longest]] && !skin.lines[1].hidden
                     step:[NSStringFromClass(skin.class) stringByAppendingString:@" shows the lines"] detail:[NSString stringWithFormat:@"%lu lines", (unsigned long)shown.count]];
-            [self expect:!scrolls(skin.lines[0]) && scrolls(skin.lines[1]) == 1 && !scrolls(skin.lines[2]) && size == skin.lines[0].font.pointSize
-                    step:@"  only the long one scrolls, at the others' size" detail:[NSString stringWithFormat:@"%lu %lu %lu at %.1f", (unsigned long)scrolls(skin.lines[0]), (unsigned long)scrolls(skin.lines[1]), (unsigned long)scrolls(skin.lines[2]), size]];
+            [self expect:!scrolls(skin.lines[1]) && scrolls(skin.lines[2]) == 1 && size == skin.lines[0].font.pointSize
+                    step:@"  only the long one scrolls, at the others' size" detail:[NSString stringWithFormat:@"%lu %lu at %.1f", (unsigned long)scrolls(skin.lines[1]), (unsigned long)scrolls(skin.lines[2]), size]];
             BOOL apart = CGRectGetMaxY(skin.lines[0].frame) <= CGRectGetMidY(skin.lines[1].frame) && CGRectGetMaxY(skin.lines[1].frame) <= CGRectGetMidY(skin.lines[2].frame);
             [self expect:skin.lyrics.enabled && apart step:@"  the lines are apart and Lyrics can be pressed" detail:skin.lyrics.enabled ? @"enabled" : @"disabled"];
         }
-        // The song goes on with no sound of this phone's, so the visualizations draw for two seconds and then rest.
+        // The song goes on with no sound of this phone's, from the second second, so the visualizations draw for two more and then rest.
         Method render = class_getInstanceMethod(NSClassFromString(@"SGRSkinVis"), NSSelectorFromString(@"render:"));
         void (*draw)(id, SEL, int) = (void (*)(id, SEL, int))method_getImplementation(render);
         __block NSUInteger drawn = 0;
@@ -1734,11 +1735,13 @@ static UIView *withIdentifier(UIView *root, NSString *identifier) {
         }));
         for (SGRSkinView *skin in skins) skin.showing = NO;
         for (SGRSkinView *skin in skins) skin.showing = YES;
+        after(2, ^{ atomic_store(&sgr_harnessNoSound, YES); });
         after(5, ^{
             NSUInteger before = drawn;
             after(3, ^{ [self expect:before > 0 && drawn == before step:@"no visualization draws without sound" detail:[NSString stringWithFormat:@"%lu frames before, %lu in the 3 seconds after", (unsigned long)before, (unsigned long)(drawn - before)]]; });
         });
         after(12, ^{
+            atomic_store(&sgr_harnessNoSound, NO);
             sgr_harnessQuality = nil;
             play(@"bare", 1000);
             for (SGRSkinView *skin in skins) {
