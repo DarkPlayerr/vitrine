@@ -227,6 +227,7 @@ void SGRPixel(CGContextRef context, NSString *text, CGFloat x, CGFloat y, CGFloa
     NSString *_running;     // what it was made for
 }
 
+- (BOOL)slides { return _run != nil; }
 - (CGFloat)textWidth { return [self.text sizeWithAttributes:@{NSFontAttributeName: self.font}].width; }
 - (void)fill:(SGMarqueeLabel *)run {
     run.text = self.text;
@@ -237,8 +238,10 @@ void SGRPixel(CGContextRef context, NSString *text, CGFloat x, CGFloat y, CGFloa
 // A new scroll for another text, type, color or room; none while the text fits, which the label then draws itself.
 - (void)slide {
     CGSize size = self.bounds.size;
+    // It would stand still there and end in "…", which the label itself does.
+    BOOL still = UIAccessibilityIsReduceMotionEnabled() || NSProcessInfo.processInfo.lowPowerModeEnabled;
     // A clear label is there for VoiceOver alone, and a scroll no one sees costs as much as another.
-    BOOL over = self.text.length && size.width > 0 && CGColorGetAlpha(self.textColor.CGColor) > 0 && [self textWidth] > size.width + 0.5;
+    BOOL over = !still && self.text.length && size.width > 0 && CGColorGetAlpha(self.textColor.CGColor) > 0 && [self textWidth] > size.width + 0.5;
     NSString *what = over ? [NSString stringWithFormat:@"%@|%@|%.2f|%@|%@", self.text, self.font.fontName, self.font.pointSize, self.textColor, NSStringFromCGSize(size)] : nil;
     if (what == _running || [what isEqualToString:_running]) return;
     _running = what;
@@ -257,7 +260,7 @@ void SGRPixel(CGContextRef context, NSString *text, CGFloat x, CGFloat y, CGFloa
     [self setNeedsDisplay];
 }
 
-- (void)setHeld:(BOOL)held { _held = held; _run.held = held; }
+- (void)setHeld:(BOOL)held { _held = held; _run.held = held; [self slide]; }
 - (void)setText:(NSString *)text { [super setText:text]; [self slide]; }
 - (void)setFont:(UIFont *)font { [super setFont:font]; [self slide]; }
 - (void)setTextColor:(UIColor *)color { [super setTextColor:color]; [self slide]; }
@@ -290,11 +293,15 @@ void SGRPixel(CGContextRef context, NSString *text, CGFloat x, CGFloat y, CGFloa
 - (void)drawTextInRect:(CGRect)rect {
     NSString *text = self.text;
     if (!text.length) return;
-    if (!SGRPixelCan(text) || [self textWidth] > self.bounds.size.width + 0.5) {
+    if ([self slides] || !SGRPixelCan(text)) {
         [super drawTextInRect:rect];   // which draws nothing while the text scrolls
         return;
     }
-    CGFloat dot = self.font.pointSize / 8;
+    CGFloat dot = self.font.pointSize / 8, room = self.bounds.size.width + 0.5;
+    if ([self textWidth] > room) {
+        NSUInteger fits = (NSUInteger)MAX(0, (room + dot) / (6 * dot) - 3);
+        text = [[text substringToIndex:MIN(fits, text.length)] stringByAppendingString:@"..."];
+    }
     NSTextAlignment align = self.textAlignment;
     CGFloat x = align == NSTextAlignmentRight ? CGRectGetMaxX(rect) : align == NSTextAlignmentCenter ? CGRectGetMidX(rect) : CGRectGetMinX(rect);
     SGRPixel(UIGraphicsGetCurrentContext(), text, x, CGRectGetMidY(rect) - 3.5 * dot, dot, self.textColor,

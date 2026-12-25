@@ -107,7 +107,7 @@ static const CGFloat kLeastTouch = 44;
 }
 
 - (BOOL)pointInside:(CGPoint)point withEvent:(UIEvent *)event {
-    CGFloat x = MAX(0, (kLeastTouch - self.bounds.size.width) / 2), y = MAX(0, (kLeastTouch - self.bounds.size.height) / 2);
+    CGFloat x = _crowded ? 0 : MAX(0, (kLeastTouch - self.bounds.size.width) / 2), y = MAX(0, (kLeastTouch - self.bounds.size.height) / 2);
     return CGRectContainsPoint(CGRectInset(self.bounds, -x, -y), point);
 }
 

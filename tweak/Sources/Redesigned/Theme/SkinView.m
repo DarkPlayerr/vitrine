@@ -1,6 +1,7 @@
 #import <objc/runtime.h>
 #import "SkinView.h"
 #import "Core/SGCore.h"
+#import "Settings/SGPageStyle.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "Redesigned/ContextMenu/ContextMenu.h"
 #import "Redesigned/Player/Player.h"
@@ -490,11 +491,18 @@ static NSString *songTrack(void) {
     });
 }
 
+// Whether a sheet hides most of the style. One that ends lower, as Customize Player does, leaves it in view to be watched.
+- (BOOL)underSheet {
+    UIView *over = SGTopController().viewIfLoaded;
+    if (!over || [self isDescendantOfView:over]) return NO;
+    return CGRectGetMinY([over convertRect:over.bounds toView:self]) < self.bounds.size.height / 3;
+}
+
 - (void)updateMotion {
     NSProcessInfo *phone = NSProcessInfo.processInfo;
     BOOL moves = _showing && self.window && self.isPlaying && UIApplication.sharedApplication.applicationState == UIApplicationStateActive
               && !SGRPlayerIsTransitioning() && !SGRReduceMotion() && !phone.lowPowerModeEnabled
-              && phone.thermalState < NSProcessInfoThermalStateSerious && !SGRCoveredByWindow(self) && !SGRPlayerCoveredBySheet();
+              && phone.thermalState < NSProcessInfoThermalStateSerious && !SGRCoveredByWindow(self) && !self.underSheet;
     if (moves == _moves) return;
     _moves = moves;
     [self setMoving:moves];

@@ -1736,7 +1736,7 @@ static UIView *withIdentifier(UIView *root, NSString *identifier) {
         for (SGRSkinView *skin in skins) skin.showing = YES;
         after(5, ^{
             NSUInteger before = drawn;
-            after(3, ^{ [self expect:drawn == before step:@"no visualization draws without sound" detail:[NSString stringWithFormat:@"%lu frames in 3 seconds", (unsigned long)(drawn - before)]]; });
+            after(3, ^{ [self expect:before > 0 && drawn == before step:@"no visualization draws without sound" detail:[NSString stringWithFormat:@"%lu frames before, %lu in the 3 seconds after", (unsigned long)before, (unsigned long)(drawn - before)]]; });
         });
         after(12, ^{
             sgr_harnessQuality = nil;

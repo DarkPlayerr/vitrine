@@ -80,6 +80,7 @@ static void silverPill(CGContextRef context, CGRect r, CGFloat left, CGFloat rig
     _display.pressColor = nil;
     _display.swipeable = YES;
     _chooser = [self menu:SGL(@"Player style") items:^(SGRSkinRetro *skin) { return [skin styleItems]; }];
+    _back.crowded = _forward.crowded = YES;
     self.fullScreen = _maximize;
     [self unspoken:@[_arrow, _minimize, _back, _header, _display]];
     [self addVolume:SGRHex(0x3c9cf0, 1) empty:SGRHex(0x6d7894, 1)];

@@ -153,6 +153,7 @@ static CGFloat menuWidth(NSString *name) { return MIN(kMenuMost, ceil([name size
                        [skin item:SGL(@"Forward 10 seconds") on:NO tap:^(SGRSkinRetro *s) { [s seekBy:10]; }]];
                }],
                [self menu:SGL(@"Tools") items:^(SGRSkinRetro *skin) { return [skin styleItems]; }]];
+    for (SGRSkinButton *small in @[_pane, _back, _forward, _full, _list]) small.crowded = YES;
     self.fullScreen = _maximize;
     [self unspoken:@[_minimize, _restore, _pane, _full, _picture, _list, _tabQueue, _extra, _styles]];
     [self unspoken:_menus];

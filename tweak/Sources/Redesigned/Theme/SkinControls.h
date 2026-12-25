@@ -18,6 +18,7 @@
 @property (nonatomic) BOOL bare;
 @property (nonatomic, strong) UIImage *face;
 @property (nonatomic, strong) UIColor *pressColor;
+@property (nonatomic) BOOL crowded;          // others stand right beside it: it takes touches no wider than it is
 @property (nonatomic) BOOL swipeable;        // a swipe that starts on it skips, as one beside it does
 @end
 
