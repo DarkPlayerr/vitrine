@@ -8,7 +8,7 @@ static const CGFloat kRecordHole = 0.04, kLabel = 0.36;
 static const CGFloat kHole = 0.125, kStackRing = 0.21, kSilver = 0.28, kPrint = 0.34, kRim = 0.975;
 // How far the highlight and the reflections turn each way with the phone's tilt, in radians: against each other, so the
 // light shimmers where they cross.
-static const CGFloat kShineTilt = 0.7, kSheenTilt = -1.1;
+static const CGFloat kShineTilt = 0.42, kSheenTilt = -0.66;
 // The reflections' turn for each point scrolled, in radians, and the smallest turn written.
 static const CGFloat kTurn = 0.012, kTurnStep = M_PI / 360;
 // The disc's diameter against the square's side, how much of the disc shows beside the square, and the least left
