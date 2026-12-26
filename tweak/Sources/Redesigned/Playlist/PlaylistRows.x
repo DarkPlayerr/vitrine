@@ -38,7 +38,7 @@ static const CGFloat kRowPadding = 4;
 static const CGFloat kRowHeight = 56;   // a track row with that padding
 static const CGFloat kMixPadding = 8;   // Spotify's own, for a row with a transition under it
 
-static char kRowKey, kTrackRowKey, kArtKey, kArtHolderKey, kTitleKey, kSubtitleKey, kFooterKey, kMetadataKey, kPlayingKey, kLineKey, kChipKey, kExtenderKey;
+static char kRowKey, kTrackRowKey, kArtKey, kArtHolderKey, kTitleKey, kSubtitleKey, kFooterKey, kBodyKey, kMetadataKey, kPlayingKey, kLineKey, kChipKey, kExtenderKey;
 // Whether the action row closes up, as of launch.
 static BOOL sCollapsesActions;
 
@@ -125,6 +125,12 @@ static UIView *rowIn(UIView *cell) {
 static BOOL showsFooter(UIView *row) {
     UIView *footer = identified(row, @"TrackRowElement.FooterWrapper", &kFooterKey);
     return footer && !footer.hidden;
+}
+
+// Whether the row shows an editor's or a listener's note under its song. Spotify fills it in after the row's first measure.
+static BOOL showsNote(UIView *row) {
+    UIView *body = identified(row, @"TrackRowElement.BodyWrapper", &kBodyKey);
+    return body && !body.hidden;
 }
 
 // A row of Recommended songs, under the tracks: an older row of Spotify's, 8pt each side of a 48pt stack, 64 tall.
@@ -215,11 +221,12 @@ static BOOL applyRow(UIView *cell) {
     BOOL padded = row && SGRSetRowPadding(row, footer ? kMixPadding : kRowPadding);
     // Each time Spotify applies its track list again, which it does over and over while a long one scrolls, every row on
     // screen is asked for its height. One offered the height it has said at this width and text size, with its footer
-    // as it was then, keeps it without a layout pass.
+    // as it was then, keeps it without a layout pass. One with a note is measured each time: the note can come, or grow,
+    // after the row has said its height, and would lie over the next songs.
     UIContentSizeCategory textSize = ((UIView *)self).traitCollection.preferredContentSizeCategory;
-    BOOL offered = !padded && !UIContentSizeCategoryIsAccessibilityCategory(textSize);
+    BOOL offered = !padded && row && !showsNote(row) && !UIContentSizeCategoryIsAccessibilityCategory(textSize);
     SGRMeasuredRow *measured = objc_getAssociatedObject(self, &kMeasuredKey);
-    if (offered && row && measured.row == row && fabs(measured.width - attributes.size.width) < 0.5
+    if (offered && measured.row == row && fabs(measured.width - attributes.size.width) < 0.5
         && fabs(measured.height - attributes.size.height) < 0.5 && [measured.textSize isEqualToString:textSize]
         && measured.footer == footer) return attributes;
     UICollectionViewLayoutAttributes *result = %orig;
