@@ -376,6 +376,7 @@ static BOOL adFree(void) {
     UILabel *_noteText;
     UIButton *_report;
     UIButton *_primary;
+    UIButton *_leave;   // Skip on the first run, Close on a replay
     NSArray<UIView *> *_page;   // what comes in under the logo, in order
     BOOL _landed;
 }
@@ -440,7 +441,7 @@ static BOOL adFree(void) {
 // What people miss in Mod Settings, as pointers only: the tour has no way into a page but holding Home.
 - (UIView *)tipsView {
     UIStackView *split = cardRow(@"rectangle.split.2x1", @"Split tabs",
-                                 @"Any tab, Queue for one, on a bar of its own at the trailing end.\nVitrine settings > Tab bar > Split tabs", nil);
+                                 @"Any tab, Queue for one, on a bar of its own at the trailing end.\nVitrine settings > Tab bar & mini player > Split tabs", nil);
     _splitTip = split;
     UIStackView *lyrics = cardRow(@"quote.bubble", @"Lyrics", @"", nil);
     // The row's text stack is its last arranged view, the gray line that stack's; updateNote writes the look's.
@@ -628,6 +629,21 @@ static BOOL adFree(void) {
     [self.view addSubview:_primary];
     [self.view addSubview:footer];
 
+    // Onboarding can always be left: nothing on the page is applied, so no restart. Over the scroll view's top
+    // inset, in glass, so what scrolls under it stays legible.
+    UIButtonConfiguration *leave;
+    if (@available(iOS 26.0, *)) leave = [UIButtonConfiguration glassButtonConfiguration];
+    else leave = [UIButtonConfiguration grayButtonConfiguration];
+    leave.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
+    leave.baseForegroundColor = UIColor.whiteColor;
+    leave.contentInsets = NSDirectionalEdgeInsetsMake(10, 16, 10, 16);
+    leave.attributedTitle = [[NSAttributedString alloc] initWithString:SGL(SGFlag(SGKeyOnboardingSeen, NO) ? @"Close" : @"Skip")
+                                                            attributes:@{NSFontAttributeName: tourFont(15, UIFontWeightSemibold)}];
+    _leave = [UIButton buttonWithConfiguration:leave primaryAction:nil];
+    [_leave addTarget:self action:@selector(leaveTour) forControlEvents:UIControlEventTouchUpInside];
+    _leave.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:_leave];
+
     UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
     UILayoutGuide *frame = scroll.frameLayoutGuide, *content = scroll.contentLayoutGuide;
     [NSLayoutConstraint activateConstraints:@[
@@ -651,6 +667,9 @@ static BOOL adFree(void) {
         [footer.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:kMargin],
         [footer.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-kMargin],
         [footer.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor constant:-8],
+        [_leave.topAnchor constraintEqualToAnchor:safe.topAnchor constant:4],
+        [_leave.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-16],
+        [_leave.heightAnchor constraintGreaterThanOrEqualToConstant:44],
     ]];
     [self refresh];
 
@@ -680,6 +699,17 @@ static BOOL adFree(void) {
             [animator startAnimationAfterDelay:i * 0.04];
         }
     }];
+}
+
+// Stores only that the tour was seen.
+- (void)leaveTour {
+    SGSetEnabled(SGKeyOnboardingSeen, YES);
+    [self dismissViewControllerAnimated:YES completion:^{ SGShowSigningFixIfPending(); }];
+}
+
+- (BOOL)accessibilityPerformEscape {
+    [self leaveTour];
+    return YES;
 }
 
 - (void)picked:(SGLookCard *)card {
