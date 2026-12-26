@@ -578,7 +578,7 @@ static CGFloat layoutPill(UIView *header, UIStackView *stack, UIView *face) {
     BOOL rtl = SGRRightToLeft(header);
     CGFloat maxX = face ? CGRectGetMaxX(faceFrame) + kPillPad : header.bounds.size.width - SGRSideMargin - SGRSideInsets(header).right;
     if (rtl) maxX = (face ? CGRectGetMinX(faceFrame) - kPillPad : SGRSideMargin + SGRSideInsets(header).left) + width;
-    CGFloat midY = face ? CGRectGetMidY(faceFrame) : CGRectGetMidY(untransformed(stack));
+    CGFloat midY = face ? CGRectGetMidY(faceFrame) : CGRectGetMidY(untransformed(stack)) - kRowLift;
     CGRect pill = CGRectMake(round(maxX - width), round(midY - kPillHeight / 2), width, kPillHeight);
     place(glass, pill);
     place(buttons, pill);
