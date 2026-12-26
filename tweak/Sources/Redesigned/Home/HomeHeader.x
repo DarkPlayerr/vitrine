@@ -1510,31 +1510,26 @@ static void layoutHeader(UIViewController *page) {
         [stack setNeedsLayout];
     }
     // Spotify keeps the avatar 16pt from the page's edge, by the stack's margin, which on a closed iPhone Duo is under the
-    // clock. Its own margin is kept, and put back when the device opens upright.
-    static char kMarginKey;
+    // clock. Its own margins are what stands there and was not set here, so ones Spotify sets later count too.
+    static char kOwnKey, kSetKey;
     UIEdgeInsets sides = SGRSideInsets(header);
     CGFloat side = SGRSideways(header) ? 0 : rtl ? sides.left : sides.right;
     // The pill reaches past the avatar in it, and it is the pill that ends at the page's margin.
     if (face && SGRHomeLook()) side += kPillPad;
-    NSNumber *own = objc_getAssociatedObject(stack, &kMarginKey);
-    if (side > 0 && !own) {
-        own = @(stack.directionalLayoutMargins.leading);
-        objc_setAssociatedObject(stack, &kMarginKey, own, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    }
-    static char kTopKey;
-    NSValue *ownEnds = objc_getAssociatedObject(stack, &kTopKey);
-    if (!ownEnds) {
-        NSDirectionalEdgeInsets margins = stack.directionalLayoutMargins;
-        ownEnds = [NSValue valueWithCGPoint:CGPointMake(margins.top, margins.bottom)];
-        objc_setAssociatedObject(stack, &kTopKey, ownEnds, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    }
     NSDirectionalEdgeInsets margins = stack.directionalLayoutMargins;
-    // Leading: the stack runs against the page here (above).
-    if (own) margins.leading = own.doubleValue + side;
-    margins.top = ownEnds.CGPointValue.x - kRowLift;
-    margins.bottom = ownEnds.CGPointValue.y + kRowLift;
-    if (!NSDirectionalEdgeInsetsEqualToDirectionalEdgeInsets(margins, stack.directionalLayoutMargins))
-        stack.directionalLayoutMargins = margins;
+    NSValue *set = objc_getAssociatedObject(stack, &kSetKey), *own = objc_getAssociatedObject(stack, &kOwnKey);
+    if (!set || !NSDirectionalEdgeInsetsEqualToDirectionalEdgeInsets(set.directionalEdgeInsetsValue, margins)) {
+        own = [NSValue valueWithDirectionalEdgeInsets:margins];
+        objc_setAssociatedObject(stack, &kOwnKey, own, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    NSDirectionalEdgeInsets wanted = own.directionalEdgeInsetsValue;
+    wanted.leading += side;    // the stack runs against the page here (above)
+    wanted.top -= kRowLift;
+    wanted.bottom += kRowLift;
+    if (!NSDirectionalEdgeInsetsEqualToDirectionalEdgeInsets(margins, wanted)) {
+        stack.directionalLayoutMargins = wanted;
+        objc_setAssociatedObject(stack, &kSetKey, [NSValue valueWithDirectionalEdgeInsets:wanted], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
     [stack layoutIfNeeded];
     // With the Home look off, the avatar stands alone in the stack and the title ends before it; it rises and fades
     // with the title either way.
