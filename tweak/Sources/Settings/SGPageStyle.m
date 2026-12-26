@@ -1,5 +1,6 @@
 #import "SGPageStyle.h"
 #import "SGRestartBar.h"
+#import "Core/SGBackdropLuma.h"
 #import "Core/SGCore.h"
 
 // The rows' title font of Spotify's settings list ([0]) and of its side drawer ([1]).
@@ -819,10 +820,18 @@ UIView *SGWithInfoText(UIView *end, NSString *title, NSString *message) {
     return box;
 }
 
-@interface SGToast : UIVisualEffectView
+// A plain view around the glass: UIKit puts a depth of its own on an effect view, and the tracker under the note goes by
+// the note's (SGBrightBehind).
+@interface SGToast : UIView
+@property (nonatomic, strong) UIVisualEffectView *glass;
 @end
 
 @implementation SGToast
+
+- (void)willMoveToSuperview:(UIView *)superview {
+    [super willMoveToSuperview:superview];
+    if (!superview) SGStopBehind(self);
+}
 
 - (void)dismiss {
     [UIView animateWithDuration:0.25 animations:^{ self.alpha = 0; } completion:^(BOOL finished) { [self removeFromSuperview]; }];
@@ -842,10 +851,14 @@ void SGShowToast(NSString *title, NSString *message) {
         UIWindow *window = top.view.window;
         if (!window) return;
         [sg_toast removeFromSuperview];
-        SGToast *toast = [[SGToast alloc] initWithEffect:SGGlassEffect()];
+        SGToast *toast = [SGToast new];
         sg_toast = toast;
         toast.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
-        SGShapeGlass(toast, 22, NO);
+        UIVisualEffectView *glass = [[UIVisualEffectView alloc] initWithEffect:SGGlassEffect()];
+        glass.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        SGShapeGlass(glass, 22, NO);
+        toast.glass = glass;
+        [toast addSubview:glass];
         NSMutableArray<UILabel *> *lines = [NSMutableArray array];
         for (NSString *text in message.length ? @[title, message] : @[title]) {
             UILabel *label = [UILabel new];
@@ -861,12 +874,14 @@ void SGShowToast(NSString *title, NSString *message) {
         stack.axis = UILayoutConstraintAxisVertical;
         stack.spacing = 4;
         stack.translatesAutoresizingMaskIntoConstraints = NO;
-        [toast.contentView addSubview:stack];
+        [glass.contentView addSubview:stack];
         NSString *spoken = message.length ? [NSString stringWithFormat:@"%@. %@", title, message] : title;
         toast.isAccessibilityElement = YES;
         toast.accessibilityLabel = spoken;
         [toast addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:toast action:@selector(dismiss)]];
         toast.translatesAutoresizingMaskIntoConstraints = NO;
+        // Over its siblings by depth too, so the tracker under it measures what they draw.
+        toast.layer.zPosition = 1;
         [window addSubview:toast];
         UILayoutGuide *room = window.safeAreaLayoutGuide;
         NSLayoutConstraint *fill = [toast.widthAnchor constraintEqualToAnchor:room.widthAnchor constant:-32];
@@ -875,11 +890,15 @@ void SGShowToast(NSString *title, NSString *message) {
             fill, [toast.widthAnchor constraintLessThanOrEqualToConstant:420],
             [toast.centerXAnchor constraintEqualToAnchor:room.centerXAnchor],
             [toast.topAnchor constraintEqualToAnchor:room.topAnchor constant:8],
-            [stack.topAnchor constraintEqualToAnchor:toast.contentView.topAnchor constant:12],
-            [stack.bottomAnchor constraintEqualToAnchor:toast.contentView.bottomAnchor constant:-12],
-            [stack.leadingAnchor constraintEqualToAnchor:toast.contentView.leadingAnchor constant:18],
-            [stack.trailingAnchor constraintEqualToAnchor:toast.contentView.trailingAnchor constant:-18],
+            [stack.topAnchor constraintEqualToAnchor:toast.topAnchor constant:12],
+            [stack.bottomAnchor constraintEqualToAnchor:toast.bottomAnchor constant:-12],
+            [stack.leadingAnchor constraintEqualToAnchor:toast.leadingAnchor constant:18],
+            [stack.trailingAnchor constraintEqualToAnchor:toast.trailingAnchor constant:-18],
         ]];
+        // Dimmed as the tab bar is, when what is behind is bright.
+        [window layoutIfNeeded];
+        SGKeepGlassReadable(toast, glass);
+        SGMeasureBehind(toast, toast.bounds);
         toast.alpha = 0;
         [UIView animateWithDuration:0.25 animations:^{ toast.alpha = 1; }];
         // Queued, so that what VoiceOver says of the screen coming back does not cut it off.
