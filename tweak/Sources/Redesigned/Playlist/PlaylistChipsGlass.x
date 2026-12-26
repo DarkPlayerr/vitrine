@@ -250,6 +250,10 @@ static void dressButton(UIView *button) {
     if (button.alpha < 0.01) showAt(button, 0);
 }
 
+UIView *SGRPlaylistChipGlass(UIView *chip) {
+    return objc_getAssociatedObject(chip, &kPaneKey);
+}
+
 // `chip` on a glass capsule, and whatever Spotify draws as its material gone.
 static void glassCapsule(UIView *chip) {
     if (!chip.window || chip.bounds.size.width <= 1 || !SGRPlaylistPageOf(chip)) return;

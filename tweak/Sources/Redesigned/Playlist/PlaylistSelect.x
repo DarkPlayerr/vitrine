@@ -74,9 +74,11 @@ static void watch(UIView *tiles) {
 // fill the chip after its last layout, so the fill is watched too.
 static void paintSelect(UIView *chip) {
     if (![chip.accessibilityIdentifier isEqualToString:@"PlaylistCuration.SelectButton"]) return;
+    // With Reduce Transparency on, the chip's glass is a plain filled view, which is not Spotify's fill.
+    UIView *pane = SGRPlaylistChipGlass(chip);
     UIColor *accent = SGRAccent();
     for (UIView *part in chip.subviews) {
-        if ([part isKindOfClass:UIVisualEffectView.class] || SGClassNamed(part.class, @"Loading")) continue;
+        if (part == pane || [part isKindOfClass:UIVisualEffectView.class] || SGClassNamed(part.class, @"Loading")) continue;
         observe(part, @"backgroundColor", &kPaintKey);
         BOOL on = part.layer.backgroundColor && CGColorGetAlpha(part.layer.backgroundColor) > 0.05;
         if (!on && !objc_getAssociatedObject(part, &kInkKey)) continue;
