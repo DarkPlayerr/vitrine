@@ -1307,9 +1307,10 @@ Redesigned:
                   Spotify's sheets that only pick one value are menus too (SGRChoiceMenu.x): the library's sort, a playlist's
                   and Liked Songs' sort from iOS 26, and a show's sort and filter. The sheet comes up unseen, its rows are
                   read off it and a pick is made on it; a sheet that does not read, or a menu that does not come up, shows the
-                  sheet (`redesign choice menu:` in the log). From iOS 26 the menu's button sits in the sheet's own view:
-                  UIKit finds no presenting controller for one in the window while that sheet is up. It comes up while the unseen
-                  sheet still slides in, about 0.1 s after the tap (simulator, 9.2.10). A page sheet also dims
+                  sheet (`redesign choice menu:` in the log). From iOS 26 the menu's button sits in a window of the mod's over
+                  the app: UIKit presents a menu from its button's controller, and the sheet's is busy until its slide is over,
+                  which held the menu back by half a second (iOS 27.0). That window also keeps a second quick tap from the page
+                  behind, and a pick counts only 0.5 s after the menu, as under the ⋯. A page sheet also dims
                   the page under it from inside that page, so that dimming is masked while the menu is up.
     Player/       the redesigned full screen player (Player.h lists its files); its more button opens the system
                   menu (ContextMenu/), Spotify's rows and then Speed, Pitch & Reverb, which opens the sliders and

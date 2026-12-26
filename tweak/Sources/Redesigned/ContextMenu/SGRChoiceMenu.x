@@ -43,8 +43,11 @@ static const CFTimeInterval kTouchWindow = 3;
 // How often, and how many times, an unread sheet is read again: about each frame, for the 1.5 s it may take.
 static const NSTimeInterval kPoll = 1.0 / 60;
 static const NSUInteger kTries = 90;
-// How long a pick's sheet has to go by itself.
+// How long a pick's sheet has to go by itself, and a menu to come up.
 static const NSTimeInterval kSettle = 1;
+// The menu comes up over the control, so the second of two quick taps lands on one of its rows. From when a pick counts, as
+// under the ⋯ (ContextMenuNative26.x).
+static const NSTimeInterval kDoubleTap = 0.5;
 
 static char kSessionKey;
 
@@ -82,6 +85,9 @@ static void noteTouch(UITouch *touch) {
 // The sheet's page, and what UIKit presented it in.
 @property (nonatomic, weak) UIViewController *content, *outer;
 @property (nonatomic, strong) SGRChoiceAnchor *anchor;
+// From iOS 26, the window the menu is in.
+@property (nonatomic, strong) UIWindow *window;
+@property (nonatomic) CFTimeInterval takenAt, shownAt;
 // The showing this session is of: a page shown again has another one.
 @property (nonatomic, weak) UIPresentationController *showing;
 // The touched control, in the screen's coordinates: a later touch moves sg_touchRect.
@@ -96,6 +102,38 @@ static void noteTouch(UITouch *touch) {
 - (void)menuEnded;
 @end
 
+// The page of the menu's window. UIKit presents a menu from the controller its button is in, and one that is itself being
+// presented has to finish first: from the sheet's own page the menu waited for the sheet's 0.5 s slide, unseen as it was
+// (iOS 27.0). This one is free at once. It lies over the app from the moment the sheet is hidden, so a second quick tap
+// opens nothing behind it, and turns and shows the status bar as the app's page does.
+@interface SGRChoicePage : UIViewController
+@property (nonatomic, weak) SGRChoiceSession *session;
+@property (nonatomic, weak) UIViewController *under;
+@end
+
+@implementation SGRChoicePage
+- (UIInterfaceOrientationMask)supportedInterfaceOrientations {
+    return self.under ? self.under.supportedInterfaceOrientations : super.supportedInterfaceOrientations;
+}
+
+- (UIStatusBarStyle)preferredStatusBarStyle { return UIStatusBarStyleLightContent; }
+
+// A touch gets here only with no menu up. Once one has had its time to come, the touch puts the sheet away.
+- (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
+    SGRChoiceSession *session = self.session;
+    if (session && CACurrentMediaTime() - session.takenAt > kSettle) [session menuEnded];
+}
+@end
+
+// UIKit makes a menu's window the key one, and what looks for the app's page by that (SGTopController, the skip notices)
+// would find this one, which is about to go.
+@interface SGRChoiceSheetWindow : UIWindow
+@end
+
+@implementation SGRChoiceSheetWindow
+- (BOOL)canBecomeKeyWindow { return NO; }
+@end
+
 // An invisible button where the touched control is, which only hosts the menu.
 @interface SGRChoiceAnchor : UIButton
 @property (nonatomic, weak) SGRChoiceSession *session;
@@ -106,6 +144,7 @@ static void noteTouch(UITouch *touch) {
                       animator:(id<UIContextMenuInteractionAnimating>)animator {
     [super contextMenuInteraction:interaction willDisplayMenuForConfiguration:configuration animator:animator];
     self.session.shown = YES;
+    self.session.shownAt = CACurrentMediaTime();
 }
 
 - (void)contextMenuInteraction:(UIContextMenuInteraction *)interaction willEndForConfiguration:(UIContextMenuConfiguration *)configuration
@@ -121,10 +160,30 @@ static void noteTouch(UITouch *touch) {
     NSHashTable<UIView *> *_dimmings;
 }
 
-// A sheet Spotify took down with its menu up leaves no button over the screen.
+// A sheet Spotify took down with its menu up leaves no button and no window over the screen.
 - (void)dealloc {
     [_anchor removeFromSuperview];
+    _window.hidden = YES;
     [self restorePresenterDimming];
+}
+
+- (void)coverApp {
+    UIWindow *app = self.outer.presentingViewController.viewIfLoaded.window;
+    UIWindowScene *scene = app.windowScene;
+    if (!scene) return;
+    UIWindow *window = [[SGRChoiceSheetWindow alloc] initWithWindowScene:scene];
+    window.frame = app.frame;
+    window.windowLevel = UIWindowLevelNormal + 3;   // over the landscape player's (PlayerLandscape.x)
+    window.backgroundColor = UIColor.clearColor;
+    window.tintColor = app.tintColor;
+    window.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    SGRChoicePage *page = [SGRChoicePage new];
+    page.session = self;
+    page.under = app.rootViewController;
+    page.view.backgroundColor = UIColor.clearColor;
+    window.rootViewController = page;
+    window.hidden = NO;
+    self.window = window;
 }
 
 - (void)hide {
@@ -155,13 +214,19 @@ static void noteTouch(UITouch *touch) {
     [_dimmings removeAllObjects];
 }
 
-// The anchor goes once the menu has shrunk back into it.
+// The anchor and its window go once the menu has shrunk back into it. Touches are the app's again at once.
 - (void)finish {
     self.ended = YES;
     SGRChoiceAnchor *anchor = self.anchor;
+    UIWindow *window = self.window;
     anchor.userInteractionEnabled = NO;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [anchor removeFromSuperview]; });
+    window.userInteractionEnabled = NO;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        [anchor removeFromSuperview];
+        window.hidden = YES;
+    });
     self.anchor = nil;
+    self.window = nil;
     self.pick = nil;
 }
 
@@ -179,7 +244,7 @@ static void noteTouch(UITouch *touch) {
     [self dismissTrying:3];
 }
 
-// Through the sheet's presenter, so a menu still on the sheet goes with it. Never an unseen sheet left up: should UIKit
+// Through the sheet's presenter, so whatever is still on the sheet goes with it. Never an unseen sheet left up: should UIKit
 // turn the dismissal down it is asked again, and at last the sheet is shown.
 - (void)dismissTrying:(NSUInteger)tries {
     UIViewController *outer = self.outer;
@@ -204,7 +269,7 @@ static void noteTouch(UITouch *touch) {
         return;
     }
     [self hide];
-    // From iOS 26 the menu comes up while the unseen sheet still slides in, half a second sooner than after it.
+    // From iOS 26 the menu does not wait for the unseen sheet to slide in: it is in a window of its own.
     BOOL early = SGBelowiOS26() && outer.isBeingPresented;
     NSArray<NSArray<SGRChoice *> *> *groups = early || !content.viewIfLoaded.window ? nil : self.read(content);
     if (!groups) {
@@ -233,7 +298,10 @@ static void noteTouch(UITouch *touch) {
             BOOL (^pick)(void) = choice.pick;
             UIAction *action = [UIAction actionWithTitle:choice.title image:choice.image
                                               identifier:[SGRDropdownSortOption stringByAppendingFormat:@".%lu.%@", (unsigned long)elements.count, choice.title]
-                                                 handler:^(UIAction *picked) { weakSelf.pick = pick; }];
+                                                 handler:^(UIAction *picked) {
+                SGRChoiceSession *session = weakSelf;
+                if (CACurrentMediaTime() - session.shownAt >= kDoubleTap) session.pick = pick;
+            }];
             if (choice.checked) action.state = UIMenuElementStateOn;
             if (!choice.enabled) action.attributes = UIMenuElementAttributesDisabled;
             [actions addObject:action];
@@ -243,9 +311,9 @@ static void noteTouch(UITouch *touch) {
     UIMenu *menu = [UIMenu menuWithChildren:elements];
     SGRChoiceAnchor *anchor = [SGRChoiceAnchor buttonWithType:UIButtonTypeCustom];
     anchor.session = self;
-    // In the sheet itself from iOS 26: UIKit brings a menu up only from a view whose controller can present, and the
-    // window's is already presenting this sheet. The menu draws outside it, so it shows while the sheet is unseen.
-    UIView *host = SGBelowiOS26() ? window : self.outer.view;
+    // UIKit brings a menu up only from a view whose controller can present, and the app's is presenting this sheet.
+    UIView *host = SGBelowiOS26() ? window : self.window.rootViewController.view;
+    if (!host) return NO;
     anchor.frame = [host convertRect:self.touchRect fromCoordinateSpace:window.screen.coordinateSpace];
     anchor.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     anchor.accessibilityElementsHidden = YES;
@@ -427,8 +495,10 @@ static void take(UIViewController *content, NSArray<NSArray<SGRChoice *> *> *(^r
     session.showing = outer.presentationController;
     session.touchRect = sg_touchRect;
     session.read = read;
+    session.takenAt = CACurrentMediaTime();
     objc_setAssociatedObject(content, &kSessionKey, session, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [session hide];
+    if (!SGBelowiOS26()) [session coverApp];
     dispatch_async(dispatch_get_main_queue(), ^{ [session attempt]; });
 }
 
