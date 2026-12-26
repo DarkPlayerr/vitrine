@@ -1,4 +1,5 @@
-// Playlist redesign: the Edit playlist page sheet. On every iOS the toolbar's buttons are glass capsules. The rest is for iOS < 26, where the sheet is put
+// Playlist redesign: the Edit playlist page sheet. The toolbar's buttons are glass capsules, on iOS 26 with Glass
+// playlist chips on. The rest is for iOS < 26, where the sheet is put
 // on glass the way the queue and the other sheets are; iOS 26 draws the sheet and its bar that way itself.
 //
 // Tree: a page sheet whose pane is the black view of Tome_PageTemplateImpl's loader (the navigation
@@ -33,6 +34,7 @@
 #import "Redesigned/Kit/SGRKit.h"
 #import "Redesigned/Kit/SGRRepaint.h"
 #import "Redesigned/Pages/Pages.h"
+#import "Playlist.h"
 
 static const CGFloat kEditShift = 10;
 
@@ -222,7 +224,7 @@ static void lookForLiftPlates(void) {
     Class primary = NSClassFromString(@"_TtCCE16Encore_ButtonKitO16EncoreFoundation6Encore6Button7Primary");
     if (!primary) SGLog(@"class Encore.Button.Primary not found, the Edit playlist buttons and the Smart Reorder popups keep Spotify's fills");
     if (!SGBelowiOS26()) {
-        SGRPassView(primary, ^(UIView *v) { glassToolbarButton(v); });
+        if (SGHidden(SGRKeyPlaylistGlassChips)) SGRPassView(primary, ^(UIView *v) { glassToolbarButton(v); });
         return;
     }
     SGRPassSwiftController(@"PlaylistEditing_EditPlaylistImpl", @"EditItemsViewController", ^(UIViewController *c) { chrome(c); });
