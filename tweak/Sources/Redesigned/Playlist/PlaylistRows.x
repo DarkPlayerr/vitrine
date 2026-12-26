@@ -38,7 +38,7 @@ static const CGFloat kRowPadding = 4;
 static const CGFloat kRowHeight = 56;   // a track row with that padding
 static const CGFloat kMixPadding = 8;   // Spotify's own, for a row with a transition under it
 
-static char kRowKey, kTrackRowKey, kArtKey, kArtHolderKey, kTitleKey, kSubtitleKey, kFooterKey, kMetadataKey, kPlayingKey, kLineKey, kChipKey;
+static char kRowKey, kTrackRowKey, kArtKey, kArtHolderKey, kTitleKey, kSubtitleKey, kFooterKey, kMetadataKey, kPlayingKey, kLineKey, kChipKey, kExtenderKey;
 // Whether the action row closes up, as of launch.
 static BOOL sCollapsesActions;
 
@@ -127,6 +127,22 @@ static BOOL showsFooter(UIView *row) {
     return footer && !footer.hidden;
 }
 
+// A row of Recommended songs, under the tracks: an older row of Spotify's, 8pt each side of a 48pt stack, 64 tall.
+// Told by the cell's content view, one level down, since every cell is asked.
+static UIView *extenderContent(UIView *cell) {
+    for (UIView *content in SGCellContent(cell).subviews) {
+        if (strstr(class_getName(content.class), "ListExtenderTrackElement")) return content;
+    }
+    return nil;
+}
+
+// Its stack set to the track rows' padding, so it fits their height.
+static void fitExtender(UIView *content) {
+    UIView *row = identified(content, @"PlaylistExtender.Row", &kExtenderKey);
+    UIView *holder = row.subviews.firstObject.subviews.firstObject;
+    if (holder) SGRSetRowPadding(holder, kRowPadding);
+}
+
 // YES when the cell holds a track row.
 static BOOL applyRow(UIView *cell) {
     clearSurface(cell);
@@ -185,6 +201,15 @@ static BOOL applyRow(UIView *cell) {
 }
 
 - (UICollectionViewLayoutAttributes *)preferredLayoutAttributesFittingAttributes:(UICollectionViewLayoutAttributes *)attributes {
+    // A recommended row is answered without being measured: its height is known, and it is what the list estimates.
+    UIView *extender = extenderContent((UIView *)self);
+    if (extender && !UIContentSizeCategoryIsAccessibilityCategory(((UIView *)self).traitCollection.preferredContentSizeCategory)) {
+        fitExtender(extender);
+        if (fabs(attributes.size.height - kRowHeight) < 0.5) return attributes;
+        UICollectionViewLayoutAttributes *fitted = [attributes copy];
+        fitted.size = CGSizeMake(fitted.size.width, kRowHeight);
+        return fitted;
+    }
     UIView *row = SGRListRowIn((UIView *)self);
     BOOL padded = row && SGRSetRowPadding(row, showsFooter(row) ? kMixPadding : kRowPadding);
     // Each time Spotify applies its track list again, which it does over and over while a long one scrolls, every row on
