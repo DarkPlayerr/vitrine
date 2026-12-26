@@ -2145,6 +2145,7 @@ const char *const SGLanguage_nl[] = {
     "Copy", "Kopieer",
     "Share Lyrics", "Deel songtekst",
     "Show Meaning", "Toon betekenis",
+    "Meaning from the artist", "Betekenis van de artiest",
     "Pronunciation, translation and sharing", "Uitspraak, vertaling en delen",
     "Choose up to 5 lines", "Kies maximaal 5 regels",
     "Could not make the picture", "Kon de afbeelding niet maken",

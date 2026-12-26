@@ -2145,6 +2145,7 @@ const char *const SGLanguage_vi[] = {
     "Copy", "Sao chép",
     "Share Lyrics", "Chia sẻ lời bài hát",
     "Show Meaning", "Xem ý nghĩa",
+    "Meaning from the artist", "Ý nghĩa từ nghệ sĩ",
     "Pronunciation, translation and sharing", "Phiên âm, bản dịch và chia sẻ",
     "Choose up to 5 lines", "Chọn tối đa 5 dòng",
     "Could not make the picture", "Không tạo được hình ảnh",

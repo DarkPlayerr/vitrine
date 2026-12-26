@@ -2145,6 +2145,7 @@ const char *const SGLanguage_ja[] = {
     "Copy", "コピー",
     "Share Lyrics", "歌詞を共有",
     "Show Meaning", "意味を表示",
+    "Meaning from the artist", "アーティストによる解説",
     "Pronunciation, translation and sharing", "発音、翻訳、共有",
     "Choose up to 5 lines", "5行まで選択",
     "Could not make the picture", "画像を作成できませんでした",

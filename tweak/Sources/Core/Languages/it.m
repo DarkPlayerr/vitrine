@@ -2145,6 +2145,7 @@ const char *const SGLanguage_it[] = {
     "Copy", "Copia",
     "Share Lyrics", "Condividi testo",
     "Show Meaning", "Mostra significato",
+    "Meaning from the artist", "Significato spiegato dall’artista",
     "Pronunciation, translation and sharing", "Pronuncia, traduzione e condivisione",
     "Choose up to 5 lines", "Scegli fino a 5 righe",
     "Could not make the picture", "Impossibile creare l'immagine",

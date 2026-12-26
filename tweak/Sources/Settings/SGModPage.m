@@ -768,11 +768,11 @@ static UIImage *colorDotImage(UIColor *fill, CGFloat side) {
 - (void)segmentChanged {
     NSInteger index = _segmentedControl.selectedSegmentIndex;
     if (_row.setSegmentIndex) _row.setSegmentIndex(index);
-    [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight] impactOccurred];
+    [[UISelectionFeedbackGenerator new] selectionChanged];
 }
 
 - (void)colorTapped {
-    [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight] impactOccurred];
+    [[UISelectionFeedbackGenerator new] selectionChanged];
     if (_row.colorAction) {
         _row.colorAction();
     } else if (_row.action) {
@@ -1150,14 +1150,14 @@ BOOL SGModRowIsWaiting(SGModRow *row, NSArray<SGModSection *> *sections) {
     if (path) [self nudgeAt:path];
 }
 
-// The switch leans 6pt toward on and settles back, with a light tap, so the eye and the finger find what to
+// The switch leans 6pt toward on and settles back, with a warning tap, so the eye and the finger find what to
 // turn on first. Each nudge starts from wherever the last one has the switch, so taps in a row never jump it.
 // With Reduce Motion nothing moves: the switch's row lights up for a moment instead.
 - (void)nudgeAt:(NSIndexPath *)path {
     UITableViewCell *cell = [self.tableView cellForRowAtIndexPath:path];
     UIView *toggle = controlsIn(cell).lastObject;
     if (!toggle) return;
-    [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight] impactOccurred];
+    [[UINotificationFeedbackGenerator new] notificationOccurred:UINotificationFeedbackTypeWarning];
     UIAccessibilityPostNotification(UIAccessibilityLayoutChangedNotification, toggle);
     if (UIAccessibilityIsReduceMotionEnabled()) {
         UIColor *card = cell.backgroundColor;

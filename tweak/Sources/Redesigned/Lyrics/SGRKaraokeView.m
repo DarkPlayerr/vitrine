@@ -89,17 +89,35 @@ static const NSUInteger kLinesPerFrame = 4;
 
 #pragma mark - a line's meaning
 
+// The artist's quote beside a line. A tap on it is the page's (lineTapped:); VoiceOver presses it here.
+@interface SGRMeaningBubble : UIImageView
+@property (nonatomic, copy) void (^activate)(void);
+@end
+
+@implementation SGRMeaningBubble
+- (BOOL)accessibilityActivate {
+    if (!self.activate) return NO;
+    self.activate();
+    return YES;
+}
+@end
+
 // The mark of a line Genius explains on the line's view (Shared/Lyrics/KaraokeLines.h), which knows nothing of
 // Genius: a bubble after it, or a dotted underline, kept on the view.
 @interface SGKaraokeLineView (SGRMeaning)
 - (void)markMeaning:(NSArray<SGLyricsMeaning *> *)meanings;
 // Where the bubble can be tapped, in the line's own space; CGRectNull without one.
 @property (nonatomic, readonly) CGRect bubbleTarget;
+@property (nonatomic, readonly) SGRMeaningBubble *meaningBubble;
 @end
 
 static char kBubbleKey, kUnderlineKey;
 
 @implementation SGKaraokeLineView (SGRMeaning)
+
+- (SGRMeaningBubble *)meaningBubble {
+    return objc_getAssociatedObject(self, &kBubbleKey);
+}
 
 - (CGRect)bubbleTarget {
     UIView *bubble = objc_getAssociatedObject(self, &kBubbleKey);
@@ -129,7 +147,7 @@ static char kBubbleKey, kUnderlineKey;
         UIImage *glyph = [UIImage systemImageNamed:@"quote.opening" withConfiguration:
                           [UIImageSymbolConfiguration configurationWithPointSize:kBubbleGlyph weight:UIImageSymbolWeightBold]];
         if (before) glyph = glyph.imageWithHorizontallyFlippedOrientation;
-        UIImageView *bubble = [[UIImageView alloc] initWithImage:glyph];
+        SGRMeaningBubble *bubble = [[SGRMeaningBubble alloc] initWithImage:glyph];
         bubble.contentMode = UIViewContentModeCenter;
         bubble.tintColor = UIColor.blackColor;
         bubble.backgroundColor = UIColor.whiteColor;
@@ -137,7 +155,8 @@ static char kBubbleKey, kUnderlineKey;
         bubble.alpha = kBubbleAlpha;
         bubble.frame = CGRectMake(x, last.center.y - kBubbleSide / 2, kBubbleSide, kBubbleSide);
         bubble.isAccessibilityElement = YES;
-        bubble.accessibilityLabel = @"Meaning from the artist";
+        bubble.accessibilityLabel = SGL(@"Meaning from the artist");
+        bubble.accessibilityTraits = UIAccessibilityTraitButton;
         [self addSubview:bubble];
         objc_setAssociatedObject(self, &kBubbleKey, bubble, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         return;
@@ -527,6 +546,9 @@ static void moveLines(NSTimeInterval delay, void (^place)(void), void (^done)(vo
 // The line's mark, and its menu's actions for VoiceOver.
 - (void)dressLine:(SGKaraokeLineView *)view at:(NSNumber *)index {
     [view markMeaning:_meanings[index]];
+    __weak SGRKaraokeView *page = self;
+    __weak SGKaraokeLineView *marked = view;
+    view.meaningBubble.activate = ^{ [page explainLine:marked]; };
     NSMutableArray<UIAccessibilityCustomAction *> *spoken = [NSMutableArray array];
     for (UIAction *action in [self actionsFor:view]) {
         [spoken addObject:[[UIAccessibilityCustomAction alloc] initWithName:action.title image:action.image actionHandler:^BOOL(UIAccessibilityCustomAction *custom) {
@@ -1722,7 +1744,12 @@ static BOOL sweeps(SGKaraokeLine *run, BOOL sweepsEstimates) {
 
 - (NSArray *)accessibilityElements {
     NSMutableArray *elements = [NSMutableArray array];
-    for (NSNumber *key in [[_shown allKeys] sortedArrayUsingSelector:@selector(compare:)]) [elements addObject:_shown[key]];
+    for (NSNumber *key in [[_shown allKeys] sortedArrayUsingSelector:@selector(compare:)]) {
+        SGKaraokeLineView *line = _shown[key];
+        [elements addObject:line];
+        // The line is one element and hides what is in it, so its quote stands after it.
+        if (line.meaningBubble) [elements addObject:line.meaningBubble];
+    }
     if (_extrasBox && !_extrasBox.hidden) [elements addObject:_extrasBox];
     if (!_credit.hidden) [elements addObject:_credit];
     if (_sing && !_sing.hidden) [elements addObject:_sing];

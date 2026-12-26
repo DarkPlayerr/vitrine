@@ -2146,6 +2146,7 @@ const char *const SGLanguage_ru[] = {
     "Copy", "Скопировать",
     "Share Lyrics", "Поделиться текстом",
     "Show Meaning", "Показать смысл",
+    "Meaning from the artist", "Смысл от исполнителя",
     "Pronunciation, translation and sharing", "Транскрипция, перевод и отправка",
     "Choose up to 5 lines", "Выберите до 5 строк",
     "Could not make the picture", "Не удалось создать изображение",

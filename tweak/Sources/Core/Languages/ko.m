@@ -2145,6 +2145,7 @@ const char *const SGLanguage_ko[] = {
     "Copy", "복사",
     "Share Lyrics", "가사 공유",
     "Show Meaning", "의미 보기",
+    "Meaning from the artist", "아티스트가 설명한 의미",
     "Pronunciation, translation and sharing", "발음, 번역 및 공유",
     "Choose up to 5 lines", "최대 5줄 선택",
     "Could not make the picture", "이미지를 만들 수 없음",

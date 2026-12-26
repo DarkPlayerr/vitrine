@@ -2145,6 +2145,7 @@ const char *const SGLanguage_zh_Hans[] = {
     "Copy", "拷贝",
     "Share Lyrics", "分享歌词",
     "Show Meaning", "显示含义",
+    "Meaning from the artist", "歌手解读",
     "Pronunciation, translation and sharing", "发音、翻译和分享",
     "Choose up to 5 lines", "最多选择 5 行",
     "Could not make the picture", "无法生成图片",
