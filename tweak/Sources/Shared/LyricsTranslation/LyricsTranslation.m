@@ -527,9 +527,9 @@ SGTranslationSource *SGAITranslatorSource(void) {
 - (NSString *)name {
     const SGAIProvider *p = providerFor(_by);
     if (p) return _model.length ? [NSString stringWithFormat:@"%@ (%@)", p->name, _model] : p->name;
-    if ([_by isEqualToString:SGTranslatedOnDevice]) return @"Translate on iPhone";
+    if ([_by isEqualToString:SGTranslatedOnDevice]) return SGL(@"Translate on iPhone");
     if ([_by isEqualToString:SGTranslatedByAppleIntelligence]) return @"Apple Intelligence";
-    return @"Unknown";
+    return SGL(@"Unknown");
 }
 
 // Asking the iPhone again costs nothing, and its translation is the same.

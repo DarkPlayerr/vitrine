@@ -239,16 +239,16 @@ static void *kReadyContext = &kReadyContext;
     if (!_albumID) return nil;
     __weak SGRAlbumHero *weakSelf = self;
     NSMutableArray<UIAccessibilityCustomAction *> *actions = [NSMutableArray arrayWithObject:
-        [[UIAccessibilityCustomAction alloc] initWithName:@"Choose picture" actionHandler:^BOOL(UIAccessibilityCustomAction *action) {
+        [[UIAccessibilityCustomAction alloc] initWithName:SGL(@"Choose picture") actionHandler:^BOOL(UIAccessibilityCustomAction *action) {
             [weakSelf sgr_choosePicture];
             return YES;
         }]];
-    [actions addObject:[[UIAccessibilityCustomAction alloc] initWithName:@"Choose video" actionHandler:^BOOL(UIAccessibilityCustomAction *action) {
+    [actions addObject:[[UIAccessibilityCustomAction alloc] initWithName:SGL(@"Choose video") actionHandler:^BOOL(UIAccessibilityCustomAction *action) {
         [weakSelf sgr_chooseVideo];
         return YES;
     }]];
     if ([self sgr_hasEditions]) {
-        [actions addObject:[[UIAccessibilityCustomAction alloc] initWithName:@"Animated cover" actionHandler:^BOOL(UIAccessibilityCustomAction *action) {
+        [actions addObject:[[UIAccessibilityCustomAction alloc] initWithName:SGL(@"Animated cover") actionHandler:^BOOL(UIAccessibilityCustomAction *action) {
             [weakSelf sgr_chooseEdition];
             return YES;
         }]];
@@ -284,7 +284,7 @@ static void *kReadyContext = &kReadyContext;
     UIDeferredMenuElement *rows = [UIDeferredMenuElement elementWithUncachedProvider:^(void (^done)(NSArray<UIMenuElement *> *)) {
         [weakSelf sgr_editions:done];
     }];
-    return [UIMenu menuWithTitle:@"Animated cover" image:[UIImage systemImageNamed:@"film"] identifier:nil options:0 children:@[rows]];
+    return [UIMenu menuWithTitle:SGL(@"Animated cover") image:[UIImage systemImageNamed:@"film"] identifier:nil options:0 children:@[rows]];
 }
 
 // The menu's rows: an edition each, the one showing checked, or why there is no choice.
@@ -294,7 +294,7 @@ static void *kReadyContext = &kReadyContext;
     SGMotionAlbumEditions(artist, album, ^(NSArray<NSString *> *names) {
         SGLog(@"redesign album: editions with an animated cover: %lu", (unsigned long)names.count);
         if (names.count < 2) {
-            NSString *why = names ? @"No other edition of this album has an animated cover." : @"Apple Music could not be reached. Try again later.";
+            NSString *why = SGL(names ? @"No other edition of this album has an animated cover." : @"Apple Music could not be reached. Try again later.");
             UIAction *none = [UIAction actionWithTitle:why image:nil identifier:nil handler:^(UIAction *action) {}];
             none.attributes = UIMenuElementAttributesDisabled;
             done(@[none]);
@@ -338,7 +338,7 @@ static void *kReadyContext = &kReadyContext;
 }
 
 - (NSString *)sgr_removeTitle {
-    return _clip ? @"Remove video" : @"Remove picture";
+    return SGL(_clip ? @"Remove video" : @"Remove picture");
 }
 
 - (void)sgr_removePicture {
@@ -353,7 +353,7 @@ static void *kReadyContext = &kReadyContext;
     // podcast episode, which shares the header, has no album id and no element.
     self.accessibilityElementsHidden = NO;
     self.isAccessibilityElement = YES;
-    self.accessibilityLabel = @"Album cover";
+    self.accessibilityLabel = SGL(@"Album cover");
     self.accessibilityTraits = UIAccessibilityTraitImage;
     // Most albums have no picture of their own: one stat, and nothing is dispatched.
     if (!SGRAlbumHasCover(albumID)) return;
@@ -422,10 +422,10 @@ static void *kReadyContext = &kReadyContext;
     __weak SGRAlbumHero *weakSelf = self;
     return [UIContextMenuConfiguration configurationWithIdentifier:nil previewProvider:nil actionProvider:^UIMenu *(NSArray<UIMenuElement *> *suggested) {
         NSMutableArray<UIMenuElement *> *actions = [NSMutableArray arrayWithObject:
-            [UIAction actionWithTitle:@"Choose picture" image:[UIImage systemImageNamed:@"photo"] identifier:nil handler:^(UIAction *action) {
+            [UIAction actionWithTitle:SGL(@"Choose picture") image:[UIImage systemImageNamed:@"photo"] identifier:nil handler:^(UIAction *action) {
                 [weakSelf sgr_choosePicture];
             }]];
-        [actions addObject:[UIAction actionWithTitle:@"Choose video" image:[UIImage systemImageNamed:@"video"] identifier:nil handler:^(UIAction *action) {
+        [actions addObject:[UIAction actionWithTitle:SGL(@"Choose video") image:[UIImage systemImageNamed:@"video"] identifier:nil handler:^(UIAction *action) {
             [weakSelf sgr_chooseVideo];
         }]];
         SGRAlbumHero *hero = weakSelf;
