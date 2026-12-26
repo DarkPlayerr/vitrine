@@ -1,4 +1,6 @@
-// Playlist redesign, iOS < 26: the Edit playlist page sheet on glass, the way the queue and the other sheets are.
+// Playlist redesign: the Edit playlist page sheet. On every iOS a ticked or pressed row gets no grey behind it (its
+// tick says it is picked) and the toolbar's buttons are glass capsules. The rest is for iOS < 26, where the sheet is put
+// on glass the way the queue and the other sheets are; iOS 26 draws the sheet and its bar that way itself.
 //
 // Tree: a page sheet whose pane is the black view of Tome_PageTemplateImpl's loader (the navigation
 // controller's superview), holding SPNavigationController with EditItemsViewController: the list (#1F1F1F) under a 56pt
@@ -127,6 +129,17 @@ static void chrome(UIViewController *controller) {
 %end
 %end
 
+#pragma mark - the rows
+
+// Spotify paints a ticked or pressed row on a bare view of the cell's own size behind what the row shows. The view goes
+// by alpha, which its later paints leave alone.
+static void unshadeRow(UIView *cell) {
+    for (UIView *back in cell.subviews) {
+        if (object_getClass(back) != UIView.class || back.subviews.count || !CGSizeEqualToSize(back.bounds.size, cell.bounds.size)) continue;
+        if (back.alpha != 0) back.alpha = 0;
+    }
+}
+
 #pragma mark - the buttons
 
 static BOOL inToolbar(UIView *view) {
@@ -135,6 +148,16 @@ static BOOL inToolbar(UIView *view) {
         if (SGClassEndsWith(v.class, @"ToolbarContainerView")) return YES;
     }
     return NO;
+}
+
+// From iOS 26, where SGRGlassEncoreButton leaves a button as it is: the fill of the button and of the view Encore
+// draws it in goes, and the capsule stands behind the label.
+static void glassToolbarButton(UIView *button) {
+    if (button.bounds.size.width < 1 || button.bounds.size.height < 1 || !inToolbar(button)) return;
+    button.backgroundColor = UIColor.clearColor;
+    UIView *fill = button.subviews.lastObject;
+    if (fill.layer.backgroundColor) fill.layer.backgroundColor = NULL;
+    SGRGlassCapsuleInside(button, &kToolbarGlassKey, button.bounds.size, NO);
 }
 
 static void dressButton(UIView *button) {
@@ -207,11 +230,18 @@ static void lookForLiftPlates(void) {
 %end
 
 %ctor {
-    if (!SGRedesignedUI() || !SGBelowiOS26()) return;
-    SGRPassSwiftController(@"PlaylistEditing_EditPlaylistImpl", @"EditItemsViewController", ^(UIViewController *c) { chrome(c); });
-    if (NSClassFromString(@"_UINavigationBarContentView")) %init(SGREditBar);
+    if (!SGRedesignedUI()) return;
+    Class cell = SGRSwiftClass(@"PlaylistEditing_EditPlaylistImpl", @"EditItemsItemCell");
+    if (!cell) SGLog(@"class PlaylistEditing_EditPlaylistImpl.EditItemsItemCell not found, a ticked row of Edit playlist stays grey");
+    SGRPassView(cell, ^(UIView *v) { unshadeRow(v); });
     Class primary = NSClassFromString(@"_TtCCE16Encore_ButtonKitO16EncoreFoundation6Encore6Button7Primary");
     if (!primary) SGLog(@"class Encore.Button.Primary not found, the Edit playlist buttons and the Smart Reorder popups keep Spotify's fills");
+    if (!SGBelowiOS26()) {
+        SGRPassView(primary, ^(UIView *v) { glassToolbarButton(v); });
+        return;
+    }
+    SGRPassSwiftController(@"PlaylistEditing_EditPlaylistImpl", @"EditItemsViewController", ^(UIViewController *c) { chrome(c); });
+    if (NSClassFromString(@"_UINavigationBarContentView")) %init(SGREditBar);
     // Encore paints a button again as it is pressed or let go; a dressed one is held clear (SGRHoldClear).
     SGRPassView(primary, ^(UIView *v) { dressButton(v); });
     Class toolbar = SGRSwiftClass(@"PlaylistEditing_ElementsKit", @"ToolbarContainerView") ?: SGRPrivateSwiftClass(@"PlaylistEditing_ElementsKit", @"ToolbarContainerView");
