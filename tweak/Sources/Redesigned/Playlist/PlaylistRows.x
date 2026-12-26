@@ -314,9 +314,12 @@ static NSInteger sResolvingList;
     if (!SGRedesignedUI()) return;
     if (NSClassFromString(@"_TtC24ListUXPlatform_LayoutKit10ListLayout")) %init(SGRListEstimate);
     sCollapsesActions = !SGBelowiOS26() && !SGHidden(SGRKeyPlaylistGlassChips);
-    Class chip = SGRSwiftClass(@"PlaylistMixing_ElementKit", @"MixingTransitionCustomButton");
-    if (chip) %init(SGRMixChip, MixingTransitionCustomButton = chip);
-    else SGLog(@"class PlaylistMixing_ElementKit.MixingTransitionCustomButton not found, the mix transition's button keeps Spotify's plate");
+    // The mix transition's button is glass with Glass playlist chips on, as the chips over the songs are.
+    if (SGHidden(SGRKeyPlaylistGlassChips)) {
+        Class chip = SGRSwiftClass(@"PlaylistMixing_ElementKit", @"MixingTransitionCustomButton");
+        if (chip) %init(SGRMixChip, MixingTransitionCustomButton = chip);
+        else SGLog(@"class PlaylistMixing_ElementKit.MixingTransitionCustomButton not found, the mix transition's button keeps Spotify's plate");
+    }
     %init;
     SGRequireClasses(@[@"_TtC35ListUXPlatform_FreeTierPlaylistImpl25ElementCollectionViewCell", @"SPTEncoreSwipeableTableViewCell"]);
 }

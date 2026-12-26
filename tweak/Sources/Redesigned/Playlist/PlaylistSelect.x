@@ -1,5 +1,5 @@
 // Playlist redesign: Select mode, from the Select chip over the songs. A picked row gets no grey behind it (its tick says
-// it is picked), the Select chip is filled with the accent color while the mode is on, the tiles that appear (✕, Add to playlist, Add to queue, Remove) are Liquid Glass, and their row stays
+// it is picked), the Select chip is filled with the accent color while the mode is on, the tiles that appear (✕, Add to playlist, Add to queue, Remove) are Liquid Glass with Glass playlist chips on, and their row stays
 // on the now playing bar: it goes down with it into the minimized tab bar's row and comes back.
 //
 // Tree: each row is a ListUXPlatform_ListSelectionKit.SelectableContentView over a 6pt-rounded #2A2A2A view, 0 by 0 and
@@ -11,10 +11,13 @@
 #import "Redesigned/Kit/SGRKit.h"
 #import "Redesigned/Kit/SGRAccent.h"
 #import "Redesigned/NowPlayingBar/NowPlayingBar.h"
+#import "Playlist.h"
 
 static char kPaneKey, kDimKey, kInkKey, kWatchedKey;
 static const CGFloat kHighlightRadius = 6;
 static Class sHostClass;
+// Glass playlist chips, read at launch as PlaylistChipsGlass.x does: off, the tiles keep Spotify's own look.
+static BOOL sGlassTiles;
 static __weak UIView *sg_tiles;
 
 // Spotify fades the grey in by its alpha and moves it about, so the layer is hidden where it is first met.
@@ -75,6 +78,16 @@ static void paintSelect(UIView *chip) {
     }
 }
 
+static void glass(UIView *tile) {
+    UIView *pane = SGRGlassCapsuleInside(tile, &kPaneKey, tile.bounds.size, NO);
+    for (UIView *part in tile.subviews) {
+        if (part == pane) continue;
+        if ([part isKindOfClass:UIVisualEffectView.class]) SGRConceal(part);
+        else if (part.layer.backgroundColor) part.backgroundColor = UIColor.clearColor;
+    }
+    SGRDarkenGlass(pane, &kDimKey, tile.bounds.size.height / 2, SGRBarDim);
+}
+
 static void glassTile(UIView *tile) {
     if (!tile.window || tile.bounds.size.width <= 1) return;
     if ([tile.accessibilityIdentifier isEqualToString:@"PlaylistCuration.SelectButton"]) {
@@ -84,13 +97,7 @@ static void glassTile(UIView *tile) {
     UIView *host = tile.superview;
     while (host && !(sHostClass && [host isMemberOfClass:sHostClass])) host = host.superview;
     if (!host) return;
-    UIView *pane = SGRGlassCapsuleInside(tile, &kPaneKey, tile.bounds.size, NO);
-    for (UIView *part in tile.subviews) {
-        if (part == pane) continue;
-        if ([part isKindOfClass:UIVisualEffectView.class]) SGRConceal(part);
-        else if (part.layer.backgroundColor) part.backgroundColor = UIColor.clearColor;
-    }
-    SGRDarkenGlass(pane, &kDimKey, tile.bounds.size.height / 2, SGRBarDim);
+    if (sGlassTiles) glass(tile);
     UIView *tiles = host;
     while (tiles.superview && fabs(tiles.superview.bounds.size.height - host.bounds.size.height) < 0.5) tiles = tiles.superview;
     watch(tiles);
@@ -99,6 +106,7 @@ static void glassTile(UIView *tile) {
 
 %ctor {
     if (!SGRedesignedUI()) return;
+    sGlassTiles = SGHidden(SGRKeyPlaylistGlassChips);
     SGRPassView(SGRSwiftClass(@"ListUXPlatform_ListSelectionKit", @"SelectableContentView"), ^(UIView *row) { unshadeRow(row); });
     sHostClass = SGRSwiftClass(@"ListUXPlatformConsumers_DefaultToolbarImpl", @"SecondaryToolbarPinnedChipHost");
     SGRPassView(NSClassFromString(@"Toolbar_ChipKit.ToolbarChipControl"), ^(UIView *tile) { glassTile(tile); });
