@@ -211,7 +211,8 @@ static BOOL applyRow(UIView *cell) {
         return fitted;
     }
     UIView *row = SGRListRowIn((UIView *)self);
-    BOOL padded = row && SGRSetRowPadding(row, showsFooter(row) ? kMixPadding : kRowPadding);
+    BOOL footer = row && showsFooter(row);
+    BOOL padded = row && SGRSetRowPadding(row, footer ? kMixPadding : kRowPadding);
     // Each time Spotify applies its track list again, which it does over and over while a long one scrolls, every row on
     // screen is asked for its height. One offered the height it has said at this width and text size, with its footer
     // as it was then, keeps it without a layout pass.
@@ -220,10 +221,10 @@ static BOOL applyRow(UIView *cell) {
     SGRMeasuredRow *measured = objc_getAssociatedObject(self, &kMeasuredKey);
     if (offered && row && measured.row == row && fabs(measured.width - attributes.size.width) < 0.5
         && fabs(measured.height - attributes.size.height) < 0.5 && [measured.textSize isEqualToString:textSize]
-        && measured.footer == showsFooter(row)) return attributes;
+        && measured.footer == footer) return attributes;
     UICollectionViewLayoutAttributes *result = %orig;
     SGRMeasuredRow *now = nil;
-    BOOL footer = row && showsFooter(row);
+    footer = row && showsFooter(row);   // the measure can put it in
     // A footer that Spotify has not sized yet leaves the row at kRowHeight, which is not kept.
     BOOL settled = footer ? result.size.height > 48 + 2 * kMixPadding + 0.5 : fabs(result.size.height - kRowHeight) < 0.5;
     if (row && rowIn((UIView *)self) && settled) {
