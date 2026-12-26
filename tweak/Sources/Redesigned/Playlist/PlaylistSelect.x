@@ -7,6 +7,7 @@
 // each a blur and a flat cover-colored view under its name, in a SecondaryToolbarPinnedChipHost. Three views up, at the
 // same 52pt height, stands the row's own container, over the list and at a fixed place above the full tab bar.
 #import "Core/SGCore.h"
+#import "Headers/SPTEncoreIconView.h"
 #import "Settings/SGPageStyle.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "Redesigned/Kit/SGRAccent.h"
@@ -45,8 +46,11 @@ static void paintSelect(UIView *chip);
 
 @implementation SGRSelectRowWatch
 - (void)observeValueForKeyPath:(NSString *)path ofObject:(id)view change:(NSDictionary *)change context:(void *)context {
-    if (context == &kPaintKey) paintSelect(((UIView *)view).superview);
-    else if (((UIView *)view).hidden) follow();
+    if (context == &kPaintKey) {
+        paintSelect(((UIView *)view).superview);
+        // Spotify colors the glyph after the fill.
+        dispatch_async(dispatch_get_main_queue(), ^{ paintSelect(((UIView *)view).superview); });
+    } else if (((UIView *)view).hidden) follow();
     else followSoon();
 }
 @end
@@ -78,11 +82,13 @@ static void paintSelect(UIView *chip) {
         if (!on && !objc_getAssociatedObject(part, &kInkKey)) continue;
         if (on && !CGColorEqualToColor(part.layer.backgroundColor, accent.CGColor)) part.backgroundColor = accent;
         UIColor *ink = on ? SGRInkOnAccent(accent) : UIColor.whiteColor;
-        if ([objc_getAssociatedObject(part, &kInkKey) isEqual:ink]) continue;
         objc_setAssociatedObject(part, &kInkKey, on ? ink : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         SGForEachView(part, ^(UIView *v) {
-            if ([v isKindOfClass:UILabel.class]) ((UILabel *)v).textColor = ink;
-            else v.tintColor = ink;
+            if ([v isKindOfClass:UILabel.class]) {
+                if (![((UILabel *)v).textColor isEqual:ink]) ((UILabel *)v).textColor = ink;
+            } else if ([v isKindOfClass:NSClassFromString(@"SPTEncoreIconView")]) {
+                if (![((SPTEncoreIconView *)v).foregroundColor isEqual:ink]) ((SPTEncoreIconView *)v).foregroundColor = ink;
+            }
         });
     }
 }
