@@ -1,5 +1,4 @@
-// Playlist redesign: the Edit playlist page sheet. On every iOS a ticked or pressed row gets no grey behind it (its
-// tick says it is picked) and the toolbar's buttons are glass capsules. The rest is for iOS < 26, where the sheet is put
+// Playlist redesign: the Edit playlist page sheet. On every iOS the toolbar's buttons are glass capsules. The rest is for iOS < 26, where the sheet is put
 // on glass the way the queue and the other sheets are; iOS 26 draws the sheet and its bar that way itself.
 //
 // Tree: a page sheet whose pane is the black view of Tome_PageTemplateImpl's loader (the navigation
@@ -129,17 +128,6 @@ static void chrome(UIViewController *controller) {
 %end
 %end
 
-#pragma mark - the rows
-
-// Spotify paints a ticked or pressed row on a bare view of the cell's own size behind what the row shows. The view goes
-// by alpha, which its later paints leave alone.
-static void unshadeRow(UIView *cell) {
-    for (UIView *back in cell.subviews) {
-        if (object_getClass(back) != UIView.class || back.subviews.count || !CGSizeEqualToSize(back.bounds.size, cell.bounds.size)) continue;
-        if (back.alpha != 0) back.alpha = 0;
-    }
-}
-
 #pragma mark - the buttons
 
 static BOOL inToolbar(UIView *view) {
@@ -231,9 +219,6 @@ static void lookForLiftPlates(void) {
 
 %ctor {
     if (!SGRedesignedUI()) return;
-    Class cell = SGRSwiftClass(@"PlaylistEditing_EditPlaylistImpl", @"EditItemsItemCell");
-    if (!cell) SGLog(@"class PlaylistEditing_EditPlaylistImpl.EditItemsItemCell not found, a ticked row of Edit playlist stays grey");
-    SGRPassView(cell, ^(UIView *v) { unshadeRow(v); });
     Class primary = NSClassFromString(@"_TtCCE16Encore_ButtonKitO16EncoreFoundation6Encore6Button7Primary");
     if (!primary) SGLog(@"class Encore.Button.Primary not found, the Edit playlist buttons and the Smart Reorder popups keep Spotify's fills");
     if (!SGBelowiOS26()) {
