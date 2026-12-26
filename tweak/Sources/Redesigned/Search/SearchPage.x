@@ -319,7 +319,7 @@ static void layoutHeader(UIStackView *row) {
 
     UILabel *title = titleIn(row);
     // Measure the resting title, not a frame already translated by followScroll.
-    if (SGBelowiOS26() && SGHidden(SGRKeyBottomSearch)) title.transform = CGAffineTransformIdentity;
+    if (SGBelowiOS26()) title.transform = CGAffineTransformIdentity;
     if (![title.text isEqualToString:text]) {
         title.text = text;
         title.accessibilityLabel = text;
@@ -354,7 +354,7 @@ static void layoutHeader(UIStackView *row) {
     // The group helper measures in row coordinates. Clear its previous
     // scroll transform BEFORE assigning its resting frame, not afterwards.
     UIView *oldHolder = objc_getAssociatedObject(row, &kHeaderGroupKey);
-    if (SGBelowiOS26() && SGHidden(SGRKeyBottomSearch)) oldHolder.transform = CGAffineTransformIdentity;
+    if (SGBelowiOS26()) oldHolder.transform = CGAffineTransformIdentity;
     // The camera is wider than the avatar, and its end of the pill is inside it, so both icons stand half the height in.
     CGFloat cameraPad = (kPillHeight - camera.bounds.size.width) / 2;
     UIView *pane = SGRGlassGroupPill(row, grouped ? @[camera, face] : @[], &kHeaderGroupKey, kPillHeight, rtl ? kPillPad : cameraPad, rtl ? cameraPad : kPillPad);
