@@ -11,8 +11,9 @@
 #import "Redesigned/Kit/SGRKit.h"
 #import "Redesigned/Kit/SGRAccent.h"
 #import "Redesigned/NowPlayingBar/NowPlayingBar.h"
+#import "Playlist.h"
 
-static char kPaneKey, kDimKey, kInkKey, kWatchedKey;
+static char kPaneKey, kDimKey, kInkKey, kWatchedKey, kPaintKey;
 static const CGFloat kHighlightRadius = 6;
 static Class sHostClass;
 static __weak UIView *sg_tiles;
@@ -37,31 +38,42 @@ static void followSoon(void) {
     dispatch_async(dispatch_get_main_queue(), ^{ follow(); });
 }
 
+static void paintSelect(UIView *chip);
+
 @interface SGRSelectRowWatch : NSObject
 @end
 
 @implementation SGRSelectRowWatch
-- (void)observeValueForKeyPath:(NSString *)path ofObject:(id)row change:(NSDictionary *)change context:(void *)context {
-    if (((UIView *)row).hidden) follow();
+- (void)observeValueForKeyPath:(NSString *)path ofObject:(id)view change:(NSDictionary *)change context:(void *)context {
+    if (context == &kPaintKey) paintSelect(((UIView *)view).superview);
+    else if (((UIView *)view).hidden) follow();
     else followSoon();
 }
 @end
 
-static void watch(UIView *tiles) {
+// Each view is watched once, for as long as it lives.
+static void observe(UIView *view, NSString *path, void *context) {
     static SGRSelectRowWatch *watcher;
     if (!watcher) watcher = [SGRSelectRowWatch new];
+    if (objc_getAssociatedObject(view, &kWatchedKey)) return;
+    objc_setAssociatedObject(view, &kWatchedKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [view addObserver:watcher forKeyPath:path options:0 context:context];
+}
+
+static void watch(UIView *tiles) {
     sg_tiles = tiles;
-    if (objc_getAssociatedObject(tiles, &kWatchedKey)) return;
-    objc_setAssociatedObject(tiles, &kWatchedKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    [tiles addObserver:watcher forKeyPath:@"hidden" options:0 context:NULL];
+    observe(tiles, @"hidden", NULL);
 }
 
 // Spotify fills the Select chip with a color off the cover while the mode is on, and gives it a clear fill or none
-// while it is off. The loading overlay over the chip has a clear fill of its own, which stays.
+// while it is off. The loading overlay over the chip has a clear fill of its own, which stays. On an iPad Spotify can
+// fill the chip after its last layout, so the fill is watched too.
 static void paintSelect(UIView *chip) {
+    if (![chip.accessibilityIdentifier isEqualToString:@"PlaylistCuration.SelectButton"]) return;
     UIColor *accent = SGRAccent();
     for (UIView *part in chip.subviews) {
         if ([part isKindOfClass:UIVisualEffectView.class] || SGClassNamed(part.class, @"Loading")) continue;
+        observe(part, @"backgroundColor", &kPaintKey);
         BOOL on = part.layer.backgroundColor && CGColorGetAlpha(part.layer.backgroundColor) > 0.05;
         if (!on && !objc_getAssociatedObject(part, &kInkKey)) continue;
         if (on && !CGColorEqualToColor(part.layer.backgroundColor, accent.CGColor)) part.backgroundColor = accent;
@@ -75,20 +87,25 @@ static void paintSelect(UIView *chip) {
     }
 }
 
-static void glassTile(UIView *tile) {
-    if (!tile.window || tile.bounds.size.width <= 1) return;
-    if ([tile.accessibilityIdentifier isEqualToString:@"PlaylistCuration.SelectButton"]) {
-        paintSelect(tile);
-        return;
-    }
+UIView *SGRPlaylistSelectHost(UIView *tile) {
     UIView *host = tile.superview;
     while (host && !(sHostClass && [host isMemberOfClass:sHostClass])) host = host.superview;
+    return host;
+}
+
+static void glassTile(UIView *tile) {
+    if (!tile.window || tile.bounds.size.width <= 1) return;
+    paintSelect(tile);
+    UIView *host = SGRPlaylistSelectHost(tile);
     if (!host) return;
     UIView *pane = SGRGlassCapsuleInside(tile, &kPaneKey, tile.bounds.size, NO);
     for (UIView *part in tile.subviews) {
         if (part == pane) continue;
-        if ([part isKindOfClass:UIVisualEffectView.class]) SGRConceal(part);
-        else if (part.layer.backgroundColor) part.backgroundColor = UIColor.clearColor;
+        if (part.layer.backgroundColor) part.backgroundColor = UIColor.clearColor;
+        // Spotify's blur lies in the part that has the fill.
+        for (UIView *sub in part.subviews) {
+            if ([sub isKindOfClass:UIVisualEffectView.class]) SGRConceal(sub);
+        }
     }
     SGRDarkenGlass(pane, &kDimKey, tile.bounds.size.height / 2, SGRBarDim);
     UIView *tiles = host;
