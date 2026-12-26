@@ -183,7 +183,7 @@ static UIViewController *lyricsPage(void) {
             timing,
             SGNotedSection(@"Translation", [[[@[SGLyricsTranslationLanguageRow(), SGTranslateEverySongRow()] arrayByAddingObjectsFromArray:SGOnDeviceTranslatorRows()]
                                           arrayByAddingObjectsFromArray:SGAITranslatorRows()] arrayByAddingObject:SGSavedTranslationsRow()],
-                @"A translator needs your own key, set in Vitrine settings under API keys."),
+                @"Translate on iPhone and Apple Intelligence need no key. Every other translator uses your own, set in Vitrine settings under API keys."),
             SGSection(nil, @[SGLyricsMeaningsRow()]),
         ]];
     } else {
@@ -254,7 +254,7 @@ UIViewController *SGPlayerSettingsPage(void) {
     // Spotify's own, under either look: a tap on the cover opens it full screen, where it turns a little with the phone.
     SGModRow *tilt = SGAppliesAtOnce(SGFormerly(SGShownRow(@"Tap the cover for full screen", @"Not while Double tap the player is on", SGKeyHideFullScreenCover), @"Full screen cover"));
     SGModRow *files = SGNeedsRestart(SGOptionRow(@"Lossless files", @"Your own FLACs in place of Spotify's stream", SGKeyLossless));
-    files.info = @"Put FLAC or ALAC files in Files › Spotify › Lossless. A file plays when its title and length match the song "
+    files.info = @"A file plays when its title and length match the song "
        @"and its sound matches what Spotify plays, from about 4 s after the song starts or you seek. Spotify still "
        @"streams its own copy, at its lowest quality while the next song has a file. Karaoke, Stage once it changes "
        @"the song, and speeds other than 1x keep Spotify's sound.";
