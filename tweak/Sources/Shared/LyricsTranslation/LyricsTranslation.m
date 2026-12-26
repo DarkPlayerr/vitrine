@@ -1607,7 +1607,7 @@ static void fetchGeminiModels(void);
     };
     NSString *how = stored ? @"A key is saved. To replace it, copy the new key, then tap Paste Key." : @"Copy the key, then tap Paste Key.";
     [sections addObject:SGNotedSection(nil, actions, how)];
-    if (stored) [sections addObject:SGSection(nil, @[SGEraseRow(@"Remove", nil, ^{ [weakSelf remove]; })])];
+    if (stored) [sections addObject:SGSection(nil, @[SGEraseRow(@"Remove", nil, ^{ [weakSelf askToRemove]; })])];
     return sections;
 }
 
@@ -1654,6 +1654,11 @@ static void fetchGeminiModels(void);
     [self saveServer];
     translatorChanged();
     [self close];
+}
+
+- (void)askToRemove {
+    __weak SGKeyPage *weakSelf = self;
+    SGAskToErase(SGL(@"Remove the Saved Key?"), SGL(@"Vitrine deletes it from this iPhone, along with a server URL you set for it."), SGL(@"Remove"), ^{ [weakSelf remove]; });
 }
 
 - (void)remove {
@@ -1829,7 +1834,7 @@ static void fetchGeminiModels(void) {
 
 static void askForModel(const SGAIProvider *p) {
     NSString *example = p->models[1] ?: p->models[0] ?: SGL(@"gpt-6-astra, or a model your server lists");
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:[NSString stringWithFormat:SGL(@"%@ model"), p->name]
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:[NSString stringWithFormat:SGL(@"%@ Model"), p->name]
         message:[NSString stringWithFormat:SGL(@"A model id, such as %@."), example] preferredStyle:UIAlertControllerStyleAlert];
     __weak UIAlertController *weakAlert = alert;
     UIAlertAction *save = [UIAlertAction actionWithTitle:SGL(@"Save") style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
@@ -1951,7 +1956,7 @@ static NSArray<NSString *> *modelMenu(const SGAIProvider *p) {
 // edit further. Built as the menu opens, so the style the field reads as now is the one checked.
 - (UIBarButtonItem *)moreItem {
     __weak SGPromptEditor *weakSelf = self;
-    UIAction *reset = [UIAction actionWithTitle:SGL(@"Reset to default") image:[UIImage systemImageNamed:@"arrow.counterclockwise"] identifier:nil
+    UIAction *reset = [UIAction actionWithTitle:SGL(@"Reset to Default") image:[UIImage systemImageNamed:@"arrow.counterclockwise"] identifier:nil
                                         handler:^(UIAction *action) { [weakSelf reset]; }];
     UIDeferredMenuElement *styles = [UIDeferredMenuElement elementWithUncachedProvider:^(void (^completion)(NSArray<UIMenuElement *> *)) {
         SGPromptEditor *editor = weakSelf;

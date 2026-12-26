@@ -24,7 +24,7 @@ SGModSection *SGPrivacyCountersSection(void (^reset)(void)) {
         return @(SGBlockedCount(nil)).stringValue;
     })];
     [counts addObject:SGEraseRow(@"Reset the telemetry counters", nil, ^{
-        SGAskToErase(SGL(@"Reset the telemetry counters?"), SGL(@"They start again from 0."), SGL(@"Reset"), ^{
+        SGAskToErase(SGL(@"Reset the Telemetry Counters?"), SGL(@"They start again from 0."), SGL(@"Reset"), ^{
             SGResetBlocked();
             reset();
         });

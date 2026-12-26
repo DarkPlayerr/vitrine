@@ -676,8 +676,7 @@ void SGAskToErase(NSString *title, NSString *message, NSString *button, void (^t
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:title message:message preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:button style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) { then(); }]];
     [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
-    SGPresentDark(alert);
-    [SGTopController() presentViewController:alert animated:YES completion:nil];
+    SGPresentAfterMenu(alert);   // asked from a menu too, which is still going away then
 }
 
 void SGShareFile(NSURL *file, UIActivityViewControllerCompletionWithItemsHandler done) {
@@ -924,7 +923,7 @@ void SGOpenURL(NSString *url) {
 void SGOfferRestart(NSString *message) {
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:SGL(@"Restart Spotify") message:SGL(message) preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Later") style:UIAlertActionStyleCancel handler:nil]];
-    [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Restart now") style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { SGRestartSpotify(); }]];
+    [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Restart Now") style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { SGRestartSpotify(); }]];
     SGPresentDark(alert);
     [SGTopController() presentViewController:alert animated:YES completion:nil];
 }

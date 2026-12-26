@@ -89,13 +89,13 @@ static void withUserID(NSString *server, void (^proceed)(void)) {
     }
     NSString *message = [NSString stringWithFormat:SGL(@"Your private ID belongs to %@. The server is now %@. The ID controls everything you have submitted, so send it only to a server you trust."),
                          other, SGSponsorBlockServerName(server)];
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:SGL(@"Another server") message:message preferredStyle:UIAlertControllerStyleAlert];
-    UIAlertAction *fresh = [UIAlertAction actionWithTitle:SGL(@"Make a new ID") style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:SGL(@"Another Server") message:message preferredStyle:UIAlertControllerStyleAlert];
+    UIAlertAction *fresh = [UIAlertAction actionWithTitle:SGL(@"Make a New ID") style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
         SGSponsorBlockMakeUserID(server);
         proceed();
     }];
     [alert addAction:fresh];
-    [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Use my existing ID") style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+    [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Use My Existing ID") style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
         SGSponsorBlockUseOtherUserID(server);
         proceed();
     }]];
@@ -118,7 +118,7 @@ static void sendVote(NSString *server, SGSponsorBlockSegment *segment, SGSponsor
         NSURLRequest *request = SGSponsorBlockVoteRequest(server, segment.uuid, type, category, userAgent());
         SGSponsorBlockSend(request, ^(NSString *problem, BOOL answered) {
             if (problem && answered) {
-                showResult(SGL(@"Vote refused"), problem);
+                showResult(SGL(@"Vote Refused"), problem);
                 return;
             }
             // Counted, or perhaps counted: what the server has now is there to see.
@@ -126,7 +126,7 @@ static void sendVote(NSString *server, SGSponsorBlockSegment *segment, SGSponsor
             [NSNotificationCenter.defaultCenter postNotificationName:kRequestEnded object:nil];
             // The server also answers this to a vote it does not count, so no more is claimed.
             if (!problem) showDone(SGL(@"Vote sent"));
-            else showResult(SGL(@"Vote not confirmed"), [NSString stringWithFormat:@"%@\n\n%@", SGL(@"It is not known whether the vote arrived."), problem]);
+            else showResult(SGL(@"Vote Not Confirmed"), [NSString stringWithFormat:@"%@\n\n%@", SGL(@"It is not known whether the vote arrived."), problem]);
         });
     });
 }
@@ -356,8 +356,8 @@ static UITableViewCell *buttonCell(NSString *title, UIColor *color, BOOL enabled
         [NSNotificationCenter.defaultCenter postNotificationName:kRequestEnded object:nil];
         if (!refused && sheet.topViewController == self) [sheet popViewControllerAnimated:YES];
         if (!problem) showDone(SGL(@"Segment submitted"));
-        else if (refused) showResult(SGL(@"Submission refused"), problem);
-        else showResult(SGL(@"Submission not confirmed"), [NSString stringWithFormat:@"%@\n\n%@",
+        else if (refused) showResult(SGL(@"Submission Refused"), problem);
+        else showResult(SGL(@"Submission Not Confirmed"), [NSString stringWithFormat:@"%@\n\n%@",
                         SGL(@"It is not known whether the segment arrived. Check the submitted segments before you send it again."), problem]);
     });
 }
@@ -491,7 +491,7 @@ typedef NS_ENUM(NSInteger, SGEditorRow) { SGRowStart, SGRowEnd, SGRowCategory, S
         SGSponsorBlockEditorPage *page = weakSelf;
         if (!page || (error && page->_segments.count)) return;   // what is listed stays when it cannot be read again
         page->_segments = segments;
-        page->_segmentsNote = error ? SGL(@"Segments could not be loaded.") : segments.count ? nil : SGL(@"No segments for this episode yet.");
+        page->_segmentsNote = error ? SGL(@"Segments could not be loaded. Check your connection, then open this page again.") : segments.count ? nil : SGL(@"No segments for this episode yet.");
         page->_timeline.segments = segments;
         [page.tableView reloadData];
         [page->_timeline setNeedsDisplay];
@@ -785,9 +785,9 @@ typedef NS_ENUM(NSInteger, SGEditorRow) { SGRowStart, SGRowEnd, SGRowCategory, S
         confirm.server = SGSponsorBlockServerURL();
         [self.navigationController pushViewController:confirm animated:YES];
     } else if (row == SGRowDelete) {
-        UIAlertController *alert = [UIAlertController alertControllerWithTitle:SGL(@"Delete draft?") message:nil preferredStyle:UIAlertControllerStyleAlert];
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:SGL(@"Delete Draft?") message:nil preferredStyle:UIAlertControllerStyleAlert];
         __weak SGSponsorBlockEditorPage *weakSelf = self;
-        [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Delete draft") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
+        [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Delete Draft") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
             SGSponsorBlockEditorPage *page = weakSelf;
             if (!page) return;
             SGSponsorBlockDeleteDraft(page->_draft, page->_episode);

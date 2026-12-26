@@ -95,7 +95,7 @@ static SGModRow *untestedRow(void) {
             return;
         }
         SGSetEnabled(SGKeyRedesignUntested, NO);   // the page reloads to off; the warning's button turns it on
-        UIAlertController *alert = [UIAlertController alertControllerWithTitle:SGL(@"Turn on the redesign?")
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:SGL(@"Turn On the Redesign?")
             message:[NSString stringWithFormat:SGL(@"%@\n\nSpotify restarts to turn it on."), SGRedesignUntestedWarning()]
             preferredStyle:UIAlertControllerStyleAlert];
         [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];

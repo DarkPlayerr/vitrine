@@ -175,7 +175,7 @@ UIViewController *SGGesturesSettingsPage(void) {
         [weakPage.grid reload];
     });
     SGModRow *reset = SGEraseRow(@"Reset gestures", nil, ^{
-        SGAskToErase(SGL(@"Reset gestures?"), SGL(@"Every zone goes back to its first gesture."), SGL(@"Reset"), ^{
+        SGAskToErase(SGL(@"Reset Gestures?"), SGL(@"Every zone goes back to its first gesture."), SGL(@"Reset"), ^{
             SGResetGestureZones();
             [weakPage.grid reload];
         });

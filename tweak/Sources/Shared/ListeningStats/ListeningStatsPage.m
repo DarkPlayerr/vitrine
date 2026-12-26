@@ -134,7 +134,7 @@ static void exportHistory(UITableViewController *page) {
                 [page.tableView reloadData];
                 SGLog(@"stats: %lu plays %@", (unsigned long)plays.count, written ? @"exported" : @"not exported, the file was not written");
                 if (!written) {
-                    SGShowNotice(nil, SGL(@"Not exported"), SGL(@"The file could not be written."));
+                    SGShowNotice(nil, SGL(@"Not Exported"), SGL(@"The file could not be written. Free some space on this device and try again."));
                     return;
                 }
                 // The file can run to tens of MB, so it goes once the sheet is done with it: when an activity completed,
@@ -148,7 +148,7 @@ static void exportHistory(UITableViewController *page) {
 }
 
 static void confirmErase(UITableViewController *page) {
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:SGL(@"Erase listening history?")
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:SGL(@"Erase Listening History?")
                                                                   message:SGL(@"Every play here is deleted, whether recorded on this phone, imported or from other devices. Spotify's own history is untouched.")
                                                            preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Erase") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {

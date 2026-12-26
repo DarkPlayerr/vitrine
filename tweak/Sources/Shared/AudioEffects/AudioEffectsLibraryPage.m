@@ -221,7 +221,7 @@ static UITableViewCell *actionCell(UITableView *table, NSString *title, NSString
 // The chosen file going leaves the effect with none, rather than naming a file that is not there.
 - (void)deleteFile:(NSString *)name at:(NSIndexPath *)path {
     if (!SGDSPDeleteFile(_kind, name)) {
-        SGShowNotice(self, SGL(@"Could not delete the file"), nil);
+        SGShowNotice(self, SGL(@"Could Not Delete the File"), SGL(@"Try again, or delete it in the Files app, in Spotify's folder."));
         return;
     }
     if ([name isEqualToString:SGDSPString(fileKeyOf(_kind))]) SGDSPSetString(fileKeyOf(_kind), @"");
@@ -244,7 +244,7 @@ static UITableViewCell *actionCell(UITableView *table, NSString *title, NSString
     if (![SGDSPFileExtensions(_kind) containsObject:url.pathExtension.lowercaseString]) {
         // Once the picker is gone, as the page presents nothing until then.
         dispatch_async(dispatch_get_main_queue(), ^{
-            SGShowNotice(self, SGL(@"Not a file this effect takes"), [NSString stringWithFormat:SGL(@"Pick a %@ file."), extensionList(self->_kind)]);
+            SGShowNotice(self, SGL(@"Not a File This Effect Takes"), [NSString stringWithFormat:SGL(@"Pick a %@ file."), extensionList(self->_kind)]);
         });
         return;
     }
@@ -255,7 +255,7 @@ static UITableViewCell *actionCell(UITableView *table, NSString *title, NSString
         NSString *name = SGDSPImportFile(kind, url, &error);
         dispatch_async(dispatch_get_main_queue(), ^{
             if (!name) {
-                SGShowNotice(self, SGL(@"Could not import the file"), error.localizedDescription);
+                SGShowNotice(self, SGL(@"Could Not Import the File"), error.localizedDescription);
                 return;
             }
             SGDSPSetString(fileKeyOf(kind), name);

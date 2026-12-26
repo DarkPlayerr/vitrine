@@ -1307,7 +1307,10 @@ static BOOL sweeps(SGKaraokeLine *run, BOOL sweepsEstimates) {
         if (_saved.deletable && !translating) {
             NSString *track = _track, *language = _savedLanguage;
             UIAction *delete = [UIAction actionWithTitle:@"Delete This Translation" image:[UIImage systemImageNamed:@"trash"] identifier:nil
-                                                 handler:^(UIAction *action) { SGLyricsDeleteSavedTranslation(track, language); }];
+                                                 handler:^(UIAction *action) {
+                SGAskToErase(SGL(@"Delete This Translation?"), SGL(@"The song is translated again the next time you ask."), SGL(@"Delete"),
+                             ^{ SGLyricsDeleteSavedTranslation(track, language); });
+            }];
             delete.attributes = UIMenuElementAttributesDestructive;
             [about addObject:delete];
         }

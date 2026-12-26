@@ -294,7 +294,7 @@ static void *kReadyContext = &kReadyContext;
     SGMotionAlbumEditions(artist, album, ^(NSArray<NSString *> *names) {
         SGLog(@"redesign album: editions with an animated cover: %lu", (unsigned long)names.count);
         if (names.count < 2) {
-            NSString *why = names ? @"No other edition of this album has an animated cover." : @"Apple Music could not be reached.";
+            NSString *why = names ? @"No other edition of this album has an animated cover." : @"Apple Music could not be reached. Try again later.";
             UIAction *none = [UIAction actionWithTitle:why image:nil identifier:nil handler:^(UIAction *action) {}];
             none.attributes = UIMenuElementAttributesDisabled;
             done(@[none]);

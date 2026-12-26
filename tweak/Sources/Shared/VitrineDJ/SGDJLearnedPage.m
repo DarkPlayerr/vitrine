@@ -175,19 +175,19 @@ static SGModRow *menuRow(NSString *title, NSString *subtitle, NSString *value, U
 }
 
 - (void)askAll {
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:SGL(@"Forget everything?")
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:SGL(@"Forget Everything?")
                                                                   message:SGL(@"This deletes what the DJ learned and what you told it. This cannot be undone.")
                                                            preferredStyle:UIAlertControllerStyleAlert];
     void (^forget)(void) = forThisAccount(^{
         SGDJForgetAll();
         [self fill];
     });
-    [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Forget everything") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) { forget(); }]];
+    [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Forget Everything") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) { forget(); }]];
     [self show:alert];
 }
 
 - (void)askArtist {
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:SGL(@"Add an artist") message:nil preferredStyle:UIAlertControllerStyleAlert];
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:SGL(@"Add an Artist") message:nil preferredStyle:UIAlertControllerStyleAlert];
     __weak UIAlertController *shown = alert;
     for (NSNumber *one in @[@(SGDJWordMore), @(SGDJWordLess)]) {
         SGDJWord word = one.integerValue;
@@ -215,8 +215,8 @@ static SGModRow *menuRow(NSString *title, NSString *subtitle, NSString *value, U
         if (![account isEqualToString:SGDJAccount()]) return;
         SGDJFound *artist;
         for (SGDJFound *one in answer ? SGDJFoundIn(answer) : @[]) if (!artist && isArtist(one.uri) && one.name.length) artist = one;
-        if (!answer) SGShowNotice(self, SGL(@"Spotify did not answer"), nil);
-        else if (!artist) SGShowNotice(self, [SGL(@"No artist called “%@”") stringByReplacingOccurrencesOfString:@"%@" withString:words], nil);
+        if (!answer) SGShowNotice(self, SGL(@"Spotify Did Not Answer"), SGL(@"Check your connection, then try again."));
+        else if (!artist) SGShowNotice(self, [SGL(@"No Artist Called “%@”") stringByReplacingOccurrencesOfString:@"%@" withString:words], nil);
         else {
             SGDJTell(artist.uri, artist.name, word);
             [self done:artist.name word:titleOf(artist.uri, word)];
