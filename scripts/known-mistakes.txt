@@ -6,7 +6,7 @@ english App/Onboarding/Tour.m Apple Music style lyrics, the redesigned | Pick yo
 english Native/Artist/ArtistDownloads.m Artist downloads
 english Native/LocalFiles/LocalLyricsButton.x Lyrics
 english Native/LocalFiles/LocalLyricsPage.m Close | Loading lyrics… | This lyrics file has no lines to show. | No imported lyrics for this track.
-english Redesigned/Album/AlbumHeader.x Choose picture | Choose picture | Choose video | Choose video | Animated cover | Animated cover | Animated cover | Cancel | Album cover
+english Redesigned/Album/AlbumHeader.x Choose picture | Choose picture | Choose video | Choose video | Animated cover | Animated cover | Album cover
 english Redesigned/ContextMenu/ContextMenu.x Loading options… | More | More | Back | Spotify's options did not load | Create
 english Redesigned/ContextMenu/ContextMenuNative26.x More | More | Back | Spotify's options did not load
 english Redesigned/ContextMenu/SGRDropdownButtons.x Menu
@@ -16,7 +16,6 @@ english Redesigned/Lyrics/SGRSingButton.m Turns the vocals down | Cancel | Vocal
 english Redesigned/Player/PlayerMenu.m Speed, Pitch & Reverb | As the order chooses | Asking… | No Source Has Lyrics | Fetch Lyrics Again | Forgets the saved lyrics and asks every | No song playing | No song playing | Lyrics Source | Lyrics Source | Lyrics Source | Lyrics Source | Reset | Lyrics Timing
 english Shared/KeyCommands/KeyCommands.x Play/Pause | Next Track | Previous Track
 english Shared/LocalFiles/EditInfoMenu.x Edit info | Edit info | Edit info | Change | Change cover | Restore file's info | Cover | Choose from Photos | Choose from Files | Remove cover | Not an image | Pick a JPEG, PNG or HEIC file. | Discard changes | Keep editing
-english Shared/LyricsSources/LyricsSources.m Cancel
 english Shared/LyricsTranslation/BatchTranslation.x Cancel | Open Settings | Open Settings | Dismiss | Translate on iPhone | Apple's Translate, on this iPhone | Translate with Apple Intelligence | On this iPhone | No Translator Configured | Add an API key in Vitrine settings > API
 english Shared/SponsorBlock/SGSponsorBlockToast.m Action
 

@@ -2041,6 +2041,11 @@ static void rememberPage(NSString *kind) {
                 UITableViewCell *cell = [table cellForRowAtIndexPath:path];
                 row.checked = row.checked || cell.accessoryType == UITableViewCellAccessoryCheckmark ||
                     (cell.accessibilityTraits & UIAccessibilityTraitSelected) != 0;
+                // The picker's view model says which rule is on; its cell only draws it.
+                UIViewController *picker = self.sheet;
+                id model = [picker respondsToSelector:@selector(viewModel)] ? [picker valueForKey:@"viewModel"] : nil;
+                SEL selected = NSSelectorFromString(@"isItemSelectedAtIndexPath:");
+                if ([model respondsToSelector:selected]) row.checked = ((BOOL (*)(id, SEL, id))objc_msgSend)(model, selected, path);
                 row.image = nil;
                 [rows addObject:row];
             }

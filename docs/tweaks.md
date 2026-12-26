@@ -1302,6 +1302,13 @@ Redesigned:
                   On an iPad and an open iPhone Duo Spotify's sheets are popovers. UIKit presents a popover in the window of its
                   source view, so a sheet that goes up in another window gets the ⋯ as its source there (the hook on
                   NavigationUI_SheetImpl's TransitionController). On iPadOS 18 and older this is not done.
+                  Spotify's sheets that only pick one value are menus too (SGRChoiceMenu.x): the library's sort, a playlist's
+                  and Liked Songs' sort from iOS 26, and a show's sort and filter. The sheet comes up unseen, its rows are
+                  read off it and a pick is made on it; a sheet that does not read, or a menu that does not come up, shows the
+                  sheet (`redesign choice menu:` in the log). From iOS 26 the menu's button sits in the sheet's own view:
+                  UIKit finds no presenting controller for one in the window while that sheet is up. It comes up while the unseen
+                  sheet still slides in, about 0.1 s after the tap (simulator, 9.2.10). A page sheet also dims
+                  the page under it from inside that page, so that dimming is masked while the menu is up.
     Player/       the redesigned full screen player (Player.h lists its files); its more button opens the system
                   menu (ContextMenu/), Spotify's rows and then Speed, Pitch & Reverb, which opens the sliders and
                   Pitch follows speed in a popover from the ⋯ (SpeedPitchMenu.x; below iOS 26 its background is the ⋯ menu's
@@ -2661,6 +2668,11 @@ The main page (`modSettingsPage` in App/ModSettings.x) groups its rows under hea
 | No heading | Premium, ads & privacy |
 | Advanced | API keys, Labs, All flags |
 | More | Listening stats, About |
+
+A modal is only for what needs an answer. A pick of one of a few is a menu at the row or control (`SGRowMenu`,
+Shared/SGRowMenu.h, for a whole row). Words that only inform are a popover (`SGShowInfo`; `SGExplainRow` for a row whose tap
+only explains). What a tap came to is a note that goes by itself (`SGShowToast`). The translator's API key is a sheet with a
+page of its own. The launch notices stay alerts.
 
 Above them, with no heading, come warnings when there are any: a signature under which the lock screen cannot open
 Spotify (`SGSigningWarningRow`), another Spotify mod injected too (EeveeSpotify), an unsupported Spotify version, an install without the IPA

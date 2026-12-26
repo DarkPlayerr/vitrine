@@ -78,16 +78,16 @@ static BOOL sg_importing;
             if (!files) {
                 sg_importing = NO;
                 [page.tableView reloadData];
-                SGShowNotice(nil, SGL(@"No listening history found"), SGL(@"Pick the StreamingHistory_music or Streaming_History_Audio files of Spotify's data export, or the zip they came in."));
+                SGShowToast(SGL(@"No listening history found"), SGL(@"Pick the StreamingHistory_music or Streaming_History_Audio files of Spotify's data export, or the zip they came in."));
                 return;
             }
             [SGListeningLog() merge:read then:^(NSUInteger added) {
                 sg_importing = NO;
                 SGLog(@"stats: %lu plays in %lu files, %lu new", (unsigned long)plays, (unsigned long)files, (unsigned long)added);
                 [page.tableView reloadData];
-                SGShowNotice(nil, SGL(@"Imported"), files == 1
-                               ? [NSString stringWithFormat:SGL(@"%@ added from 1 file, %lu skipped as already here."), SGStatsPlays(added), (unsigned long)(plays - added)]
-                               : [NSString stringWithFormat:SGL(@"%@ added from %lu files, %lu skipped as already here."), SGStatsPlays(added), (unsigned long)files, (unsigned long)(plays - added)]);
+                SGShowToast(SGL(@"Imported"), files == 1
+                              ? [NSString stringWithFormat:SGL(@"%@ added from 1 file, %lu skipped as already here."), SGStatsPlays(added), (unsigned long)(plays - added)]
+                              : [NSString stringWithFormat:SGL(@"%@ added from %lu files, %lu skipped as already here."), SGStatsPlays(added), (unsigned long)files, (unsigned long)(plays - added)]);
             }];
         });
     });
@@ -122,7 +122,7 @@ static void exportHistory(UITableViewController *page) {
         if (!plays.count) {
             sg_exporting = NO;
             [page.tableView reloadData];
-            SGShowNotice(nil, SGL(@"Nothing to export"), SGL(@"No plays are recorded or imported yet."));
+            SGShowToast(SGL(@"Nothing to export"), SGL(@"No plays are recorded or imported yet."));
             return;
         }
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{

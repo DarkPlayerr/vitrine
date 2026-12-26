@@ -459,6 +459,7 @@ const char *const SGLanguage_ko[] = {
     "Double nods", "두 번 끄덕임",
     "Double tap and hold, then drag up or down, or swipe up or down to adjust.", "두 번 탭하고 길게 누른 뒤 위아래로 드래그하거나, 위아래로 쓸어 넘겨 조절하세요.",
     "Double tap here", "여기를 두 번 탭",
+    "Row %ld, column %ld", "%ld행 %ld열",
     "Double tap the player", "플레이어를 두 번 탭",
     "Double tap", "두 번 탭",
     "Double tap and hold", "두 번 탭 및 길게 누르기",

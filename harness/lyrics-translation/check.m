@@ -31,6 +31,17 @@ SGModRow *SGStatActionRow(NSString *t, NSString *s, NSString *(^v)(void), void (
 SGModRow *SGFormerly(SGModRow *row, NSString *name) { return row; }
 SGModRow *SGWithStyle(SGModRow *row, SGActionStyle style) { return row; }
 void SGGlassSheet(UINavigationController *sheet) {}
+// The API key's page, which no check opens.
+@implementation SGPage
+@end
+@implementation SGModPage
+@end
+UIColor *SGCardBackground(void) { return nil; }
+UIFont *SGTitleFont(void) { return nil; }
+SGModRow *SGActionRow(NSString *t, NSString *s, void (^a)(void)) { return nil; }
+SGModRow *SGEraseRow(NSString *t, NSString *s, void (^a)(void)) { return nil; }
+SGModRow *SGWarningRow(NSString *t, NSString *s, void (^a)(void)) { return nil; }
+SGModSection *SGNotedSection(NSString *t, NSArray<SGModRow *> *r, NSString *f) { return nil; }
 BOOL SGOnGlassSheet(UIViewController *page) { return NO; }
 SGModRow *SGOptionRow(NSString *t, NSString *s, NSString *k) { return nil; }
 SGModRow *SGSwitchRow(NSString *t, NSString *s, NSString *k) { return nil; }

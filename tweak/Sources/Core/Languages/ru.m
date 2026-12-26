@@ -460,6 +460,7 @@ const char *const SGLanguage_ru[] = {
     "Double nods", "Двойные кивки",
     "Double tap and hold, then drag up or down, or swipe up or down to adjust.", "Дважды коснитесь и удерживайте, затем тяните вверх или вниз, либо смахивайте вверх/вниз для настройки.",
     "Double tap here", "Дважды коснитесь здесь",
+    "Row %ld, column %ld", "Строка %ld, столбец %ld",
     "Double tap the player", "Двойное касание по плееру",
     "Double tap", "Двойное касание",
     "Double tap and hold", "Двойное касание и удержание",

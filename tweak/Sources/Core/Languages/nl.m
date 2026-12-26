@@ -459,6 +459,7 @@ const char *const SGLanguage_nl[] = {
     "Double nods", "Twee keer knikken",
     "Double tap and hold, then drag up or down, or swipe up or down to adjust.", "Tik twee keer en houd vast, sleep dan omhoog of omlaag, of veeg omhoog of omlaag om aan te passen.",
     "Double tap here", "Tik hier twee keer",
+    "Row %ld, column %ld", "Rij %ld, kolom %ld",
     "Double tap the player", "Tik twee keer op de speler",
     "Double tap", "Dubbeltikken",
     "Double tap and hold", "Dubbeltikken en vasthouden",

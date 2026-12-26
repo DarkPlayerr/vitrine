@@ -459,6 +459,7 @@ const char *const SGLanguage_vi[] = {
     "Double nods", "Gật hai lần",
     "Double tap and hold, then drag up or down, or swipe up or down to adjust.", "Chạm hai lần rồi giữ, sau đó kéo lên hoặc xuống, hoặc vuốt lên hoặc xuống để chỉnh.",
     "Double tap here", "Chạm hai lần tại đây",
+    "Row %ld, column %ld", "Hàng %ld, cột %ld",
     "Double tap the player", "Chạm hai lần vào trình phát",
     "Double tap", "Chạm hai lần",
     "Double tap and hold", "Chạm hai lần và chạm giữ",

@@ -459,6 +459,7 @@ const char *const SGLanguage_pl[] = {
     "Double nods", "Podwójne kiwnięcia",
     "Double tap and hold, then drag up or down, or swipe up or down to adjust.", "Dotknij dwukrotnie i przytrzymaj, a potem przeciągnij w górę lub w dół, albo przesuń palcem w górę lub w dół, aby dostosować.",
     "Double tap here", "Dotknij tu dwukrotnie",
+    "Row %ld, column %ld", "Wiersz %ld, kolumna %ld",
     "Double tap the player", "Dwukrotne dotknięcie odtwarzacza",
     "Double tap", "Dwukrotne dotknięcie",
     "Double tap and hold", "Dwukrotne dotknięcie i przytrzymanie",

@@ -459,6 +459,7 @@ const char *const SGLanguage_zh_Hans[] = {
     "Double nods", "两次点头",
     "Double tap and hold, then drag up or down, or swipe up or down to adjust.", "连按两下并按住，然后上下拖动，或上下轻扫以调整。",
     "Double tap here", "轻点此处两下",
+    "Row %ld, column %ld", "第%ld行，第%ld列",
     "Double tap the player", "轻点播放器两下",
     "Double tap", "轻点两下",
     "Double tap and hold", "轻点两下与按住",

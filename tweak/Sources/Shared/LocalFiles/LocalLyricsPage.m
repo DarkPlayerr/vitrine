@@ -113,8 +113,7 @@ static NSString *importInfo(void) {
         UITableViewCell *cell = SGDequeueCell(table, @"import");
         if (path.row == SGLRCImportByName) {
             SGFillActionCell(cell, SGL(@"Import lyrics…"), SGL(@"Matched by title and artist"), NO);
-            __weak typeof(self) weakSelf = self;
-            cell.accessoryView = SGWithInfo(nil, ^{ if (weakSelf) SGShowNotice(weakSelf, SGL(@"Imported lyrics"), importInfo()); });
+            cell.accessoryView = SGWithInfoText(nil, SGL(@"Imported lyrics"), importInfo());
         } else {
             NSString *uri = playingTrack();
             NSString *title = titleOf(uri) ?: SGL(@"The song playing");
@@ -186,8 +185,8 @@ static NSString *importInfo(void) {
     }
     [self reloadFiles];
     if (_linkTo && [SGImportedLyricsLinkFor(_linkTo) isEqualToString:name]) {
-        SGShowNotice(self, SGL(@"Lyrics linked"), _linkTitle ? [NSString stringWithFormat:SGL(@"%@ now gives the lyrics for \"%@\"."), name, _linkTitle]
-                                                             : [NSString stringWithFormat:SGL(@"%@ now gives the lyrics for this song."), name]);
+        SGShowToast(SGL(@"Lyrics linked"), _linkTitle ? [NSString stringWithFormat:SGL(@"%@ now gives the lyrics for \"%@\"."), name, _linkTitle]
+                                                : [NSString stringWithFormat:SGL(@"%@ now gives the lyrics for this song."), name]);
     }
 }
 

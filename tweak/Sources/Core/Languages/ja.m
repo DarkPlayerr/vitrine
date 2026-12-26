@@ -459,6 +459,7 @@ const char *const SGLanguage_ja[] = {
     "Double nods", "2回うなずく",
     "Double tap and hold, then drag up or down, or swipe up or down to adjust.", "ダブルタップして押したまま上下にドラッグするか、上下にスワイプして調整します。",
     "Double tap here", "ここをダブルタップ",
+    "Row %ld, column %ld", "%ld行、%ld列",
     "Double tap the player", "プレーヤーをダブルタップ",
     "Double tap", "ダブルタップ",
     "Double tap and hold", "ダブルタップと長押し",

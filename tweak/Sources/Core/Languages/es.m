@@ -459,6 +459,7 @@ const char *const SGLanguage_es[] = {
     "Double nods", "Asentimientos dobles",
     "Double tap and hold, then drag up or down, or swipe up or down to adjust.", "Toca dos veces y mantén, luego arrastra hacia arriba o abajo, o desliza hacia arriba o abajo para ajustar.",
     "Double tap here", "Doble toque aquí",
+    "Row %ld, column %ld", "Fila %ld, columna %ld",
     "Double tap the player", "Doble toque en el reproductor",
     "Double tap", "Doble toque",
     "Double tap and hold", "Doble toque y mantener pulsado",

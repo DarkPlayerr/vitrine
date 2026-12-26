@@ -459,6 +459,7 @@ const char *const SGLanguage_de[] = {
     "Double nods", "Doppelnicken",
     "Double tap and hold, then drag up or down, or swipe up or down to adjust.", "Doppeltippen und halten, dann nach oben oder unten ziehen, oder nach oben oder unten wischen, um anzupassen.",
     "Double tap here", "Hier doppeltippen",
+    "Row %ld, column %ld", "Zeile %ld, Spalte %ld",
     "Double tap the player", "Den Player doppeltippen",
     "Double tap", "Doppeltippen",
     "Double tap and hold", "Doppeltippen und Halten",

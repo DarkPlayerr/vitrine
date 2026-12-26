@@ -407,8 +407,8 @@ typedef NS_ENUM(NSInteger, SGGraphicEqRow) {
 - (void)save:(NSString *)text {
     NSString *line = SGDSPGraphicEqLine(text);
     if (!line) {
-        SGShowNotice(self, SGL(text.length ? @"Not a GraphicEQ line" : @"Nothing to paste"),
-                     SGL(@"It starts with \"GraphicEQ:\", then pairs of a frequency and a gain: GraphicEQ: 20 -1.2; 21 -1.1; …"));
+        SGShowToast(SGL(text.length ? @"Not a GraphicEQ line" : @"Nothing to paste"),
+                    SGL(@"It starts with \"GraphicEQ:\", then pairs of a frequency and a gain: GraphicEQ: 20 -1.2; 21 -1.1; …"));
         return;
     }
     [_text resignFirstResponder];
