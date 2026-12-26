@@ -224,7 +224,7 @@ static void checkSending(void) {
 }
 
 static void checkOutcomes(void) {
-    for (NSArray *outcome in @[@[@"refuse-409", @"Submission refused"], @[@"drop-ep", @"Submission not confirmed"]]) {
+    for (NSArray *outcome in @[@[@"refuse-409", @"Submission Refused"], @[@"drop-ep", @"Submission Not Confirmed"]]) {
         storeDraft(outcome[0], @"sponsor", 10, 20);
         openEditor(outcome[0]);
         submit();
@@ -312,7 +312,7 @@ static void checkVotes(void) {
     openEditor(@"ep");
     NSUInteger before = listed().count;
     voteWrong(@"Mute · ");
-    check([alertTitle() isEqualToString:@"Vote not confirmed"], [NSString stringWithFormat:@"a vote with no answer says \"Vote not confirmed\" (%@)", alertTitle()]);
+    check([alertTitle() isEqualToString:@"Vote Not Confirmed"], [NSString stringWithFormat:@"a vote with no answer says \"Vote Not Confirmed\" (%@)", alertTitle()]);
     check(listed().count == before, @"and the list is as it was");
     openEditor(@"ep");
     noticed = nil;

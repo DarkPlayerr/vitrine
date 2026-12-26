@@ -11,6 +11,7 @@
 #import "Shared/LyricsTranslation/LyricsTranslation.h"
 
 NSString *SGL(NSString *english) { return english; }
+void SGAskToErase(NSString *title, NSString *message, NSString *button, void (^then)(void)) { then(); }   // the page's confirmation
 
 // What the files reach outside what is checked here; none of it is called.
 @implementation SGLyricsResult
