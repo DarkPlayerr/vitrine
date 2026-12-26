@@ -27,8 +27,8 @@ static const NSUInteger kMissesLogged = 60;
 
 static char kTitleKey, kFaceGlassKey, kFollowerKey, kHeaderGroupKey, kFieldKey;
 // The header's pill, sized as Home's and the Library's (HomeHeader.x): 44pt tall, the avatar's centre half that in
-// from its end, the camera's 48pt before it.
-static const CGFloat kPillHeight = 44, kPillPad = 6, kPillStep = 48;
+// from its end, the camera's 48pt before it, which is 32pt from the avatar's edge.
+static const CGFloat kPillHeight = 44, kPillPad = 6, kPillFaceGap = 32;
 
 // Spotify's field stands 12pt under the header row, 4pt lower than the Library's chips and Home's first tile.
 static const CGFloat kFieldLift = 4;
@@ -334,7 +334,8 @@ static void layoutHeader(UIStackView *row) {
     BOOL grouped = camera && codesEnabled && face;
     if (camera) {
         if (grouped) {
-            CGFloat x = CGRectGetMidX(face.frame) + (rtl ? kPillStep : -kPillStep) - camera.bounds.size.width / 2;
+            // From the avatar's edge: with friends listening beside it, it is wider.
+            CGFloat x = (rtl ? CGRectGetMaxX(face.frame) + kPillFaceGap : CGRectGetMinX(face.frame) - kPillFaceGap) - camera.bounds.size.width / 2;
             // The arrangeable's own x remains stable before the transform.
             // A different transform from a previous pass is not included in center.
             CGFloat baseX = camera.center.x - camera.bounds.size.width / 2;
@@ -354,17 +355,9 @@ static void layoutHeader(UIStackView *row) {
     // scroll transform BEFORE assigning its resting frame, not afterwards.
     UIView *oldHolder = objc_getAssociatedObject(row, &kHeaderGroupKey);
     if (SGBelowiOS26() && SGHidden(SGRKeyBottomSearch)) oldHolder.transform = CGAffineTransformIdentity;
-    UIView *pane = SGRGlassGroupPill(row, grouped ? @[camera, face] : @[], &kHeaderGroupKey, kPillHeight, kPillPad);
-    if (pane) {
-        // The camera is wider than the avatar: its end is trimmed, so both icons stand half the height in.
-        UIView *holder = pane.superview;
-        CGRect frame = holder.frame;
-        CGFloat trim = camera.bounds.size.width / 2 + kPillPad - kPillHeight / 2;
-        frame.size.width -= trim;
-        if (!rtl) frame.origin.x += trim;
-        holder.frame = frame;
-        pane = SGRGlassGroupPillInside(holder, @[camera, face], &kHeaderGroupKey, frame.size);
-    }
+    // The camera is wider than the avatar, and its end of the pill is inside it, so both icons stand half the height in.
+    CGFloat cameraPad = (kPillHeight - camera.bounds.size.width) / 2;
+    UIView *pane = SGRGlassGroupPill(row, grouped ? @[camera, face] : @[], &kHeaderGroupKey, kPillHeight, rtl ? kPillPad : cameraPad, rtl ? cameraPad : kPillPad);
     UIView *facePane = objc_getAssociatedObject(face, &kFaceGlassKey);
     if (pane) {
         facePane.hidden = YES;
