@@ -1618,10 +1618,11 @@ static BOOL sweeps(SGKaraokeLine *run, BOOL sweepsEstimates) {
     CGFloat scale = distance == 0 ? 1 : SGKaraokeDimScale;
     CGAffineTransform transform = CGAffineTransformMakeScale(scale, scale);
     BOOL open = [self isOpen:index];
-    // An earlier line that no longer fits above the sung one goes as a whole, rather than row by row under the edge. A
-    // quarter of a row is let over it, which is the empty top of the row. It is back for scrolling by hand (standStill), and
-    // stays for VoiceOver, which reads up through the lines.
-    BOOL left = !_browsing && !_homing && index < _focus && CGRectGetMinY(frame) < -_font.lineHeight / 4 && !UIAccessibilityIsVoiceOverRunning();
+    // The line just before the sung one stays however many rows it has, its first ones going under the fade at the top. An
+    // older line that no longer fits goes as a whole, rather than row by row under the edge. A quarter of a row is let over
+    // it, which is the empty top of the row. It is back for scrolling by hand (standStill), and stays for VoiceOver, which
+    // reads up through the lines.
+    BOOL left = !_browsing && !_homing && index < _focus - 1 && CGRectGetMinY(frame) < -_font.lineHeight / 4 && !UIAccessibilityIsVoiceOverRunning();
     // The backing row comes or goes in the same move, and the center is the middle of the height it leaves.
     void (^place)(void) = ^{
         view.backingShown = open;
