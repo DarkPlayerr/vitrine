@@ -189,10 +189,16 @@ static const NSInteger kPlayed = -1;
 }
 @end
 
+// Pan recognizer that wins immediately over the list scroll pan when grabbing the reorder handle.
+@interface SGRQueueHandlePan : UIPanGestureRecognizer
+@end
+@implementation SGRQueueHandlePan
+- (BOOL)canBePreventedByGestureRecognizer:(UIGestureRecognizer *)other { return NO; }
+@end
+
 // Reorder handle that initiates a live floating drag session (keeps UIKit's drag portal out of the way of CABackdropLayer).
 @interface SGRQueueDragHandle : UIView
 @property (nonatomic, copy) void (^onPan)(UIPanGestureRecognizer *pan);
-@property (nonatomic) UIColor *glyphColor;
 @end
 @implementation SGRQueueDragHandle {
     UIImageView *_glyph;
@@ -206,13 +212,11 @@ static const NSInteger kPlayed = -1;
     _glyph.userInteractionEnabled = NO;
     _glyph.accessibilityElementsHidden = YES;
     [self addSubview:_glyph];
-    UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(handlePan:)];
+    SGRQueueHandlePan *pan = [[SGRQueueHandlePan alloc] initWithTarget:self action:@selector(handlePan:)];
     [self addGestureRecognizer:pan];
     self.isAccessibilityElement = NO;
     return self;
 }
-- (void)setGlyphColor:(UIColor *)glyphColor { _glyph.tintColor = glyphColor; }
-- (UIColor *)glyphColor { return _glyph.tintColor; }
 - (void)layoutSubviews {
     [super layoutSubviews];
     _glyph.frame = self.bounds;
@@ -226,7 +230,6 @@ static const NSInteger kPlayed = -1;
 @property (nonatomic, copy) NSString *identifier;
 // Made when VoiceOver asks: what a row offers changes with its place, and a move fills no row anew.
 @property (nonatomic, copy) NSArray<UIAccessibilityCustomAction *> *(^actions)(void);
-@property (nonatomic, copy) void (^onDragPan)(SGRQueueCell *cell, UIPanGestureRecognizer *pan);
 @end
 @implementation SGRQueueCell
 - (void)prepareForReuse {
