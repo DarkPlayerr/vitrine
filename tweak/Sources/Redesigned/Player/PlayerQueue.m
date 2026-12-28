@@ -420,7 +420,8 @@ static CGFloat measuredTextHeight(NSString *text, UIFont *font, CGFloat width, N
     [self.view addSubview:_art];
 
     // Subtle diagonal specular rim around the cover, matching the Music / Podcasts preview cards.
-    CGFloat stroke = 1.0 / MAX(1.0, self.traitCollection.displayScale ?: 2.0);
+    CGFloat scale = self.traitCollection.displayScale > 0 ? self.traitCollection.displayScale : UIScreen.mainScreen.scale;
+    CGFloat stroke = 1.0 / MAX(1.0, scale);
     _rim = [CALayer layer];
     _rim.frame = _art.frame;
     _rim.cornerRadius = artRadius;
@@ -1345,12 +1346,14 @@ static UIAction *item(NSString *title, NSString *symbol, dispatch_block_t then) 
     NSString *address = SGURIString(track.URI);
     SGRQueueSong *song = _songs[address ?: @""];
     BOOL episode = isEpisode(address);
-    NSString *by = track.artistName.length ? track.artistName : episode ? track.metadata[@"album_title"] : nil;
+    id rawShow = episode ? track.metadata[@"album_title"] : nil;
+    NSString *by = track.artistName.length ? track.artistName : [rawShow isKindOfClass:NSString.class] ? rawShow : nil;
     SGRQueuePreviewViewController *card = [SGRQueuePreviewViewController new];
     card.episode = episode;
     card.titleText = track.trackTitle.length ? track.trackTitle : song.title;
     card.artistText = by.length ? by : song.artist;
-    card.albumText = [track.metadata[@"album_title"] length] ? track.metadata[@"album_title"] : song.album;
+    id rawAlbum = track.metadata[@"album_title"];
+    card.albumText = [rawAlbum isKindOfClass:NSString.class] && [rawAlbum length] ? rawAlbum : song.album;
     card.episodeDescription = song.episodeDescription;
     card.publishDate = song.publishDate;
     card.publishDateHasTime = song.publishDateHasTime;
