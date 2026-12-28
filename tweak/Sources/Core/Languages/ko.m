@@ -2928,5 +2928,7 @@ const char *const SGLanguage_ko[] = {
     "Could not save the translations", "번역을 저장할 수 없음",
     "Could not translate songs", "곡을 번역할 수 없음",
     "Could not read reply", "응답을 읽을 수 없음",
+    "Queue drag blur", "드래그 시 흐림 효과",
+    "Blurs behind a song while reordering", "순서를 바꿀 때 곡 뒤 배경을 흐리게 합니다",
     0,
 };
