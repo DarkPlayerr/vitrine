@@ -127,7 +127,7 @@ static NSString *showOf(SPTPlayerTrack *episode) {
 // What played has no part of its own: it is not in Spotify's list of what comes.
 static const NSInteger kPlayed = -1;
 
-// Live gaussian backdrop blur placed behind a queue row while dragging (matching Apple Music's lifted row surface).
+// Live gaussian backdrop blur placed behind a floating dragged row (matching Apple Music's lifted row surface).
 @interface SGRQueueDragBlurView : UIView
 @end
 @implementation SGRQueueDragBlurView {
@@ -189,83 +189,50 @@ static const NSInteger kPlayed = -1;
 }
 @end
 
+// Reorder handle that initiates a live floating drag session (keeps UIKit's drag portal out of the way of CABackdropLayer).
+@interface SGRQueueDragHandle : UIView
+@property (nonatomic, copy) void (^onPan)(UIPanGestureRecognizer *pan);
+@property (nonatomic) UIColor *glyphColor;
+@end
+@implementation SGRQueueDragHandle {
+    UIImageView *_glyph;
+}
+- (instancetype)initWithFrame:(CGRect)frame {
+    if (!(self = [super initWithFrame:CGRectMake(0, 0, 44, 44)])) return nil;
+    UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:17 weight:UIImageSymbolWeightMedium];
+    _glyph = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"line.3.horizontal" withConfiguration:cfg]];
+    _glyph.contentMode = UIViewContentModeCenter;
+    _glyph.tintColor = SGRTertiary();
+    _glyph.userInteractionEnabled = NO;
+    _glyph.accessibilityElementsHidden = YES;
+    [self addSubview:_glyph];
+    UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(handlePan:)];
+    [self addGestureRecognizer:pan];
+    self.isAccessibilityElement = NO;
+    return self;
+}
+- (void)setGlyphColor:(UIColor *)glyphColor { _glyph.tintColor = glyphColor; }
+- (UIColor *)glyphColor { return _glyph.tintColor; }
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    _glyph.frame = self.bounds;
+}
+- (void)handlePan:(UIPanGestureRecognizer *)pan {
+    if (_onPan) _onPan(pan);
+}
+@end
+
 @interface SGRQueueCell : UICollectionViewListCell
 @property (nonatomic, copy) NSString *identifier;
 // Made when VoiceOver asks: what a row offers changes with its place, and a move fills no row anew.
 @property (nonatomic, copy) NSArray<UIAccessibilityCustomAction *> *(^actions)(void);
-- (void)setDragBlurActive:(BOOL)active;
+@property (nonatomic, copy) void (^onDragPan)(SGRQueueCell *cell, UIPanGestureRecognizer *pan);
 @end
-@implementation SGRQueueCell {
-    SGRQueueDragBlurView *_dragBlur;
-    BOOL _dragBlurActive;
-}
-- (void)setDragBlurActive:(BOOL)active {
-    if (_dragBlurActive == active) return;
-    _dragBlurActive = active;
-    if (active) {
-        if (!_dragBlur) {
-            _dragBlur = [[SGRQueueDragBlurView alloc] initWithFrame:self.bounds];
-            _dragBlur.alpha = 0;
-        }
-        _dragBlur.frame = self.bounds;
-        if (_dragBlur.superview != self) [self insertSubview:_dragBlur atIndex:0];
-        self.layer.masksToBounds = NO;
-        self.layer.shadowColor = UIColor.blackColor.CGColor;
-        self.layer.shadowRadius = 7.0;
-        self.layer.shadowOffset = CGSizeMake(0, 1.5);
-        self.layer.shadowPath = [UIBezierPath bezierPathWithRect:self.bounds].CGPath;
-        if (SGRReduceMotion()) {
-            _dragBlur.alpha = 1;
-            self.layer.shadowOpacity = 0.28f;
-        } else {
-            [UIView animateWithDuration:0.18 delay:0 options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionCurveEaseOut
-                             animations:^{ self->_dragBlur.alpha = 1; } completion:nil];
-            CABasicAnimation *fade = [CABasicAnimation animationWithKeyPath:@"shadowOpacity"];
-            fade.fromValue = @(self.layer.presentationLayer ? ((CALayer *)self.layer.presentationLayer).shadowOpacity : self.layer.shadowOpacity);
-            fade.toValue = @0.28;
-            fade.duration = 0.18;
-            fade.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
-            self.layer.shadowOpacity = 0.28f;
-            [self.layer addAnimation:fade forKey:@"sgr_dragShadow"];
-        }
-        return;
-    }
-    [self.layer removeAnimationForKey:@"sgr_dragShadow"];
-    if (!_dragBlur) {
-        self.layer.shadowOpacity = 0;
-        return;
-    }
-    if (SGRReduceMotion()) {
-        _dragBlur.alpha = 0;
-        [_dragBlur removeFromSuperview];
-        self.layer.shadowOpacity = 0;
-        return;
-    }
-    __weak SGRQueueCell *weakSelf = self;
-    [UIView animateWithDuration:0.18 delay:0 options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionCurveEaseOut
-                     animations:^{
-        SGRQueueCell *cell = weakSelf;
-        if (!cell) return;
-        cell->_dragBlur.alpha = 0;
-        cell.layer.shadowOpacity = 0;
-    } completion:^(BOOL finished) {
-        SGRQueueCell *cell = weakSelf;
-        if (cell && !cell->_dragBlurActive) [cell->_dragBlur removeFromSuperview];
-    }];
-}
-- (void)layoutSubviews {
-    [super layoutSubviews];
-    if (_dragBlurActive && _dragBlur) {
-        _dragBlur.frame = self.bounds;
-        self.layer.shadowPath = [UIBezierPath bezierPathWithRect:self.bounds].CGPath;
-    }
-}
+@implementation SGRQueueCell
 - (void)prepareForReuse {
     [super prepareForReuse];
-    _dragBlurActive = NO;
-    [self.layer removeAnimationForKey:@"sgr_dragShadow"];
-    self.layer.shadowOpacity = 0;
-    [_dragBlur removeFromSuperview];
+    self.alpha = 1.0;
+    self.transform = CGAffineTransformIdentity;
 }
 - (NSArray<UIAccessibilityCustomAction *> *)accessibilityCustomActions { return self.actions(); }
 @end
@@ -366,6 +333,20 @@ static const NSInteger kPlayed = -1;
     __weak UISwitch *_switch;
     CGFloat _height;                                          // of all rows, as it was measured last
     CGFloat _next;                                            // where what comes begins, down the list
+    // Floating live-blur drag state (when SGRKeyPlayerQueueDragBlur is on).
+    __weak SGRQueueCell *_dragCell;
+    NSString *_dragKey;
+    NSIndexPath *_dragFromPath;
+    NSArray<NSString *> *_dragSectionKeys;
+    NSInteger _dragTargetItem;
+    UIView *_dragHost;
+    SGRQueueDragBlurView *_dragBlur;
+    CGFloat _dragTouchOffsetY;
+    CGFloat _dragLastPointY;
+    CADisplayLink *_dragScrollLink;
+    UIImpactFeedbackGenerator *_dragImpact;
+    UISelectionFeedbackGenerator *_dragSelection;
+    BOOL _dragSettling;
 }
 
 - (instancetype)initWithFrame:(CGRect)frame {
@@ -419,7 +400,7 @@ static const NSInteger kPlayed = -1;
     _source.supplementaryViewProvider = ^(UICollectionView *list, NSString *kind, NSIndexPath *path) {
         return [list dequeueConfiguredReusableSupplementaryViewWithRegistration:headers forIndexPath:path];
     };
-    _source.reorderingHandlers.canReorderItemHandler = ^BOOL(NSString *identifier) { return ![identifier hasPrefix:@"<"]; };
+    _source.reorderingHandlers.canReorderItemHandler = ^BOOL(NSString *identifier) { return !SGEnabled(SGRKeyPlayerQueueDragBlur) && ![identifier hasPrefix:@"<"]; };
     _source.reorderingHandlers.didReorderHandler = ^(NSDiffableDataSourceTransaction *transaction) { [weakSelf dropped:transaction]; };
 }
 
@@ -483,11 +464,8 @@ static const NSInteger kPlayed = -1;
     now = NO;
     cell.contentConfiguration = content;
     cell.configurationUpdateHandler = ^(UICollectionViewCell *shown, UICellConfigurationState *state) {
-        BOOL dragging = state.cellDragState != UICellConfigurationDragStateNone;
-        BOOL blurDrag = dragging && SGEnabled(SGRKeyPlayerQueueDragBlur);
-        [(SGRQueueCell *)shown setDragBlurActive:blurDrag];
         UIBackgroundConfiguration *ground = UIBackgroundConfiguration.clearConfiguration;
-        if (!blurDrag && (state.isHighlighted || dragging || state.isSwiped)) ground.backgroundColor = [UIColor colorWithWhite:1 alpha:0.1];
+        if (state.isHighlighted || state.cellDragState != UICellConfigurationDragStateNone || state.isSwiped) ground.backgroundColor = [UIColor colorWithWhite:1 alpha:0.1];
         shown.backgroundConfiguration = ground;
     };
     cell.accessibilityTraits |= UIAccessibilityTraitButton;
@@ -496,11 +474,25 @@ static const NSInteger kPlayed = -1;
         cell.accessories = @[];
         return;
     }
-    UICellAccessoryReorder *handle = [UICellAccessoryReorder new];
-    handle.displayedState = UICellAccessoryDisplayedAlways;
-    handle.showsVerticalSeparator = NO;
-    handle.tintColor = SGRTertiary();
-    cell.accessories = @[handle];
+    if (SGEnabled(SGRKeyPlayerQueueDragBlur)) {
+        SGRQueueDragHandle *handleView = [SGRQueueDragHandle new];
+        __weak SGRQueueCell *weakCell = cell;
+        handleView.onPan = ^(UIPanGestureRecognizer *pan) {
+            SGRQueueView *view = weakSelf;
+            SGRQueueCell *row = weakCell;
+            if (view && row) [view handleDragPan:pan forCell:row];
+        };
+        UICellAccessoryCustomView *handle = [[UICellAccessoryCustomView alloc] initWithCustomView:handleView placement:UICellAccessoryPlacementTrailing];
+        handle.maintainsFixedSize = YES;
+        handle.reservedLayoutWidth = 44;
+        cell.accessories = @[handle];
+    } else {
+        UICellAccessoryReorder *handle = [UICellAccessoryReorder new];
+        handle.displayedState = UICellAccessoryDisplayedAlways;
+        handle.showsVerticalSeparator = NO;
+        handle.tintColor = SGRTertiary();
+        cell.accessories = @[handle];
+    }
 }
 
 // The menu's actions, and the handle's two.
@@ -765,6 +757,8 @@ static const NSInteger kPlayed = -1;
 - (void)didMoveToWindow {
     [super didMoveToWindow];
     if (!self.window) {
+        if (_dragHost) [self finishDragCommit:NO];
+        else [self stopDragScroll];
         if (_editor.busy) _held = self;
         else [self unobserve];
         return;
@@ -789,6 +783,7 @@ static const NSInteger kPlayed = -1;
 }
 
 - (void)dealloc {
+    [_dragScrollLink invalidate];
     [_observed removePlayerQueueObserver:self];
 }
 
@@ -964,6 +959,246 @@ static BOOL lacks(SPTPlayerTrack *track) {
         done(YES);
     }];
     return [UISwipeActionsConfiguration configurationWithActions:@[remove]];
+}
+
+#pragma mark live-blur drag reorder
+
+- (void)handleDragPan:(UIPanGestureRecognizer *)pan forCell:(SGRQueueCell *)cell {
+    if (_dragSettling || !SGEnabled(SGRKeyPlayerQueueDragBlur)) return;
+    CGPoint loc = [pan locationInView:self];
+    switch (pan.state) {
+        case UIGestureRecognizerStateBegan: {
+            if (_dragHost || !cell.identifier || [cell.identifier hasPrefix:@"<"]) return;
+            NSIndexPath *path = [_list indexPathForCell:cell];
+            if (!path) return;
+            NSArray<NSString *> *sectionKeys = [_source.snapshot itemIdentifiersInSectionWithIdentifier:[_source sectionIdentifierForIndex:path.section]];
+            if (sectionKeys.count < 2) return;
+            _list.panGestureRecognizer.enabled = NO;
+            _dragCell = cell;
+            _dragKey = cell.identifier;
+            _dragFromPath = path;
+            _dragSectionKeys = [sectionKeys copy];
+            _dragTargetItem = path.item;
+            _dragLastPointY = loc.y;
+
+            CGRect hostFrame = [cell convertRect:cell.bounds toView:self];
+            _dragTouchOffsetY = loc.y - CGRectGetMidY(hostFrame);
+            UIView *host = [[UIView alloc] initWithFrame:hostFrame];
+            host.backgroundColor = UIColor.clearColor;
+            host.clipsToBounds = NO;
+            host.userInteractionEnabled = NO;
+
+            SGRQueueDragBlurView *blur = [[SGRQueueDragBlurView alloc] initWithFrame:host.bounds];
+            blur.alpha = 0;
+            [host addSubview:blur];
+
+            UIView *snap = [cell snapshotViewAfterScreenUpdates:NO];
+            if (snap) {
+                snap.frame = host.bounds;
+                snap.userInteractionEnabled = NO;
+                [host addSubview:snap];
+            }
+
+            host.layer.shadowColor = UIColor.blackColor.CGColor;
+            host.layer.shadowOpacity = 0;
+            host.layer.shadowRadius = 7.0;
+            host.layer.shadowOffset = CGSizeMake(0, 1.5);
+            host.layer.shadowPath = [UIBezierPath bezierPathWithRect:host.bounds].CGPath;
+
+            [self addSubview:host];
+            _dragHost = host;
+            _dragBlur = blur;
+            cell.alpha = 0;
+
+            _dragImpact = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight];
+            [_dragImpact prepare];
+            _dragSelection = [UISelectionFeedbackGenerator new];
+            [_dragSelection prepare];
+            [_dragImpact impactOccurred];
+            [self startDragScroll];
+
+            if (SGRReduceMotion()) {
+                blur.alpha = 1;
+                host.layer.shadowOpacity = 0.28f;
+            } else {
+                [UIView animateWithDuration:0.18 delay:0 options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionCurveEaseOut
+                                 animations:^{ blur.alpha = 1; } completion:nil];
+                CABasicAnimation *sh = [CABasicAnimation animationWithKeyPath:@"shadowOpacity"];
+                sh.fromValue = @0;
+                sh.toValue = @0.28;
+                sh.duration = 0.18;
+                sh.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
+                host.layer.shadowOpacity = 0.28f;
+                [host.layer addAnimation:sh forKey:@"sgr_dragShadow"];
+            }
+            break;
+        }
+        case UIGestureRecognizerStateChanged: {
+            if (!_dragHost) return;
+            _dragLastPointY = loc.y;
+            [self updateDragAtY:loc.y];
+            break;
+        }
+        case UIGestureRecognizerStateEnded:
+        case UIGestureRecognizerStateCancelled:
+        case UIGestureRecognizerStateFailed: {
+            if (!_dragHost) return;
+            [self finishDragCommit:(pan.state == UIGestureRecognizerStateEnded)];
+            break;
+        }
+        default: break;
+    }
+}
+
+- (void)startDragScroll {
+    if (_dragScrollLink) return;
+    // repeats: auto-scrolls continuously while a dragged row is held near the edge; ends on drop, cancel, or leaving the window.
+    _dragScrollLink = [CADisplayLink displayLinkWithTarget:self selector:@selector(tickDragScroll)];
+    [_dragScrollLink addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
+}
+
+- (void)stopDragScroll {
+    [_dragScrollLink invalidate];
+    _dragScrollLink = nil;
+}
+
+- (void)tickDragScroll {
+    if (!_dragHost || !self.window) { [self stopDragScroll]; return; }
+    CGFloat h = _list.bounds.size.height;
+    const CGFloat zone = 64.0, maxStep = 9.0;
+    CGFloat delta = 0;
+    if (_dragLastPointY < zone) {
+        CGFloat t = MIN(1.0, MAX(0.0, (zone - _dragLastPointY) / zone));
+        delta = -maxStep * t * t;
+    } else if (_dragLastPointY > h - zone) {
+        CGFloat t = MIN(1.0, MAX(0.0, (_dragLastPointY - (h - zone)) / zone));
+        delta = maxStep * t * t;
+    }
+    if (fabs(delta) < 0.05) return;
+    CGFloat minY = -_list.adjustedContentInset.top;
+    CGFloat maxY = MAX(minY, _list.contentSize.height - h + _list.adjustedContentInset.bottom);
+    CGFloat nextY = MAX(minY, MIN(maxY, _list.contentOffset.y + delta));
+    if (fabs(nextY - _list.contentOffset.y) < 0.1) return;
+    _placing = YES;
+    _list.contentOffset = CGPointMake(_list.contentOffset.x, nextY);
+    _placing = NO;
+    [self updateDragAtY:_dragLastPointY];
+}
+
+- (void)updateDragAtY:(CGFloat)pointerY {
+    if (!_dragHost || !_dragFromPath) return;
+    NSInteger section = _dragFromPath.section;
+    NSInteger count = (NSInteger)_dragSectionKeys.count;
+    NSInteger from = _dragFromPath.item;
+    if (count < 2) return;
+
+    UICollectionViewLayoutAttributes *firstAttr = [_list layoutAttributesForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:section]];
+    UICollectionViewLayoutAttributes *lastAttr = [_list layoutAttributesForItemAtIndexPath:[NSIndexPath indexPathForItem:count - 1 inSection:section]];
+    CGFloat hostH = _dragHost.bounds.size.height;
+    CGFloat minMid = firstAttr ? CGRectGetMidY([_list convertRect:firstAttr.frame toView:self]) : hostH * 0.5;
+    CGFloat maxMid = lastAttr ? CGRectGetMidY([_list convertRect:lastAttr.frame toView:self]) : self.bounds.size.height - hostH * 0.5;
+    CGFloat clampedMid = MAX(minMid - 18.0, MIN(maxMid + 18.0, pointerY - _dragTouchOffsetY));
+    _dragHost.frame = CGRectMake(_dragHost.frame.origin.x, clampedMid - hostH * 0.5, _dragHost.bounds.size.width, hostH);
+
+    // Determine target slot in section with 8pt hysteresis to prevent flicker.
+    CGFloat contentMidY = [self convertPoint:CGPointMake(0, clampedMid) toView:_list].y;
+    NSInteger nextTarget = _dragTargetItem;
+    for (NSInteger i = 0; i < count; i++) {
+        UICollectionViewLayoutAttributes *attr = [_list layoutAttributesForItemAtIndexPath:[NSIndexPath indexPathForItem:i inSection:section]];
+        if (!attr) continue;
+        CGFloat rowMid = CGRectGetMidY(attr.frame);
+        if (i < nextTarget && contentMidY < rowMid - 8.0) nextTarget = i;
+        else if (i > nextTarget && contentMidY > rowMid + 8.0) nextTarget = i;
+    }
+    if (nextTarget != _dragTargetItem) {
+        _dragTargetItem = nextTarget;
+        [_dragSelection selectionChanged];
+        [_dragSelection prepare];
+    }
+
+    // Smoothly shift neighboring visible cells out of the way.
+    void (^shiftCells)(void) = ^{
+        for (UICollectionViewCell *visible in self->_list.visibleCells) {
+            NSIndexPath *p = [self->_list indexPathForCell:visible];
+            if (!p || p.section != section || p.item == from) continue;
+            CGFloat dy = 0;
+            if (from < self->_dragTargetItem && p.item > from && p.item <= self->_dragTargetItem) dy = -hostH;
+            else if (from > self->_dragTargetItem && p.item >= self->_dragTargetItem && p.item < from) dy = hostH;
+            visible.transform = fabs(dy) < 0.1 ? CGAffineTransformIdentity : CGAffineTransformMakeTranslation(0, dy);
+        }
+    };
+    if (SGRReduceMotion()) shiftCells();
+    else [UIView animateWithDuration:0.20 delay:0 usingSpringWithDamping:0.86 initialSpringVelocity:0.2
+                             options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction animations:shiftCells completion:nil];
+}
+
+- (void)finishDragCommit:(BOOL)commit {
+    [self stopDragScroll];
+    _list.panGestureRecognizer.enabled = YES;
+    UIView *host = _dragHost;
+    SGRQueueDragBlurView *blur = _dragBlur;
+    SGRQueueCell *cell = _dragCell;
+    NSString *key = _dragKey;
+    NSIndexPath *fromPath = _dragFromPath;
+    NSArray<NSString *> *keys = _dragSectionKeys;
+    NSInteger target = _dragTargetItem;
+    UIImpactFeedbackGenerator *impact = _dragImpact;
+
+    _dragHost = nil;
+    _dragBlur = nil;
+    _dragCell = nil;
+    _dragKey = nil;
+    _dragFromPath = nil;
+    _dragSectionKeys = nil;
+    _dragImpact = nil;
+    _dragSelection = nil;
+    _dragSettling = YES;
+
+    CGRect finalFrame = host.frame;
+    if (fromPath && target >= 0 && target < (NSInteger)keys.count) {
+        UICollectionViewLayoutAttributes *attr = [_list layoutAttributesForItemAtIndexPath:[NSIndexPath indexPathForItem:commit ? target : fromPath.item inSection:fromPath.section]];
+        if (attr) finalFrame = [_list convertRect:attr.frame toView:self];
+    }
+    if (commit) [impact impactOccurredWithIntensity:0.55];
+
+    void (^resetTransforms)(void) = ^{
+        for (UICollectionViewCell *visible in self->_list.visibleCells) {
+            visible.transform = CGAffineTransformIdentity;
+            if (visible == cell) visible.alpha = 1;
+        }
+        cell.alpha = 1;
+    };
+    void (^settle)(void) = ^{
+        host.frame = finalFrame;
+        blur.alpha = 0;
+    };
+    void (^finish)(BOOL) = ^(BOOL finished) {
+        [host removeFromSuperview];
+        [UIView performWithoutAnimation:resetTransforms];
+        self->_dragSettling = NO;
+        if (commit && fromPath && target != fromPath.item && key) {
+            NSMutableArray<NSString *> *reordered = [keys mutableCopy];
+            [reordered removeObject:key];
+            NSInteger dest = MAX(0, MIN((NSInteger)reordered.count, target));
+            NSString *after = dest > 0 ? reordered[dest - 1] : nil;
+            if (![self->_editor move:key after:after]) [self show];
+        }
+    };
+    if (SGRReduceMotion()) {
+        settle();
+        host.layer.shadowOpacity = 0;
+        finish(YES);
+    } else {
+        CABasicAnimation *sh = [CABasicAnimation animationWithKeyPath:@"shadowOpacity"];
+        sh.fromValue = @(host.layer.presentationLayer ? ((CALayer *)host.layer.presentationLayer).shadowOpacity : host.layer.shadowOpacity);
+        sh.toValue = @0;
+        sh.duration = 0.22;
+        sh.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
+        host.layer.shadowOpacity = 0;
+        [host.layer addAnimation:sh forKey:@"sgr_dragShadow"];
+        [UIView animateWithDuration:0.28 delay:0 usingSpringWithDamping:0.86 initialSpringVelocity:0.2
+                            options:UIViewAnimationOptionBeginFromCurrentState animations:settle completion:finish];
+    }
 }
 
 #pragma mark a row's menu
