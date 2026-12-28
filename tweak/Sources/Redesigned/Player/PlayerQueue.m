@@ -175,6 +175,8 @@ static const NSInteger kPlayed = -1;
         [self addSubview:blur];
         _content = blur;
     }
+    _backdrop.frame = self.bounds;
+    _content.frame = self.bounds;
     return self;
 }
 - (void)layoutSubviews {
@@ -436,6 +438,7 @@ static const NSInteger kPlayed = -1;
 
 - (void)fill:(SGRQueueCell *)cell with:(NSString *)identifier {
     cell.identifier = identifier;
+    cell.alpha = (_dragHost && [_dragKey isEqualToString:identifier]) ? 0 : 1;
     SPTPlayerTrack *track = _tracks[identifier];
     SGRQueueSong *song = _songs[SGURIString(track.URI) ?: @""];
     NSString *by = track.artistName.length ? track.artistName : isEpisode(SGURIString(track.URI)) ? track.metadata[@"album_title"] : nil;
