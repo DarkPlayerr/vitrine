@@ -72,15 +72,113 @@ BOOL SGRPlayerQueueFits(void) {
 
 // Songs far down the queue come as an address alone.
 @interface SGRQueueSong : NSObject
-@property (nonatomic, copy) NSString *title, *artist;             // the artist of an episode is its show
+@property (nonatomic, copy) NSString *title, *artist, *album;     // the artist of an episode is its show
 @property (nonatomic, copy) NSString *albumURI, *artistURI, *showURI;
+@property (nonatomic, copy) NSString *episodeDescription;
+@property (nonatomic) NSDate *publishDate;
+@property (nonatomic) BOOL publishDateHasTime, explicitFlag, extended;
 @property (nonatomic) NSURL *cover;
 @end
 @implementation SGRQueueSong
 @end
 
+static SGPBField *pbFirstWire(NSArray<SGPBField *> *fields, uint32_t number, uint8_t wire) {
+    for (SGPBField *field in fields) if (field.number == number && field.wire == wire) return field;
+    return nil;
+}
+
+static int32_t decodeSint32(uint64_t raw) {
+    uint32_t n = (uint32_t)raw;
+    return (int32_t)((n >> 1) ^ (0u - (n & 1u)));
+}
+
+static NSDate *dateFromPBFields(NSArray<SGPBField *> *fields, BOOL *hasTimeOut) {
+    if (hasTimeOut) *hasTimeOut = NO;
+    SGPBField *yF = pbFirstWire(fields, 1, 0), *mF = pbFirstWire(fields, 2, 0), *dF = pbFirstWire(fields, 3, 0);
+    if (!yF || !mF || !dF) return nil;
+    NSInteger year = decodeSint32(yF.varint), month = decodeSint32(mF.varint), day = decodeSint32(dF.varint);
+    if (year < 1970 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) return nil;
+    SGPBField *hF = pbFirstWire(fields, 4, 0), *minF = pbFirstWire(fields, 5, 0);
+    BOOL hasTime = hF != nil;
+    NSDateComponents *comps = [NSDateComponents new];
+    comps.year = year;
+    comps.month = month;
+    comps.day = day;
+    if (hasTime) {
+        NSInteger hour = decodeSint32(hF.varint), minute = minF ? decodeSint32(minF.varint) : 0;
+        if (hour >= 0 && hour < 24 && minute >= 0 && minute < 60) {
+            comps.hour = hour;
+            comps.minute = minute;
+        } else {
+            hasTime = NO;
+        }
+    }
+    if (hasTimeOut) *hasTimeOut = hasTime;
+    static NSCalendar *utc;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        utc = [[NSCalendar alloc] initWithCalendarIdentifier:NSCalendarIdentifierGregorian];
+        utc.timeZone = [NSTimeZone timeZoneForSecondsFromGMT:0];
+    });
+    return [utc dateFromComponents:comps];
+}
+
+static NSString *plainEpisodeDescription(NSString *raw) {
+    if (!raw.length) return @"";
+    BOOL hasHTML = [raw rangeOfString:@"<"].location != NSNotFound || [raw rangeOfString:@"&"].location != NSNotFound;
+    BOOL hasWS = [raw rangeOfString:@"\n"].location != NSNotFound || [raw rangeOfString:@"\r"].location != NSNotFound
+              || [raw rangeOfString:@"\t"].location != NSNotFound || [raw rangeOfString:@"  "].location != NSNotFound;
+    if (!hasHTML && !hasWS) return [raw stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    NSString *out = raw;
+    if ([out rangeOfString:@"<"].location != NSNotFound) {
+        static NSRegularExpression *blockTags, *anyTag;
+        static dispatch_once_t once;
+        dispatch_once(&once, ^{
+            blockTags = [NSRegularExpression regularExpressionWithPattern:@"</?(?:p|div|li|tr|br|h[1-6]|blockquote)\\b[^>]*>"
+                                                                  options:NSRegularExpressionCaseInsensitive error:nil];
+            anyTag = [NSRegularExpression regularExpressionWithPattern:@"<[^>]+>" options:0 error:nil];
+        });
+        if (blockTags) out = [blockTags stringByReplacingMatchesInString:out options:0 range:NSMakeRange(0, out.length) withTemplate:@" "];
+        if (anyTag) out = [anyTag stringByReplacingMatchesInString:out options:0 range:NSMakeRange(0, out.length) withTemplate:@""];
+    }
+    if ([out rangeOfString:@"&"].location != NSNotFound) {
+        static NSRegularExpression *entities;
+        static dispatch_once_t once;
+        dispatch_once(&once, ^{
+            entities = [NSRegularExpression regularExpressionWithPattern:@"&(amp|lt|gt|quot|apos|nbsp|#x[0-9a-fA-F]+|#[0-9]+);" options:0 error:nil];
+        });
+        if (entities) {
+            NSMutableString *mut = [out mutableCopy];
+            for (NSTextCheckingResult *match in [[entities matchesInString:mut options:0 range:NSMakeRange(0, mut.length)] reverseObjectEnumerator]) {
+                NSString *tok = [mut substringWithRange:[match rangeAtIndex:1]], *rep = nil;
+                if ([tok isEqualToString:@"amp"]) rep = @"&";
+                else if ([tok isEqualToString:@"lt"]) rep = @"<";
+                else if ([tok isEqualToString:@"gt"]) rep = @">";
+                else if ([tok isEqualToString:@"quot"]) rep = @"\"";
+                else if ([tok isEqualToString:@"apos"]) rep = @"'";
+                else if ([tok isEqualToString:@"nbsp"]) rep = @" ";
+                else if ([tok hasPrefix:@"#"]) {
+                    BOOL hex = [tok hasPrefix:@"#x"] || [tok hasPrefix:@"#X"];
+                    unsigned long cp = strtoul(tok.UTF8String + (hex ? 2 : 1), NULL, hex ? 16 : 10);
+                    if (cp > 0 && cp <= 0x10FFFF && !(cp >= 0xD800 && cp <= 0xDFFF)) {
+                        UTF32Char ch = (UTF32Char)cp;
+                        rep = [[NSString alloc] initWithBytes:&ch length:sizeof(ch) encoding:NSUTF32LittleEndianStringEncoding];
+                    }
+                }
+                if (rep) [mut replaceCharactersInRange:match.range withString:rep];
+            }
+            out = mut;
+        }
+    }
+    static NSRegularExpression *ws;
+    static dispatch_once_t wsOnce;
+    dispatch_once(&wsOnce, ^{ ws = [NSRegularExpression regularExpressionWithPattern:@"\\s+" options:0 error:nil]; });
+    if (ws) out = [ws stringByReplacingMatchesInString:out options:0 range:NSMakeRange(0, out.length) withTemplate:@" "];
+    return [out stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+}
+
 // spotify.metadata.Track, .Artist and .Album.
-enum { kTrackName = 2, kTrackAlbum = 3, kTrackArtist = 4, kID = 1, kArtistName = 2 };
+enum { kTrackName = 2, kTrackAlbum = 3, kTrackArtist = 4, kID = 1, kArtistName = 2, kAlbumName = 2 };
 
 static SGRQueueSong *songIn(NSArray<SGPBField *> *track) {
     SGRQueueSong *song = [SGRQueueSong new];
@@ -90,23 +188,37 @@ static SGRQueueSong *songIn(NSArray<SGPBField *> *track) {
         NSString *name = field.number == kTrackArtist ? SGPBText(SGPBFirst(SGPBParse(field.payload), kArtistName)) : nil;
         if (name.length) [artists addObject:name];
     }
+    NSArray<SGPBField *> *album = SGPBParse(SGPBFirst(track, kTrackAlbum).payload);
     song.artist = [artists componentsJoinedByString:@", "];
+    song.album = SGPBText(SGPBFirst(album, kAlbumName));
     song.artistURI = SGMetadataURI(@"artist", SGPBFirst(SGPBParse(SGPBFirst(track, kTrackArtist).payload), kID).payload);
-    song.albumURI = SGMetadataURI(@"album", SGPBFirst(SGPBParse(SGPBFirst(track, kTrackAlbum).payload), kID).payload);
+    song.albumURI = SGMetadataURI(@"album", SGPBFirst(album, kID).payload);
     NSString *cover = SGTrackCoverIn(track);
     if (cover) song.cover = SGSongCoverURL(cover);
     return song;
 }
 
 // spotify.metadata.Episode and .Show.
-enum { kEpisodeName = 2, kEpisodeShow = 71, kShowName = 2 };
+enum { kEpisodeName = 2, kEpisodeDescription = 64, kEpisodePublish = 66, kEpisodeExplicit = 70, kEpisodeShow = 71, kShowName = 2, kShowDescription = 3 };
 
 static SGRQueueSong *episodeIn(NSArray<SGPBField *> *episode) {
     SGRQueueSong *song = [SGRQueueSong new];
     NSArray<SGPBField *> *show = SGPBParse(SGPBFirst(episode, kEpisodeShow).payload);
+    song.extended = YES;
     song.title = SGPBText(SGPBFirst(episode, kEpisodeName));
     song.artist = SGPBText(SGPBFirst(show, kShowName));
+    song.album = song.artist;
     song.showURI = SGMetadataURI(@"show", SGPBFirst(show, kID).payload);
+    song.explicitFlag = pbFirstWire(episode, kEpisodeExplicit, 0).varint != 0;
+    NSString *desc = plainEpisodeDescription(SGPBText(pbFirstWire(episode, kEpisodeDescription, 2)));
+    if (!desc.length) desc = plainEpisodeDescription(SGPBText(pbFirstWire(show, kShowDescription, 2)));
+    song.episodeDescription = desc;
+    SGPBField *pub = pbFirstWire(episode, kEpisodePublish, 2);
+    if (pub) {
+        BOOL hasTime = NO;
+        song.publishDate = dateFromPBFields(SGPBParse(pub.payload), &hasTime);
+        song.publishDateHasTime = hasTime;
+    }
     NSString *cover = SGEpisodeCoverIn(episode);
     if (cover) song.cover = SGSongCoverURL(cover);
     return song;
@@ -210,6 +322,318 @@ static const NSInteger kPlayed = -1;
 }
 @end
 
+#pragma mark - preview card
+
+static NSString *relativeEpisodeDate(NSDate *date, BOOL hasTime) {
+    if (!date) return @"";
+    NSTimeInterval elapsed = MAX(0.0, -date.timeIntervalSinceNow);
+    if (hasTime && elapsed < 3600.0) return [NSString stringWithFormat:SGL(@"%ldm ago"), MAX(1L, (long)floor(elapsed / 60.0))];
+    if (hasTime && elapsed < 86400.0) return [NSString stringWithFormat:SGL(@"%ldh ago"), MAX(1L, (long)floor(elapsed / 3600.0))];
+    NSCalendar *cal = NSCalendar.currentCalendar;
+    NSInteger days = [cal components:NSCalendarUnitDay fromDate:[cal startOfDayForDate:date] toDate:[cal startOfDayForDate:NSDate.date] options:0].day;
+    if (!hasTime) {
+        if (days <= 0) return SGL(@"Today");
+        if (days == 1) return SGL(@"Yesterday");
+    } else if (days < 1) {
+        days = 1;
+    }
+    if (days < 7) return [NSString stringWithFormat:SGL(@"%ldd ago"), (long)days];
+    if (days < 30) return [NSString stringWithFormat:SGL(@"%ldw ago"), (long)MAX(1L, (long)(days / 7))];
+    if (days < 365) return [NSString stringWithFormat:SGL(@"%ldmo ago"), (long)MAX(1L, (long)(days / 30))];
+    return [NSString stringWithFormat:SGL(@"%ldy ago"), (long)MAX(1L, (long)(days / 365))];
+}
+
+static UIImage *explicitBadgeImage(void) {
+    static UIImage *badge;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        const CGFloat side = 11.0, s = side / 12.3333, r = 0.28 * s;
+        UIGraphicsImageRendererFormat *fmt = UIGraphicsImageRendererFormat.preferredFormat;
+        fmt.opaque = NO;
+        badge = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(side, side) format:fmt] imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+            [[UIColor colorWithWhite:1.0 alpha:0.60] setFill];
+            [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(0, 0, side, side) cornerRadius:2.2] fill];
+            CGContextSetBlendMode(ctx.CGContext, kCGBlendModeDestinationOut);
+            [UIColor.blackColor setFill];
+            [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(4.00 * s, 3.17 * s, 1.3333 * s, 6.00 * s) cornerRadius:r] fill];
+            [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(4.00 * s, 3.17 * s, 4.3333 * s, 1.00 * s) cornerRadius:r] fill];
+            [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(4.00 * s, 5.67 * s, 4.0000 * s, 1.00 * s) cornerRadius:r] fill];
+            [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(4.00 * s, 8.17 * s, 4.3333 * s, 1.00 * s) cornerRadius:r] fill];
+        }];
+    });
+    return badge;
+}
+
+static CGRect mirrorRect(CGRect rect, CGFloat width, BOOL rtl) {
+    return rtl ? CGRectMake(width - CGRectGetMaxX(rect), rect.origin.y, rect.size.width, rect.size.height) : rect;
+}
+
+static CGFloat measuredTextHeight(NSString *text, UIFont *font, CGFloat width, NSUInteger maxLines) {
+    if (!text.length || !font || !maxLines) return 0;
+    CGFloat single = ceil(font.lineHeight);
+    if (maxLines == 1) return single;
+    CGFloat cap = ceil(font.lineHeight * maxLines + 2);
+    CGFloat measured = ceil([text boundingRectWithSize:CGSizeMake(MAX(1, width), cap + 2)
+                                               options:NSStringDrawingUsesLineFragmentOrigin | NSStringDrawingUsesFontLeading
+                                            attributes:@{NSFontAttributeName: font} context:nil].size.height);
+    return MIN(cap, MAX(single, measured));
+}
+
+@interface SGRQueuePreviewViewController : UIViewController
+@property (nonatomic, copy) NSString *titleText, *artistText, *albumText, *episodeDescription;
+@property (nonatomic) NSDate *publishDate;
+@property (nonatomic) BOOL episode, explicitFlag, publishDateHasTime;
+@property (nonatomic) NSURL *coverURL;
+@property (nonatomic) UIImage *coverImage;
+- (void)applyExtendedSong:(SGRQueueSong *)song;
+@end
+
+@implementation SGRQueuePreviewViewController {
+    UIImageView *_art, *_explicit, *_chevron;
+    CALayer *_rim;
+    UILabel *_meta, *_titleLabel, *_artistLabel, *_secondary;
+}
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    self.view.backgroundColor = [UIColor colorWithRed:28.0 / 255.0 green:28.0 / 255.0 blue:30.0 / 255.0 alpha:1.0];
+    self.view.layer.cornerRadius = 32;
+    self.view.layer.cornerCurve = kCACornerCurveContinuous;
+    self.view.clipsToBounds = YES;
+
+
+    CGFloat artRadius = _episode ? 11.5 : 16.0;
+    _art = [[UIImageView alloc] initWithFrame:CGRectMake(16, 16, 92, 92)];
+    _art.contentMode = UIViewContentModeScaleAspectFill;
+    _art.clipsToBounds = YES;
+    _art.layer.cornerRadius = artRadius;
+    _art.layer.cornerCurve = kCACornerCurveContinuous;
+    _art.backgroundColor = [UIColor colorWithWhite:1 alpha:0.12];
+    _art.userInteractionEnabled = NO;
+    _art.accessibilityElementsHidden = YES;
+    _art.image = _coverImage ?: SGNoSongCover();
+    if (!_coverImage && _coverURL) {
+        __weak UIImageView *weakArt = _art;
+        SGSongCover(_coverURL, ^(UIImage *loaded) { if (weakArt && loaded) weakArt.image = loaded; });
+    }
+    [self.view addSubview:_art];
+
+    // Subtle diagonal specular rim around the cover, matching the Music / Podcasts preview cards.
+    CGFloat stroke = 1.0 / MAX(1.0, self.traitCollection.displayScale ?: 2.0);
+    _rim = [CALayer layer];
+    _rim.frame = _art.frame;
+    _rim.cornerRadius = artRadius;
+    _rim.cornerCurve = kCACornerCurveContinuous;
+    _rim.masksToBounds = YES;
+    CAGradientLayer *grad = [CAGradientLayer layer];
+    grad.frame = _art.bounds;
+    grad.startPoint = CGPointZero;
+    grad.endPoint = CGPointMake(1, 1);
+    grad.colors = @[(id)[UIColor colorWithWhite:1 alpha:0.08].CGColor, (id)[UIColor colorWithWhite:1 alpha:0.01].CGColor,
+                    (id)[UIColor colorWithWhite:1 alpha:0.01].CGColor, (id)[UIColor colorWithWhite:1 alpha:0.05].CGColor];
+    grad.locations = @[@0.0, @0.35, @0.65, @1.0];
+    CAShapeLayer *mask = [CAShapeLayer layer];
+    mask.fillColor = nil;
+    mask.strokeColor = UIColor.whiteColor.CGColor;
+    mask.lineWidth = stroke;
+    mask.frame = grad.bounds;
+    mask.path = [UIBezierPath bezierPathWithRoundedRect:CGRectInset(_art.bounds, stroke * 0.5, stroke * 0.5) cornerRadius:MAX(0, artRadius - stroke * 0.5)].CGPath;
+    grad.mask = mask;
+    [_rim addSublayer:grad];
+    [self.view.layer addSublayer:_rim];
+
+    _titleLabel = [UILabel new];
+    _titleLabel.textColor = UIColor.whiteColor;
+    _titleLabel.numberOfLines = 2;
+    _titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+    _titleLabel.userInteractionEnabled = NO;
+    _titleLabel.accessibilityElementsHidden = YES;
+    [self.view addSubview:_titleLabel];
+
+    _secondary = [UILabel new];
+    _secondary.numberOfLines = 2;
+    _secondary.lineBreakMode = NSLineBreakByTruncatingTail;
+    _secondary.userInteractionEnabled = NO;
+    _secondary.accessibilityElementsHidden = YES;
+    [self.view addSubview:_secondary];
+
+    if (_episode) {
+        _meta = [UILabel new];
+        _meta.userInteractionEnabled = NO;
+        _meta.accessibilityElementsHidden = YES;
+        [self.view addSubview:_meta];
+
+        _explicit = [[UIImageView alloc] initWithImage:explicitBadgeImage()];
+        _explicit.contentMode = UIViewContentModeScaleAspectFit;
+        _explicit.hidden = YES;
+        _explicit.userInteractionEnabled = NO;
+        _explicit.accessibilityElementsHidden = YES;
+        [self.view addSubview:_explicit];
+    } else {
+        UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:17 weight:UIImageSymbolWeightSemibold];
+        UIImage *img = [[UIImage systemImageNamed:@"chevron.right" withConfiguration:cfg] imageWithTintColor:[UIColor colorWithWhite:1 alpha:0.30]
+                                                                                              renderingMode:UIImageRenderingModeAlwaysOriginal];
+        _chevron = [[UIImageView alloc] initWithImage:img];
+        _chevron.contentMode = UIViewContentModeCenter;
+        _chevron.userInteractionEnabled = NO;
+        _chevron.accessibilityElementsHidden = YES;
+        [self.view addSubview:_chevron];
+
+        _artistLabel = [UILabel new];
+        _artistLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+        _artistLabel.userInteractionEnabled = NO;
+        _artistLabel.accessibilityElementsHidden = YES;
+        [self.view addSubview:_artistLabel];
+    }
+    [self refreshAnimated:NO];
+}
+
+- (void)applyExtendedSong:(SGRQueueSong *)song {
+    if (!song) return;
+    if (song.title.length) _titleText = song.title;
+    if (song.artist.length) _artistText = song.artist;
+    if (song.album.length) _albumText = song.album;
+    if (song.episodeDescription.length) _episodeDescription = song.episodeDescription;
+    if (song.publishDate) {
+        _publishDate = song.publishDate;
+        _publishDateHasTime = song.publishDateHasTime;
+    }
+    _explicitFlag = _explicitFlag || song.explicitFlag;
+    if (!_coverImage && song.cover) {
+        _coverURL = song.cover;
+        __weak UIImageView *weakArt = _art;
+        SGSongCover(song.cover, ^(UIImage *loaded) { if (weakArt && loaded) weakArt.image = loaded; });
+    }
+    if (self.isViewLoaded) [self refreshAnimated:!SGRReduceMotion()];
+}
+
+- (void)refreshAnimated:(BOOL)animated {
+    CGFloat screenW = self.view.window.bounds.size.width ?: UIScreen.mainScreen.bounds.size.width;
+    CGFloat maxCardW = MIN(343.0, screenW - 32.0);
+    const CGFloat artSide = 92.0, textX = 16.0 + artSide + 16.5;
+    UIColor *muted = [UIColor colorWithRed:152.0 / 255.0 green:152.0 / 255.0 blue:159.0 / 255.0 alpha:1.0];
+    NSString *title = _titleText.length ? _titleText : (_episode ? SGL(@"Episode") : SGL(@"Track"));
+    BOOL rtl = self.view.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
+
+    if (_episode) {
+        NSString *rel = relativeEpisodeDate(_publishDate, _publishDateHasTime);
+        NSString *desc = _episodeDescription.length ? _episodeDescription : (_artistText.length ? _artistText : (_albumText ?: @""));
+        UIFont *metaFont = [UIFont systemFontOfSize:12.5 weight:UIFontWeightMedium];
+        UIFont *titleFont = [UIFont systemFontOfSize:16.0 weight:UIFontWeightRegular];
+        UIFont *descFont = [UIFont systemFontOfSize:13.5 weight:UIFontWeightRegular];
+        NSString *metaText = (rel.length && _explicitFlag) ? [rel stringByAppendingString:@" ·"] : (rel ?: @"");
+        CGFloat badgeSide = _explicitFlag ? 11.0 : 0.0, badgeGap = (rel.length && _explicitFlag) ? 5.0 : 0.0;
+        CGFloat metaW = (metaText.length ? ceil([metaText sizeWithAttributes:@{NSFontAttributeName: metaFont}].width) : 0) + badgeGap + badgeSide;
+        CGFloat widest = MAX(metaW, MAX(ceil([title sizeWithAttributes:@{NSFontAttributeName: titleFont}].width),
+                                        desc.length ? ceil([desc sizeWithAttributes:@{NSFontAttributeName: descFont}].width) : 0));
+        CGFloat cardW = MAX(240.0, MIN(maxCardW, ceil(textX + widest + 16.0)));
+        CGFloat textW = cardW - 16.0 - textX;
+        CGFloat metaH = (rel.length || _explicitFlag) ? ceil(metaFont.lineHeight) : 0;
+        CGFloat titleH = measuredTextHeight(title, titleFont, textW, 2);
+        CGFloat descH = measuredTextHeight(desc, descFont, textW, 2);
+        CGFloat gapMeta = metaH > 0 ? 2.0 : 0, gapDesc = descH > 0 ? 3.0 : 0;
+        CGFloat totalH = metaH + gapMeta + titleH + gapDesc + descH;
+        CGFloat cardH = MAX(124.0, totalH + 24.0);
+        self.preferredContentSize = CGSizeMake(cardW, cardH);
+        void (^update)(void) = ^{
+            self->_art.frame = mirrorRect(CGRectMake(16, round((cardH - artSide) * 0.5), artSide, artSide), cardW, rtl);
+            self->_rim.frame = self->_art.frame;
+            CGFloat y = round((cardH - totalH) * 0.5);
+            if (metaH > 0) {
+                CGFloat maxMetaW = MAX(0, textW - badgeGap - badgeSide);
+                CGFloat shownMetaW = metaText.length ? MIN(maxMetaW, ceil([metaText sizeWithAttributes:@{NSFontAttributeName: metaFont}].width)) : 0;
+                self->_meta.font = metaFont;
+                self->_meta.textColor = muted;
+                self->_meta.text = metaText;
+                self->_meta.hidden = !metaText.length;
+                self->_meta.frame = mirrorRect(CGRectMake(textX, y, shownMetaW, metaH), cardW, rtl);
+                self->_explicit.hidden = !self->_explicitFlag;
+                if (self->_explicitFlag) {
+                    CGFloat badgeX = textX + (metaText.length ? shownMetaW + badgeGap : 0);
+                    self->_explicit.frame = mirrorRect(CGRectMake(badgeX, y + round((metaH - badgeSide) * 0.5), badgeSide, badgeSide), cardW, rtl);
+                }
+                y += metaH + gapMeta;
+            } else {
+                self->_meta.hidden = YES;
+                self->_explicit.hidden = YES;
+            }
+            self->_titleLabel.text = title;
+            self->_titleLabel.font = titleFont;
+            self->_titleLabel.frame = mirrorRect(CGRectMake(textX, y, textW, titleH), cardW, rtl);
+            y += titleH + gapDesc;
+            self->_secondary.text = desc;
+            self->_secondary.font = descFont;
+            self->_secondary.textColor = muted;
+            self->_secondary.hidden = descH <= 0;
+            self->_secondary.frame = mirrorRect(CGRectMake(textX, y, textW, descH), cardW, rtl);
+        };
+        if (animated) [UIView transitionWithView:self.view duration:0.18 options:UIViewAnimationOptionTransitionCrossDissolve | UIViewAnimationOptionAllowUserInteraction animations:update completion:nil];
+        else update();
+        NSMutableArray<NSString *> *spoken = [NSMutableArray array];
+        if (rel.length) [spoken addObject:rel];
+        if (title.length) [spoken addObject:title];
+        if (_explicitFlag) [spoken addObject:SGL(@"Explicit")];
+        if (desc.length) [spoken addObject:desc];
+        self.view.isAccessibilityElement = YES;
+        self.view.accessibilityLabel = [spoken componentsJoinedByString:@", "];
+        self.view.accessibilityHint = SGL(@"Double tap to view episode");
+        self.view.accessibilityTraits = UIAccessibilityTraitButton;
+        return;
+    }
+
+    UIFont *titleFont = [UIFont systemFontOfSize:17.0 weight:UIFontWeightSemibold];
+    UIFont *artistFont = [UIFont systemFontOfSize:15.0 weight:UIFontWeightRegular];
+    UIFont *albumFont = [UIFont systemFontOfSize:13.0 weight:UIFontWeightRegular];
+    NSString *artist = _artistText ?: @"", *album = _albumText ?: @"";
+    CGFloat widest = MAX(ceil([title sizeWithAttributes:@{NSFontAttributeName: titleFont}].width),
+                         MAX(artist.length ? ceil([artist sizeWithAttributes:@{NSFontAttributeName: artistFont}].width) : 0,
+                             album.length ? ceil([album sizeWithAttributes:@{NSFontAttributeName: albumFont}].width) : 0));
+    CGSize chevSize = _chevron.image ? _chevron.image.size : CGSizeMake(8, 14.5);
+    CGFloat rightPad = 10.0 + chevSize.width + 13.0;
+    CGFloat cardW = MAX(240.0, MIN(maxCardW, ceil(textX + widest + rightPad)));
+    CGFloat textW = cardW - rightPad - textX;
+    CGFloat titleH = measuredTextHeight(title, titleFont, textW, 2);
+    CGFloat artistH = artist.length ? ceil(artistFont.lineHeight) : 0;
+    CGFloat albumH = measuredTextHeight(album, albumFont, textW, 2);
+    CGFloat gap1 = artistH > 0 ? 2.0 : 0;
+    CGFloat totalH = titleH + gap1 + artistH + albumH;
+    CGFloat cardH = MAX(124.0, totalH + 24.0);
+    self.preferredContentSize = CGSizeMake(cardW, cardH);
+
+    _art.frame = mirrorRect(CGRectMake(16, round((cardH - artSide) * 0.5), artSide, artSide), cardW, rtl);
+    _rim.frame = _art.frame;
+    _chevron.frame = mirrorRect(CGRectMake(cardW - 13.0 - chevSize.width, round((cardH - chevSize.height) * 0.5), chevSize.width, chevSize.height), cardW, rtl);
+    CGFloat y = round((cardH - totalH) * 0.5);
+    _titleLabel.text = title;
+    _titleLabel.font = titleFont;
+    _titleLabel.frame = mirrorRect(CGRectMake(textX, y, textW, titleH), cardW, rtl);
+    _artistLabel.hidden = artistH <= 0;
+    if (artistH > 0) {
+        _artistLabel.text = artist;
+        _artistLabel.font = artistFont;
+        _artistLabel.textColor = muted;
+        _artistLabel.frame = mirrorRect(CGRectMake(textX, y + titleH + gap1, textW, artistH), cardW, rtl);
+    }
+    _secondary.hidden = albumH <= 0;
+    if (albumH > 0) {
+        _secondary.text = album;
+        _secondary.font = albumFont;
+        _secondary.textColor = muted;
+        _secondary.frame = mirrorRect(CGRectMake(textX, y + titleH + gap1 + artistH, textW, albumH), cardW, rtl);
+    }
+    NSMutableArray<NSString *> *spoken = [NSMutableArray array];
+    if (title.length) [spoken addObject:title];
+    if (artist.length) [spoken addObject:artist];
+    if (album.length) [spoken addObject:album];
+    self.view.isAccessibilityElement = YES;
+    self.view.accessibilityLabel = [spoken componentsJoinedByString:@", "];
+    self.view.accessibilityHint = SGL(@"Double tap to view album");
+    self.view.accessibilityTraits = UIAccessibilityTraitButton;
+}
+
+@end
+
 @interface SGRQueueView () <SGQueueEditPlayer, SGPlayerStateObserver, SGAutoplayObserver, UICollectionViewDelegate>
 @end
 
@@ -223,6 +647,9 @@ static const NSInteger kPlayed = -1;
     NSDictionary<NSString *, SPTPlayerTrack *> *_tracks;      // by the list's identifier: the editor's key, or "<" and a place
     NSMutableDictionary<NSString *, SGRQueueSong *> *_songs;  // by address, those Spotify's queue left out
     NSMutableSet<NSString *> *_asked;
+    NSMutableSet<NSString *> *_extendedAsked;
+    __weak SGRQueuePreviewViewController *_previewCard;
+    NSString *_previewAddress;
     __weak id<SGRQueuePlayer> _observed;
     SGRQueueView *_held;                                      // itself, off screen, until the edits on their way are written
     BOOL _asking, _scrolled;
@@ -238,6 +665,7 @@ static const NSInteger kPlayed = -1;
     if (!(self = [super initWithFrame:frame])) return nil;
     _songs = [NSMutableDictionary dictionary];
     _asked = [NSMutableSet set];
+    _extendedAsked = [NSMutableSet set];
     _played = @[];
     __weak SGRQueueView *weakSelf = self;
     _editor = [[SGQueueEditor alloc] initWithPlayer:self changed:^{ [weakSelf changed]; }];
@@ -743,6 +1171,8 @@ static BOOL lacks(SPTPlayerTrack *track) {
             if (!view) return;
             if (!songs.count) SGLog(@"redesign queue: %lu songs not named, status %ld", (unsigned long)addresses.count, (long)status);
             [view->_songs addEntriesFromDictionary:songs];
+            SGRQueueSong *updated = view->_previewAddress ? songs[view->_previewAddress] : nil;
+            if (updated && view->_previewCard) [view->_previewCard applyExtendedSong:updated];
             [view again:nil];
         });
     });
@@ -890,8 +1320,62 @@ static UIAction *item(NSString *title, NSString *symbol, dispatch_block_t then) 
     for (NSArray<UIAction *> *group in identifier ? [self menuFor:identifier] : @[])
         [groups addObject:[UIMenu menuWithTitle:@"" image:nil identifier:nil options:UIMenuOptionsDisplayInline children:group]];
     if (!groups.count) return nil;
-    return [UIContextMenuConfiguration configurationWithIdentifier:identifier previewProvider:nil
+    UIContextMenuContentPreviewProvider preview = nil;
+    if (SGEnabled(SGRKeyPlayerQueuePreviewCard)) {
+        __weak SGRQueueView *weakSelf = self;
+        preview = ^UIViewController *{ return [weakSelf previewFor:identifier]; };
+    }
+    return [UIContextMenuConfiguration configurationWithIdentifier:identifier previewProvider:preview
                                                     actionProvider:^UIMenu *(NSArray<UIMenuElement *> *suggested) { return [UIMenu menuWithChildren:groups]; }];
+}
+
+- (NSString *)previewDestinationFor:(NSString *)identifier {
+    SPTPlayerTrack *track = _tracks[identifier ?: @""];
+    if (!track) return nil;
+    NSString *address = SGURIString(track.URI);
+    SGRQueueSong *song = _songs[address ?: @""];
+    if (isEpisode(address)) return showOf(track) ?: song.showURI;
+    NSString *album = SGURIString(track.metadata[@"album_uri"]) ?: song.albumURI;
+    return [album hasPrefix:@"spotify:album:"] ? album : nil;
+}
+
+- (UIViewController *)previewFor:(NSString *)identifier {
+    SPTPlayerTrack *track = _tracks[identifier ?: @""];
+    if (!track) return nil;
+    NSString *address = SGURIString(track.URI);
+    SGRQueueSong *song = _songs[address ?: @""];
+    BOOL episode = isEpisode(address);
+    NSString *by = track.artistName.length ? track.artistName : episode ? track.metadata[@"album_title"] : nil;
+    SGRQueuePreviewViewController *card = [SGRQueuePreviewViewController new];
+    card.episode = episode;
+    card.titleText = track.trackTitle.length ? track.trackTitle : song.title;
+    card.artistText = by.length ? by : song.artist;
+    card.albumText = [track.metadata[@"album_title"] length] ? track.metadata[@"album_title"] : song.album;
+    card.episodeDescription = song.episodeDescription;
+    card.publishDate = song.publishDate;
+    card.publishDateHasTime = song.publishDateHasTime;
+    card.explicitFlag = song.explicitFlag || [[track.metadata[@"is_explicit"] description] isEqualToString:@"true"];
+    card.coverURL = [self coverOf:track];
+    if (card.coverURL) {
+        __block BOOL now = YES;
+        SGSongCover(card.coverURL, ^(UIImage *cover) { if (now && cover) card.coverImage = cover; });
+        now = NO;
+    }
+    _previewCard = card;
+    _previewAddress = address;
+    if (episode && address.length && !song.extended && ![_extendedAsked containsObject:address]) {
+        [_extendedAsked addObject:address];
+        [self name:@[address] as:SGMetadataEpisode];
+    }
+    return card;
+}
+
+- (void)collectionView:(UICollectionView *)list willPerformPreviewActionForMenuWithConfiguration:(UIContextMenuConfiguration *)configuration
+              animator:(id<UIContextMenuInteractionCommitAnimating>)animator {
+    NSString *destination = [self previewDestinationFor:(NSString *)configuration.identifier];
+    if (!destination) return;
+    animator.preferredCommitStyle = UIContextMenuInteractionCommitStyleDismiss;
+    [animator addCompletion:^{ SGOpenSpotifyURI([NSURL URLWithString:destination]); }];
 }
 
 // The row alone lifts: without this UIKit shrinks the whole width of the screen, and the cover leaves the others' edge.
