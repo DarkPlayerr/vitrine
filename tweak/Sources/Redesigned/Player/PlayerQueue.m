@@ -412,7 +412,7 @@ static CGFloat measuredTextHeight(NSString *text, UIFont *font, CGFloat width, N
     self.view.layer.cornerCurve = kCACornerCurveContinuous;
     self.view.clipsToBounds = YES;
 
-    const CGFloat artSide = _episode ? 94.0 : 92.0;
+    const CGFloat artSide = _episode ? 102.0 : 92.0;
     const CGFloat pad = _episode ? 14.0 : 16.0;
     const CGFloat artRadius = _episode ? 20.0 : 10.0;
     _art = [[UIImageView alloc] initWithFrame:CGRectMake(pad, pad, artSide, artSide)];
@@ -495,8 +495,8 @@ static CGFloat measuredTextHeight(NSString *text, UIFont *font, CGFloat width, N
 
 - (void)refreshAnimated:(BOOL)animated {
     CGFloat screenW = self.view.window.bounds.size.width ?: UIScreen.mainScreen.bounds.size.width;
-    const CGFloat maxCardW = MIN(_episode ? 358.0 : 343.0, screenW - 32.0);
-    const CGFloat artSide = _episode ? 94.0 : 92.0;
+    const CGFloat maxCardW = MIN(_episode ? 350.0 : 343.0, screenW - 32.0);
+    const CGFloat artSide = _episode ? 102.0 : 92.0;
     const CGFloat hPad = _episode ? 14.0 : 16.0;
     const CGFloat vPad = _episode ? 14.0 : 12.0;
     const CGFloat artGap = _episode ? 14.0 : 16.0;
