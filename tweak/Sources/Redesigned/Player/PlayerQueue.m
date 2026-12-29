@@ -498,7 +498,7 @@ static CGFloat measuredTextHeight(NSString *text, UIFont *font, CGFloat width, N
     const CGFloat maxCardW = MIN(_episode ? 350.0 : 343.0, screenW - 32.0);
     const CGFloat artSide = _episode ? 102.0 : 92.0;
     const CGFloat hPad = _episode ? 14.0 : 16.0;
-    const CGFloat vPad = _episode ? 14.0 : 12.0;
+    const CGFloat vPad = _episode ? 14.0 : 16.0;
     const CGFloat artGap = _episode ? 14.0 : 16.0;
     const CGFloat textX = hPad + artSide + artGap;
     UIColor *muted = [UIColor colorWithWhite:1.0 alpha:0.60];
@@ -580,7 +580,7 @@ static CGFloat measuredTextHeight(NSString *text, UIFont *font, CGFloat width, N
                              album.length ? ceil([album sizeWithAttributes:@{NSFontAttributeName: albumFont}].width) : 0));
     CGSize chevSize = _chevron.image ? _chevron.image.size : CGSizeMake(8, 14.5);
     CGFloat rightPad = 10.0 + chevSize.width + 13.0;
-    CGFloat cardW = MAX(240.0, MIN(maxCardW, ceil(textX + widest + rightPad)));
+    CGFloat cardW = MAX(MIN(maxCardW, 340.0), MIN(maxCardW, ceil(textX + widest + rightPad)));
     CGFloat textW = cardW - rightPad - textX;
     CGFloat titleH = measuredTextHeight(title, titleFont, textW, 2);
     CGFloat artistH = artist.length ? ceil(artistFont.lineHeight) : 0;
