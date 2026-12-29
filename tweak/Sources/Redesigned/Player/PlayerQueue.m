@@ -228,6 +228,9 @@ static CGFloat dragBoundedRubberBand(CGFloat over, CGFloat maxOffset) {
     }
     _content.frame = self.bounds;
 }
+- (void)dealloc {
+    _backdrop.delegate = nil;
+}
 @end
 
 // Pan and 0.14s long-press recognizers that win immediately over the list scroll pan when grabbing the reorder handle.
@@ -1089,7 +1092,7 @@ static BOOL lacks(SPTPlayerTrack *track) {
     CGPoint loc = [gesture locationInView:self];
     switch (gesture.state) {
         case UIGestureRecognizerStateBegan: {
-            if (_dragHost || _dragSettling || (_dragGesture && _dragGesture != gesture) || !cell.identifier || [cell.identifier hasPrefix:@"<"]) return;
+            if (!self.window || _dragHost || _dragSettling || (_dragGesture && _dragGesture != gesture) || !cell.identifier || [cell.identifier hasPrefix:@"<"]) return;
             NSIndexPath *path = [_list indexPathForCell:cell];
             if (!path) return;
             NSArray<NSString *> *sectionKeys = [_source.snapshot itemIdentifiersInSectionWithIdentifier:[_source sectionIdentifierForIndex:path.section]];
