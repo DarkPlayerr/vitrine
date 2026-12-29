@@ -440,7 +440,7 @@ static CGFloat measuredTextHeight(NSString *text, UIFont *font, CGFloat width, N
     [self.view addSubview:_titleLabel];
 
     _secondary = [UILabel new];
-    _secondary.numberOfLines = 2;
+    _secondary.numberOfLines = _episode ? 3 : 2;
     _secondary.lineBreakMode = NSLineBreakByTruncatingTail;
     _secondary.userInteractionEnabled = NO;
     _secondary.accessibilityElementsHidden = YES;
@@ -520,7 +520,7 @@ static CGFloat measuredTextHeight(NSString *text, UIFont *font, CGFloat width, N
         CGFloat textW = cardW - hPad - textX;
         CGFloat metaH = (rel.length || _explicitFlag) ? ceil(metaFont.lineHeight) : 0;
         CGFloat titleH = measuredTextHeight(title, titleFont, textW, 2);
-        CGFloat descH = measuredTextHeight(desc, descFont, textW, 2);
+        CGFloat descH = measuredTextHeight(desc, descFont, textW, 3);
         CGFloat gapMeta = metaH > 0 ? 2.0 : 0, gapDesc = descH > 0 ? 3.0 : 0;
         CGFloat totalH = metaH + gapMeta + titleH + gapDesc + descH;
         CGFloat cardH = MAX(artSide + vPad * 2.0, totalH + vPad * 2.0);
