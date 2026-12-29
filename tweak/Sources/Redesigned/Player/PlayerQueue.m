@@ -390,8 +390,18 @@ static CGFloat measuredTextHeight(NSString *text, UIFont *font, CGFloat width, N
 
 @implementation SGRQueuePreviewViewController {
     UIImageView *_art, *_explicit, *_chevron;
-    CALayer *_rim;
     UILabel *_meta, *_titleLabel, *_artistLabel, *_secondary;
+}
+
+- (void)applyArtworkBorder {
+    CGFloat scale = MAX(1.0, self.traitCollection.displayScale > 0 ? self.traitCollection.displayScale : UIScreen.mainScreen.scale);
+    _art.layer.borderWidth = _episode ? MAX(1.0 / scale, round(0.5 * scale) / scale) : (1.0 / scale);
+    _art.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:_episode ? 0.10 : 0.22].CGColor;
+}
+
+- (void)traitCollectionDidChange:(UITraitCollection *)previous {
+    [super traitCollectionDidChange:previous];
+    if (_art && previous.displayScale != self.traitCollection.displayScale) [self applyArtworkBorder];
 }
 
 - (void)viewDidLoad {
@@ -419,31 +429,7 @@ static CGFloat measuredTextHeight(NSString *text, UIFont *font, CGFloat width, N
         SGSongCover(_coverURL, ^(UIImage *loaded) { if (weakArt && loaded) weakArt.image = loaded; });
     }
     [self.view addSubview:_art];
-
-    // Subtle diagonal specular rim around the cover, matching the Music / Podcasts preview cards.
-    CGFloat scale = self.traitCollection.displayScale > 0 ? self.traitCollection.displayScale : UIScreen.mainScreen.scale;
-    CGFloat stroke = 1.0 / MAX(1.0, scale);
-    _rim = [CALayer layer];
-    _rim.frame = _art.frame;
-    _rim.cornerRadius = artRadius;
-    _rim.cornerCurve = kCACornerCurveContinuous;
-    _rim.masksToBounds = YES;
-    CAGradientLayer *grad = [CAGradientLayer layer];
-    grad.frame = _art.bounds;
-    grad.startPoint = CGPointZero;
-    grad.endPoint = CGPointMake(1, 1);
-    grad.colors = @[(id)[UIColor colorWithWhite:1 alpha:0.08].CGColor, (id)[UIColor colorWithWhite:1 alpha:0.01].CGColor,
-                    (id)[UIColor colorWithWhite:1 alpha:0.01].CGColor, (id)[UIColor colorWithWhite:1 alpha:0.05].CGColor];
-    grad.locations = @[@0.0, @0.35, @0.65, @1.0];
-    CAShapeLayer *mask = [CAShapeLayer layer];
-    mask.fillColor = nil;
-    mask.strokeColor = UIColor.whiteColor.CGColor;
-    mask.lineWidth = stroke;
-    mask.frame = grad.bounds;
-    mask.path = [UIBezierPath bezierPathWithRoundedRect:CGRectInset(_art.bounds, stroke * 0.5, stroke * 0.5) cornerRadius:MAX(0, artRadius - stroke * 0.5)].CGPath;
-    grad.mask = mask;
-    [_rim addSublayer:grad];
-    [self.view.layer addSublayer:_rim];
+    [self applyArtworkBorder];
 
     _titleLabel = [UILabel new];
     _titleLabel.textColor = UIColor.whiteColor;
@@ -541,7 +527,6 @@ static CGFloat measuredTextHeight(NSString *text, UIFont *font, CGFloat width, N
         self.preferredContentSize = CGSizeMake(cardW, cardH);
         void (^update)(void) = ^{
             self->_art.frame = mirrorRect(CGRectMake(hPad, round((cardH - artSide) * 0.5), artSide, artSide), cardW, rtl);
-            self->_rim.frame = self->_art.frame;
             CGFloat y = round((cardH - totalH) * 0.5);
             if (metaH > 0) {
                 CGFloat maxMetaW = MAX(0, textW - badgeGap - badgeSide);
@@ -605,7 +590,6 @@ static CGFloat measuredTextHeight(NSString *text, UIFont *font, CGFloat width, N
     self.preferredContentSize = CGSizeMake(cardW, cardH);
 
     _art.frame = mirrorRect(CGRectMake(hPad, round((cardH - artSide) * 0.5), artSide, artSide), cardW, rtl);
-    _rim.frame = _art.frame;
     _chevron.frame = mirrorRect(CGRectMake(cardW - 13.0 - chevSize.width, round((cardH - chevSize.height) * 0.5), chevSize.width, chevSize.height), cardW, rtl);
     CGFloat y = round((cardH - totalH) * 0.5);
     _titleLabel.text = title;
