@@ -324,7 +324,7 @@ static NSDateFormatter *podcastDateFormatter(BOOL includeYear) {
         [sameYear setLocalizedDateFormatFromTemplate:@"MMM d"];
         priorYear = [NSDateFormatter new];
         priorYear.locale = NSLocale.autoupdatingCurrentLocale;
-        priorYear.dateFormat = @"MM/dd/yyyy";
+        [priorYear setLocalizedDateFormatFromTemplate:@"MM/dd/yyyy"];
     });
     return includeYear ? priorYear : sameYear;
 }
