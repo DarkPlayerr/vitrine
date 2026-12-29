@@ -682,6 +682,7 @@ static const NSInteger kPlayed = -1;
     }
     _placing = YES;
     // A row under the finger would be dropped into a list that is no longer there.
+    if (_dragHost) [self finishDragCommit:NO];
     [_list cancelInteractiveMovement];
     // Another song plays: the rows on screen stay where they are, so only an edit is animated.
     BOOL edit = before.numberOfItems && [before indexOfSectionIdentifier:@(kPlayed)] == [snapshot indexOfSectionIdentifier:@(kPlayed)]
