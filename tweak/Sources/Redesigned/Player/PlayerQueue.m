@@ -76,7 +76,7 @@ BOOL SGRPlayerQueueFits(void) {
 @property (nonatomic, copy) NSString *albumURI, *artistURI, *showURI;
 @property (nonatomic, copy) NSString *episodeDescription;
 @property (nonatomic) NSDate *publishDate;
-@property (nonatomic) BOOL publishDateHasTime, explicitFlag, extended;
+@property (nonatomic) BOOL explicitFlag, extended;
 @property (nonatomic) NSURL *cover;
 @end
 @implementation SGRQueueSong
@@ -92,28 +92,23 @@ static int32_t decodeSint32(uint64_t raw) {
     return (int32_t)((n >> 1) ^ (0u - (n & 1u)));
 }
 
-static NSDate *dateFromPBFields(NSArray<SGPBField *> *fields, BOOL *hasTimeOut) {
-    if (hasTimeOut) *hasTimeOut = NO;
+static NSDate *dateFromPBFields(NSArray<SGPBField *> *fields) {
     SGPBField *yF = pbFirstWire(fields, 1, 0), *mF = pbFirstWire(fields, 2, 0), *dF = pbFirstWire(fields, 3, 0);
     if (!yF || !mF || !dF) return nil;
     NSInteger year = decodeSint32(yF.varint), month = decodeSint32(mF.varint), day = decodeSint32(dF.varint);
     if (year < 1970 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) return nil;
     SGPBField *hF = pbFirstWire(fields, 4, 0), *minF = pbFirstWire(fields, 5, 0);
-    BOOL hasTime = hF != nil;
     NSDateComponents *comps = [NSDateComponents new];
     comps.year = year;
     comps.month = month;
     comps.day = day;
-    if (hasTime) {
+    if (hF) {
         NSInteger hour = decodeSint32(hF.varint), minute = minF ? decodeSint32(minF.varint) : 0;
         if (hour >= 0 && hour < 24 && minute >= 0 && minute < 60) {
             comps.hour = hour;
             comps.minute = minute;
-        } else {
-            hasTime = NO;
         }
     }
-    if (hasTimeOut) *hasTimeOut = hasTime;
     static NSCalendar *utc;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
@@ -214,11 +209,7 @@ static SGRQueueSong *episodeIn(NSArray<SGPBField *> *episode) {
     if (!desc.length) desc = plainEpisodeDescription(SGPBText(pbFirstWire(show, kShowDescription, 2)));
     song.episodeDescription = desc;
     SGPBField *pub = pbFirstWire(episode, kEpisodePublish, 2);
-    if (pub) {
-        BOOL hasTime = NO;
-        song.publishDate = dateFromPBFields(SGPBParse(pub.payload), &hasTime);
-        song.publishDateHasTime = hasTime;
-    }
+    if (pub) song.publishDate = dateFromPBFields(SGPBParse(pub.payload));
     NSString *cover = SGEpisodeCoverIn(episode);
     if (cover) song.cover = SGSongCoverURL(cover);
     return song;
@@ -324,23 +315,32 @@ static const NSInteger kPlayed = -1;
 
 #pragma mark - preview card
 
-static NSString *relativeEpisodeDate(NSDate *date, BOOL hasTime) {
+static NSDateFormatter *podcastDateFormatter(BOOL includeYear) {
+    static NSDateFormatter *sameYear, *priorYear;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        sameYear = [NSDateFormatter new];
+        sameYear.locale = NSLocale.autoupdatingCurrentLocale;
+        [sameYear setLocalizedDateFormatFromTemplate:@"MMM d"];
+        priorYear = [NSDateFormatter new];
+        priorYear.locale = NSLocale.autoupdatingCurrentLocale;
+        priorYear.dateFormat = @"MM/dd/yyyy";
+    });
+    return includeYear ? priorYear : sameYear;
+}
+
+static NSString *relativeEpisodeDate(NSDate *date) {
     if (!date) return @"";
-    NSTimeInterval elapsed = MAX(0.0, -date.timeIntervalSinceNow);
-    if (hasTime && elapsed < 3600.0) return [NSString stringWithFormat:SGL(@"%ldm ago"), MAX(1L, (long)floor(elapsed / 60.0))];
-    if (hasTime && elapsed < 86400.0) return [NSString stringWithFormat:SGL(@"%ldh ago"), MAX(1L, (long)floor(elapsed / 3600.0))];
+    NSDate *now = NSDate.date;
+    NSTimeInterval elapsed = [now timeIntervalSinceDate:date];
+    if (elapsed <= 0.0) return [podcastDateFormatter(NO) stringFromDate:date] ?: @"";
+    if (elapsed < 60.0) return SGL(@"Just now");
+    if (elapsed < 3600.0) return [NSString stringWithFormat:SGL(@"%ldm ago"), (long)floor(elapsed / 60.0)];
+    if (elapsed < 86400.0) return [NSString stringWithFormat:SGL(@"%ldh ago"), (long)floor(elapsed / 3600.0)];
+    if (elapsed < 604800.0) return [NSString stringWithFormat:SGL(@"%ldd ago"), (long)floor(elapsed / 86400.0)];
     NSCalendar *cal = NSCalendar.currentCalendar;
-    NSInteger days = [cal components:NSCalendarUnitDay fromDate:[cal startOfDayForDate:date] toDate:[cal startOfDayForDate:NSDate.date] options:0].day;
-    if (!hasTime) {
-        if (days <= 0) return SGL(@"Today");
-        if (days == 1) return SGL(@"Yesterday");
-    } else if (days < 1) {
-        days = 1;
-    }
-    if (days < 7) return [NSString stringWithFormat:SGL(@"%ldd ago"), (long)days];
-    if (days < 30) return [NSString stringWithFormat:SGL(@"%ldw ago"), (long)MAX(1L, (long)(days / 7))];
-    if (days < 365) return [NSString stringWithFormat:SGL(@"%ldmo ago"), (long)MAX(1L, (long)(days / 30))];
-    return [NSString stringWithFormat:SGL(@"%ldy ago"), (long)MAX(1L, (long)(days / 365))];
+    BOOL sameYear = [cal component:NSCalendarUnitYear fromDate:date] == [cal component:NSCalendarUnitYear fromDate:now];
+    return [podcastDateFormatter(!sameYear) stringFromDate:date] ?: @"";
 }
 
 static UIImage *explicitBadgeImage(void) {
@@ -382,7 +382,7 @@ static CGFloat measuredTextHeight(NSString *text, UIFont *font, CGFloat width, N
 @interface SGRQueuePreviewViewController : UIViewController
 @property (nonatomic, copy) NSString *titleText, *artistText, *albumText, *episodeDescription;
 @property (nonatomic) NSDate *publishDate;
-@property (nonatomic) BOOL episode, explicitFlag, publishDateHasTime;
+@property (nonatomic) BOOL episode, explicitFlag;
 @property (nonatomic) NSURL *coverURL;
 @property (nonatomic) UIImage *coverImage;
 - (void)applyExtendedSong:(SGRQueueSong *)song;
@@ -496,10 +496,7 @@ static CGFloat measuredTextHeight(NSString *text, UIFont *font, CGFloat width, N
     if (song.artist.length) _artistText = song.artist;
     if (song.album.length) _albumText = song.album;
     if (song.episodeDescription.length) _episodeDescription = song.episodeDescription;
-    if (song.publishDate) {
-        _publishDate = song.publishDate;
-        _publishDateHasTime = song.publishDateHasTime;
-    }
+    if (song.publishDate) _publishDate = song.publishDate;
     _explicitFlag = _explicitFlag || song.explicitFlag;
     if (!_coverImage && song.cover) {
         _coverURL = song.cover;
@@ -518,7 +515,7 @@ static CGFloat measuredTextHeight(NSString *text, UIFont *font, CGFloat width, N
     BOOL rtl = self.view.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
 
     if (_episode) {
-        NSString *rel = relativeEpisodeDate(_publishDate, _publishDateHasTime);
+        NSString *rel = relativeEpisodeDate(_publishDate);
         NSString *desc = _episodeDescription.length ? _episodeDescription : (_artistText.length ? _artistText : (_albumText ?: @""));
         UIFont *metaFont = [UIFont systemFontOfSize:12.5 weight:UIFontWeightMedium];
         UIFont *titleFont = [UIFont systemFontOfSize:16.0 weight:UIFontWeightRegular];
@@ -1356,7 +1353,6 @@ static UIAction *item(NSString *title, NSString *symbol, dispatch_block_t then) 
     card.albumText = [rawAlbum isKindOfClass:NSString.class] && [rawAlbum length] ? rawAlbum : song.album;
     card.episodeDescription = song.episodeDescription;
     card.publishDate = song.publishDate;
-    card.publishDateHasTime = song.publishDateHasTime;
     card.explicitFlag = song.explicitFlag || [[track.metadata[@"is_explicit"] description] isEqualToString:@"true"];
     card.coverURL = [self coverOf:track];
     if (card.coverURL) {
