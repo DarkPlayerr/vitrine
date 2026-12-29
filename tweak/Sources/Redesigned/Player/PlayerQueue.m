@@ -398,13 +398,14 @@ static CGFloat measuredTextHeight(NSString *text, UIFont *font, CGFloat width, N
     [super viewDidLoad];
     self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     self.view.backgroundColor = [UIColor colorWithRed:28.0 / 255.0 green:28.0 / 255.0 blue:30.0 / 255.0 alpha:1.0];
-    self.view.layer.cornerRadius = 32;
+    self.view.layer.cornerRadius = 28;
     self.view.layer.cornerCurve = kCACornerCurveContinuous;
     self.view.clipsToBounds = YES;
 
-
-    CGFloat artRadius = _episode ? 11.5 : 16.0;
-    _art = [[UIImageView alloc] initWithFrame:CGRectMake(16, 16, 92, 92)];
+    const CGFloat artSide = _episode ? 94.0 : 92.0;
+    const CGFloat pad = _episode ? 14.0 : 16.0;
+    const CGFloat artRadius = _episode ? 20.0 : 10.0;
+    _art = [[UIImageView alloc] initWithFrame:CGRectMake(pad, pad, artSide, artSide)];
     _art.contentMode = UIViewContentModeScaleAspectFill;
     _art.clipsToBounds = YES;
     _art.layer.cornerRadius = artRadius;
@@ -508,8 +509,12 @@ static CGFloat measuredTextHeight(NSString *text, UIFont *font, CGFloat width, N
 
 - (void)refreshAnimated:(BOOL)animated {
     CGFloat screenW = self.view.window.bounds.size.width ?: UIScreen.mainScreen.bounds.size.width;
-    CGFloat maxCardW = MIN(343.0, screenW - 32.0);
-    const CGFloat artSide = 92.0, textX = 16.0 + artSide + 16.5;
+    const CGFloat maxCardW = MIN(_episode ? 358.0 : 343.0, screenW - 32.0);
+    const CGFloat artSide = _episode ? 94.0 : 92.0;
+    const CGFloat hPad = _episode ? 14.0 : 16.0;
+    const CGFloat vPad = _episode ? 14.0 : 12.0;
+    const CGFloat artGap = _episode ? 14.0 : 16.0;
+    const CGFloat textX = hPad + artSide + artGap;
     UIColor *muted = [UIColor colorWithRed:152.0 / 255.0 green:152.0 / 255.0 blue:159.0 / 255.0 alpha:1.0];
     NSString *title = _titleText.length ? _titleText : (_episode ? SGL(@"Episode") : SGL(@"Track"));
     BOOL rtl = self.view.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
@@ -525,17 +530,17 @@ static CGFloat measuredTextHeight(NSString *text, UIFont *font, CGFloat width, N
         CGFloat metaW = (metaText.length ? ceil([metaText sizeWithAttributes:@{NSFontAttributeName: metaFont}].width) : 0) + badgeGap + badgeSide;
         CGFloat widest = MAX(metaW, MAX(ceil([title sizeWithAttributes:@{NSFontAttributeName: titleFont}].width),
                                         desc.length ? ceil([desc sizeWithAttributes:@{NSFontAttributeName: descFont}].width) : 0));
-        CGFloat cardW = MAX(240.0, MIN(maxCardW, ceil(textX + widest + 16.0)));
-        CGFloat textW = cardW - 16.0 - textX;
+        CGFloat cardW = MAX(240.0, MIN(maxCardW, ceil(textX + widest + hPad)));
+        CGFloat textW = cardW - hPad - textX;
         CGFloat metaH = (rel.length || _explicitFlag) ? ceil(metaFont.lineHeight) : 0;
         CGFloat titleH = measuredTextHeight(title, titleFont, textW, 2);
         CGFloat descH = measuredTextHeight(desc, descFont, textW, 2);
         CGFloat gapMeta = metaH > 0 ? 2.0 : 0, gapDesc = descH > 0 ? 3.0 : 0;
         CGFloat totalH = metaH + gapMeta + titleH + gapDesc + descH;
-        CGFloat cardH = MAX(124.0, totalH + 24.0);
+        CGFloat cardH = MAX(artSide + vPad * 2.0, totalH + vPad * 2.0);
         self.preferredContentSize = CGSizeMake(cardW, cardH);
         void (^update)(void) = ^{
-            self->_art.frame = mirrorRect(CGRectMake(16, round((cardH - artSide) * 0.5), artSide, artSide), cardW, rtl);
+            self->_art.frame = mirrorRect(CGRectMake(hPad, round((cardH - artSide) * 0.5), artSide, artSide), cardW, rtl);
             self->_rim.frame = self->_art.frame;
             CGFloat y = round((cardH - totalH) * 0.5);
             if (metaH > 0) {
@@ -596,10 +601,10 @@ static CGFloat measuredTextHeight(NSString *text, UIFont *font, CGFloat width, N
     CGFloat albumH = measuredTextHeight(album, albumFont, textW, 2);
     CGFloat gap1 = artistH > 0 ? 2.0 : 0;
     CGFloat totalH = titleH + gap1 + artistH + albumH;
-    CGFloat cardH = MAX(124.0, totalH + 24.0);
+    CGFloat cardH = MAX(artSide + vPad * 2.0, totalH + vPad * 2.0);
     self.preferredContentSize = CGSizeMake(cardW, cardH);
 
-    _art.frame = mirrorRect(CGRectMake(16, round((cardH - artSide) * 0.5), artSide, artSide), cardW, rtl);
+    _art.frame = mirrorRect(CGRectMake(hPad, round((cardH - artSide) * 0.5), artSide, artSide), cardW, rtl);
     _rim.frame = _art.frame;
     _chevron.frame = mirrorRect(CGRectMake(cardW - 13.0 - chevSize.width, round((cardH - chevSize.height) * 0.5), chevSize.width, chevSize.height), cardW, rtl);
     CGFloat y = round((cardH - totalH) * 0.5);
