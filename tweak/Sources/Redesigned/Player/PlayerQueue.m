@@ -347,12 +347,12 @@ static UIImage *explicitBadgeImage(void) {
     static UIImage *badge;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        const CGFloat side = 11.0, s = side / 12.3333, r = 0.28 * s;
+        const CGFloat side = 8.0, s = side / 12.3333, r = 0.28 * s;
         UIGraphicsImageRendererFormat *fmt = UIGraphicsImageRendererFormat.preferredFormat;
         fmt.opaque = NO;
         badge = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(side, side) format:fmt] imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
             [[UIColor colorWithWhite:1.0 alpha:0.60] setFill];
-            [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(0, 0, side, side) cornerRadius:2.2] fill];
+            [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(0, 0, side, side) cornerRadius:1.6] fill];
             CGContextSetBlendMode(ctx.CGContext, kCGBlendModeDestinationOut);
             [UIColor.blackColor setFill];
             [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(4.00 * s, 3.17 * s, 1.3333 * s, 6.00 * s) cornerRadius:r] fill];
@@ -460,9 +460,9 @@ static CGFloat measuredTextHeight(NSString *text, UIFont *font, CGFloat width, N
         [self.view addSubview:_explicit];
     } else {
         UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:17 weight:UIImageSymbolWeightSemibold];
-        UIImage *img = [[UIImage systemImageNamed:@"chevron.right" withConfiguration:cfg] imageWithTintColor:[UIColor colorWithWhite:1 alpha:0.30]
-                                                                                              renderingMode:UIImageRenderingModeAlwaysOriginal];
+        UIImage *img = [[[UIImage systemImageNamed:@"chevron.forward" withConfiguration:cfg] imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate] imageFlippedForRightToLeftLayoutDirection];
         _chevron = [[UIImageView alloc] initWithImage:img];
+        _chevron.tintColor = [UIColor colorWithWhite:1.0 alpha:0.30];
         _chevron.contentMode = UIViewContentModeCenter;
         _chevron.userInteractionEnabled = NO;
         _chevron.accessibilityElementsHidden = YES;
@@ -501,18 +501,18 @@ static CGFloat measuredTextHeight(NSString *text, UIFont *font, CGFloat width, N
     const CGFloat vPad = _episode ? 14.0 : 12.0;
     const CGFloat artGap = _episode ? 14.0 : 16.0;
     const CGFloat textX = hPad + artSide + artGap;
-    UIColor *muted = [UIColor colorWithRed:152.0 / 255.0 green:152.0 / 255.0 blue:159.0 / 255.0 alpha:1.0];
+    UIColor *muted = [UIColor colorWithWhite:1.0 alpha:0.60];
     NSString *title = _titleText.length ? _titleText : (_episode ? SGL(@"Episode") : SGL(@"Track"));
     BOOL rtl = self.view.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
 
     if (_episode) {
         NSString *rel = relativeEpisodeDate(_publishDate);
         NSString *desc = _episodeDescription.length ? _episodeDescription : (_artistText.length ? _artistText : (_albumText ?: @""));
-        UIFont *metaFont = [UIFont systemFontOfSize:12.5 weight:UIFontWeightMedium];
-        UIFont *titleFont = [UIFont systemFontOfSize:16.0 weight:UIFontWeightRegular];
-        UIFont *descFont = [UIFont systemFontOfSize:13.5 weight:UIFontWeightRegular];
+        UIFont *metaFont = [UIFont systemFontOfSize:11.5 weight:UIFontWeightSemibold];
+        UIFont *titleFont = [UIFont systemFontOfSize:16.5 weight:UIFontWeightBold];
+        UIFont *descFont = [UIFont systemFontOfSize:15.0 weight:UIFontWeightRegular];
         NSString *metaText = (rel.length && _explicitFlag) ? [rel stringByAppendingString:@" ·"] : (rel ?: @"");
-        CGFloat badgeSide = _explicitFlag ? 11.0 : 0.0, badgeGap = (rel.length && _explicitFlag) ? 5.0 : 0.0;
+        CGFloat badgeSide = _explicitFlag ? 8.0 : 0.0, badgeGap = (rel.length && _explicitFlag) ? 4.0 : 0.0;
         CGFloat metaW = (metaText.length ? ceil([metaText sizeWithAttributes:@{NSFontAttributeName: metaFont}].width) : 0) + badgeGap + badgeSide;
         CGFloat widest = MAX(metaW, MAX(ceil([title sizeWithAttributes:@{NSFontAttributeName: titleFont}].width),
                                         desc.length ? ceil([desc sizeWithAttributes:@{NSFontAttributeName: descFont}].width) : 0));
@@ -539,7 +539,8 @@ static CGFloat measuredTextHeight(NSString *text, UIFont *font, CGFloat width, N
                 self->_explicit.hidden = !self->_explicitFlag;
                 if (self->_explicitFlag) {
                     CGFloat badgeX = textX + (metaText.length ? shownMetaW + badgeGap : 0);
-                    self->_explicit.frame = mirrorRect(CGRectMake(badgeX, y + round((metaH - badgeSide) * 0.5), badgeSide, badgeSide), cardW, rtl);
+                    CGFloat badgeY = y + round(metaFont.ascender - metaFont.capHeight * 0.5 - badgeSide * 0.5);
+                    self->_explicit.frame = mirrorRect(CGRectMake(badgeX, badgeY, badgeSide, badgeSide), cardW, rtl);
                 }
                 y += metaH + gapMeta;
             } else {
@@ -572,7 +573,7 @@ static CGFloat measuredTextHeight(NSString *text, UIFont *font, CGFloat width, N
 
     UIFont *titleFont = [UIFont systemFontOfSize:17.0 weight:UIFontWeightSemibold];
     UIFont *artistFont = [UIFont systemFontOfSize:15.0 weight:UIFontWeightRegular];
-    UIFont *albumFont = [UIFont systemFontOfSize:13.0 weight:UIFontWeightRegular];
+    UIFont *albumFont = [UIFont systemFontOfSize:13.5 weight:UIFontWeightRegular];
     NSString *artist = _artistText ?: @"", *album = _albumText ?: @"";
     CGFloat widest = MAX(ceil([title sizeWithAttributes:@{NSFontAttributeName: titleFont}].width),
                          MAX(artist.length ? ceil([artist sizeWithAttributes:@{NSFontAttributeName: artistFont}].width) : 0,
@@ -584,8 +585,9 @@ static CGFloat measuredTextHeight(NSString *text, UIFont *font, CGFloat width, N
     CGFloat titleH = measuredTextHeight(title, titleFont, textW, 2);
     CGFloat artistH = artist.length ? ceil(artistFont.lineHeight) : 0;
     CGFloat albumH = measuredTextHeight(album, albumFont, textW, 2);
-    CGFloat gap1 = artistH > 0 ? 2.0 : 0;
-    CGFloat totalH = titleH + gap1 + artistH + albumH;
+    CGFloat gap1 = artistH > 0 ? 3.0 : 0;
+    CGFloat gap2 = (artistH > 0 && albumH > 0) ? 1.0 : 0;
+    CGFloat totalH = titleH + gap1 + artistH + gap2 + albumH;
     CGFloat cardH = MAX(artSide + vPad * 2.0, totalH + vPad * 2.0);
     self.preferredContentSize = CGSizeMake(cardW, cardH);
 
@@ -607,7 +609,7 @@ static CGFloat measuredTextHeight(NSString *text, UIFont *font, CGFloat width, N
         _secondary.text = album;
         _secondary.font = albumFont;
         _secondary.textColor = muted;
-        _secondary.frame = mirrorRect(CGRectMake(textX, y + titleH + gap1 + artistH, textW, albumH), cardW, rtl);
+        _secondary.frame = mirrorRect(CGRectMake(textX, y + titleH + gap1 + artistH + gap2, textW, albumH), cardW, rtl);
     }
     NSMutableArray<NSString *> *spoken = [NSMutableArray array];
     if (title.length) [spoken addObject:title];
