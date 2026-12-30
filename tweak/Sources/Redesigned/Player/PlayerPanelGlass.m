@@ -1,4 +1,4 @@
-// Player redesign, iOS < 26: the glass of the Speed, Pitch & Reverb panel (SGPlayerSpeedPitchPanelController), a popover
+// Player redesign, iOS < 26: the glass of the Speed, Pitch & Reverb panel (SGPlayerShowSpeedPitchPanel), a popover
 // from the ⋯. On iOS 26 the system gives the popover Liquid Glass, as it does the ⋯ menu it comes from. Below it the
 // popover is a plain blur while the menu wears the mod's glass (ContextMenu/ContextMenuGlass.x), so the panel would
 // open from the glass as a different material.
