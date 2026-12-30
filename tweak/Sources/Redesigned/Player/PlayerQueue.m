@@ -293,7 +293,7 @@ static const NSInteger kPlayed = -1;
     _list.prefetchingEnabled = NO;   // a row made ahead is not among the visible ones that a late cover or name is put in
     _list.delegate = self;
     _list.interactiveMovementDidBegin = ^{
-        if (weakSelf.window) SGRPlayerSetQueueControlsHidden(YES, YES);
+        if (weakSelf.window && SGEnabled(SGRKeyPlayerQueueDragHideControls)) SGRPlayerSetQueueControlsHidden(YES, YES);
     };
     _list.interactiveMovementDidEnd = ^{
         if (weakSelf.window) SGRPlayerSetQueueControlsHidden(NO, YES);
