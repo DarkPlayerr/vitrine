@@ -70,11 +70,11 @@ static UIAction *soundMenu(UIView *anchor) {
     __weak UIView *from = anchor;
     NSMutableArray<NSString *> *changed = [NSMutableArray array];
     BOOL showSpeed = !SGHidden(SGRKeyHidePlayerMenuSpeed), showPitch = !SGHidden(SGRKeyHidePlayerMenuPitch);
-    if (!showSpeed && !showPitch && SGHidden(@"spotifyglass.redesign.player.menu.hideReverb")) return nil;
+    if (!showSpeed && !showPitch) return nil;
     if (showSpeed && SGPlayerSpeedAllowed() && fabs(SGPlayerSpeed() - 1) >= 0.01) [changed addObject:speedText(SGPlayerSpeed())];
     if (showPitch && SGPlayerPitchAvailable() && !pitchFollowing() && SGPlayerPitch() != 0) [changed addObject:semitonesText(SGPlayerPitch())];
     if (SGPlayerReverb() > 0) [changed addObject:[NSString stringWithFormat:SGL(@"Reverb %.0f%%"), SGPlayerReverb()]];
-    NSString *title = showSpeed ? (showPitch ? @"Speed, Pitch & Reverb" : @"Speed & Reverb") : (showPitch ? @"Pitch & Reverb" : @"Reverb");
+    NSString *title = showSpeed ? (showPitch ? @"Speed, Pitch & Reverb" : @"Speed & Reverb") : @"Pitch & Reverb";
     UIAction *open = [UIAction actionWithTitle:SGL(title) image:symbol(@"slider.horizontal.3") identifier:SGRDropdownSpeedAction
                                        handler:^(UIAction *action) {
         UIViewController *panel = SGPlayerSpeedPitchPanelWithControls(showSpeed, showPitch);
@@ -710,6 +710,15 @@ static UIMenu *repeatMenu(void) {
 NSArray<UIMenuElement *> *SGRPlayerShortcuts(NSArray<UIMenuElement *> *rows) {
     NSMutableArray *pins = [NSMutableArray array];
     NSMutableSet *seen = [NSMutableSet set];
+    if (SGRShortcutOn(SGRPlaylistKey)) {
+        NSString *context = SGURIString(activePlayerState().contextURI);
+        if ([context hasPrefix:@"spotify:playlist:"] || ([context hasPrefix:@"spotify:user:"] && [context containsString:@":playlist:"])) {
+            [pins addObject:[UIAction actionWithTitle:SGL(@"Go to playlist") image:symbol(@"music.note.list") identifier:nil
+                handler:^(__unused UIAction *action) {
+                    dispatch_async(dispatch_get_main_queue(), ^{ SGOpenSpotifyURI([NSURL URLWithString:context]); });
+                }]];
+        }
+    }
     for (UIMenuElement *group in rows) {
         if (![group isKindOfClass:UIMenu.class] || !(((UIMenu *)group).options & UIMenuOptionsDisplayInline)) continue;
         for (UIMenuElement *item in ((UIMenu *)group).children) {
@@ -717,7 +726,7 @@ NSArray<UIMenuElement *> *SGRPlayerShortcuts(NSArray<UIMenuElement *> *rows) {
             NSString *title = item.title;
             if (!title.length) continue;
             NSString *key = SGRPinKey(title);
-            if ([seen containsObject:key] || !SGHidden(key)) continue;
+            if ([seen containsObject:key] || !SGRShortcutOn(key)) continue;
             [seen addObject:key];
             [pins addObject:item];
         }
@@ -729,14 +738,6 @@ static NSArray<UIMenuElement *> *playerItems(UIView *more) {
     NSMutableArray<UIMenuElement *> *items = [NSMutableArray array];
     UIAction *sound = soundMenu(more);
     if (sound) [items addObject:sound];
-    NSString *context = SGURIString(activePlayerState().contextURI);
-    if (SGHidden(@"spotifyglass.redesign.player.menu.playlist") &&
-        ([context hasPrefix:@"spotify:playlist:"] || ([context hasPrefix:@"spotify:user:"] && [context containsString:@":playlist:"]))) {
-        [items addObject:[UIAction actionWithTitle:SGL(@"Go to playlist") image:symbol(@"music.note.list") identifier:nil
-            handler:^(__unused UIAction *action) {
-                dispatch_async(dispatch_get_main_queue(), ^{ SGOpenSpotifyURI([NSURL URLWithString:context]); });
-            }]];
-    }
     UIAction *karaoke = karaokeItem(more);
     if (karaoke) [items addObject:karaoke];
     [items addObject:sleepTimerMenu()];

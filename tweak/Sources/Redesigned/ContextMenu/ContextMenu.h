@@ -6,10 +6,24 @@
 // Main-thread only.
 #import <UIKit/UIKit.h>
 
+#import "Core/SGPrefs.h"
+
 // Pinned actions reuse the sheet's actual handlers, state and submenus.
 #define SGRPinPrefix @"spotifyglass.redesign.player.menu.pin."
 static inline NSString *SGRPinKey(NSString *title) {
     return [SGRPinPrefix stringByAppendingString:title.lowercaseString];
+}
+#define SGRPlaylistKey @"spotifyglass.redesign.player.menu.playlist"
+static inline NSString *SGRGoTitle(NSString *number) {
+    if ([number isEqualToString:@"36"]) return @"Go to Album";
+    if ([number isEqualToString:@"38"]) return @"Go to Artist";
+    return nil;
+}
+
+// The former Show all option supplies the initial choice for ordinary rows until individually edited.
+static inline BOOL SGRShortcutOn(NSString *key) {
+    BOOL defaultPin = [key isEqualToString:SGRPinPrefix @"go to album"] || [key isEqualToString:SGRPinPrefix @"go to artist"];
+    return SGFlag(key, defaultPin || (![key isEqualToString:SGRPlaylistKey] && SGHidden(@"spotifyglass.redesign.player.menu.allRows")));
 }
 NSArray<UIMenuElement *> *SGRPlayerShortcuts(NSArray<UIMenuElement *> *rows);
 

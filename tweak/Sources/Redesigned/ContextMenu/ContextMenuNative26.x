@@ -799,19 +799,14 @@ static void openAnchorMenu(SGR26MenuAnchor *anchor, BOOL (^up)(void)) {
     if (quick) [children addObject:quick];
     UIMenu *go = [self goGroup];
     if (go) [children addObject:go];
+    NSArray *rows = _groups ? [self rowElements] : [self storedElements];
+    NSArray *pins = SGRPlayerShortcuts(rows);
+    if (pins.count) [children addObject:inlineGroup(pins)];
     NSArray<UIMenuElement *> *ours = [self ownItems];
     if (ours.count) [children addObject:[UIMenu menuWithTitle:@"" image:nil identifier:kOwnMenu options:UIMenuOptionsDisplayInline children:ours]];
-    BOOL all = SGHidden(@"spotifyglass.redesign.player.menu.allRows");
-    NSArray *rows = _groups ? [self rowElements] : [self storedElements];
-    if (all) {
-        [children addObjectsFromArray:rows.count ? rows : @[[self deferredRows]]];
-    } else {
-        NSArray *pins = SGRPlayerShortcuts(rows);
-        if (pins.count) [children addObject:inlineGroup(pins)];
-        UIMenu *more = [UIMenu menuWithTitle:SGL(@"More") image:[UIImage systemImageNamed:@"ellipsis.circle"]
-                                  identifier:kMoreMenu options:0 children:_groups ? rows : @[[self deferredRows]]];
-        [children addObject:inlineGroup(@[more])];
-    }
+    UIMenu *more = [UIMenu menuWithTitle:SGL(@"More") image:[UIImage systemImageNamed:@"ellipsis.circle"]
+                              identifier:kMoreMenu options:0 children:_groups ? rows : @[[self deferredRows]]];
+    [children addObject:inlineGroup(@[more])];
     return [UIMenu menuWithTitle:@"" image:nil identifier:kTopMenu options:0 children:children];
 }
 
@@ -1439,7 +1434,7 @@ static void rememberPage(NSString *kind) {
             if (![title isKindOfClass:NSString.class] || [self hidesPinnedSortRow:title identifier:row[@"identifier"]]) continue;
             NSString *identifier = [row[@"identifier"] isKindOfClass:NSString.class] ? row[@"identifier"] : nil;
             // Rows stored before the menu itself had them.
-            if (self.items && SGRMenuIsGoRow(identifier) && ![row[@"enabled"] isEqual:@NO]) continue;
+            if (self.items && SGRMenuGoPinned(identifier) && ![row[@"enabled"] isEqual:@NO]) continue;
             UIImage *image = SGRContextMenuStoredGlyph(title, row);
             UIAction *action = [UIAction actionWithTitle:title image:image identifier:nil handler:^(UIAction *picked) {
                 weakSelf.pick = ^{ [weakSelf fireTitle:title identifier:identifier]; };
@@ -1813,7 +1808,7 @@ static void putGroup(NSMutableArray<UIMenuElement *> *children, NSString *identi
                 [found addObject:item[2]];
             }
             // One that Spotify grays out leads nowhere, and stays under More as Spotify has it.
-            if (self.items && row.enabled && SGRMenuIsGoRow(row.identifier) && ![found containsObject:row.identifier]) {
+            if (self.items && row.enabled && SGRMenuGoPinned(row.identifier) && ![found containsObject:row.identifier]) {
                 row.quick = row.identifier;
                 [found addObject:row.identifier];
             }

@@ -879,13 +879,11 @@ static void raiseHost(UIWindow *window) {
     if (quick) [children addObject:quick];
     UIMenu *go = [self goGroup];
     if (go) [children addObject:go];
+    NSArray *pins = SGRPlayerShortcuts(rows);
+    if (pins.count) [children addObject:inlineGroup(pins)];
     NSArray<UIMenuElement *> *ours = [self ownItems];
     if (ours.count) [children addObject:inlineGroup(ours)];
-    if (SGHidden(@"spotifyglass.redesign.player.menu.allRows")) {
-        [children addObjectsFromArray:rows];
-    } else if (rows.count) {
-        NSArray *pins = SGRPlayerShortcuts(rows);
-        if (pins.count) [children addObject:inlineGroup(pins)];
+    if (rows.count) {
         UIMenu *more = [UIMenu menuWithTitle:SGL(@"More") image:[UIImage systemImageNamed:@"ellipsis.circle"]
                               identifier:kMoreMenu options:0 children:rows];
         [children addObject:inlineGroup(@[more])];
@@ -1733,7 +1731,7 @@ static void rememberPage(NSString *kind) {
             if ([self.kind isEqualToString:@"dj"] && [self usesDJPreviewRows] && SGRContextMenuIsPlayTitle(title)) continue;
             if ([self isMoreSortTitle:title identifier:row[@"identifier"]]) continue;
             // Rows stored before the menu itself had them.
-            if (self.items && SGRMenuIsGoRow(row[@"identifier"]) && ![row[@"enabled"] isEqual:@NO]) continue;
+            if (self.items && SGRMenuGoPinned(row[@"identifier"]) && ![row[@"enabled"] isEqual:@NO]) continue;
             UIImage *image = self.playlistSort ? nil : SGRContextMenuStoredGlyph(title, row);
             BOOL picker = [self isDJPreviewPage:title];
             NSString *rowID = [row[@"identifier"] isKindOfClass:NSString.class] ? row[@"identifier"] : nil;
@@ -2192,7 +2190,7 @@ static void rememberPage(NSString *kind) {
                 [found addObject:item[2]];
             }
             // One that Spotify grays out leads nowhere, and stays under More as Spotify has it.
-            if (self.items && row.enabled && SGRMenuIsGoRow(row.identifier) && ![found containsObject:row.identifier]) {
+            if (self.items && row.enabled && SGRMenuGoPinned(row.identifier) && ![found containsObject:row.identifier]) {
                 row.quick = row.identifier;
                 [found addObject:row.identifier];
             }

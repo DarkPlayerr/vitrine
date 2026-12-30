@@ -25,7 +25,7 @@
 //
 // Threading: main thread only.
 #import "Core/SGCore.h"
-#import "Redesigned/ContextMenu/ContextMenu.h"
+#import "PlayerMenuEditor.h"
 #import "Settings/SGModPage.h"
 #import "Settings/SGMotion.h"
 #import "Settings/SGPageStyle.h"
@@ -337,33 +337,6 @@ SGModRow *SGRLyricsHideRow(void) {
     return row;
 }
 
-static NSArray *shortcutRows(void) {
-    NSMutableArray *rows = [NSMutableArray arrayWithObjects:
-        SGOptionRow(@"Go to playlist", nil, @"spotifyglass.redesign.player.menu.playlist"),
-        SGOptionRow(@"Show all Spotify actions", nil, @"spotifyglass.redesign.player.menu.allRows"), nil];
-    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
-    NSMutableSet *seen = [NSMutableSet setWithObject:SGRPinKey(@"Go to playlist")];
-    for (NSString *kind in @[@"track", @"episode", @"dj"]) {
-        NSString *cache = [@"spotifyglass.redesign.player.menuRows." stringByAppendingString:kind];
-        for (NSArray *group in [defaults arrayForKey:cache]) {
-            for (NSDictionary *entry in group) {
-                NSString *title = entry[@"title"];
-                if (!title.length) continue;
-                NSString *key = SGRPinKey(title);
-                if ([seen containsObject:key]) continue;
-                [seen addObject:key];
-                [rows addObject:SGOptionRow(title, nil, key)];
-            }
-        }
-    }
-    // Keep unavailable actions removable after switching playback context.
-    for (NSString *key in defaults.dictionaryRepresentation) {
-        if ([key hasPrefix:SGRPinPrefix] && ![seen containsObject:key] && [defaults boolForKey:key])
-            [rows addObject:SGOptionRow([key substringFromIndex:SGRPinPrefix.length], nil, key)];
-    }
-    return rows;
-}
-
 UIViewController *SGRPlayerSettingsPage(NSArray *beforeControls, id onPlayer, NSArray *more) {
     SGModRow *lowData = SGOptionRow(@"Download in Low Data Mode", @"Up to about 7 MB a song", SGKeyMotionLowData);
     lowData.visible = ^BOOL { return SGRPlayerBackground() == SGRPlayerBackgroundAnimated; };
@@ -434,16 +407,10 @@ UIViewController *SGRPlayerSettingsPage(NSArray *beforeControls, id onPlayer, NS
                                       SGNeedsRestart(SGOptionRow(@"Spotify's icons", @"Lyrics, device, queue and the AI DJ's button", SGRKeyPlayerSpotifyIcons))],
                        @"Streaming quality shows nothing while Lossless files is on."),
         onPlayer,
-        SGSection(@"Hide in player menu", @[
-            SGHideRow(@"Speed", nil, SGRKeyHidePlayerMenuSpeed),
-            SGHideRow(@"Pitch", nil, SGRKeyHidePlayerMenuPitch),
-            SGHideRow(@"Reverb", @"When Speed and Pitch are hidden", @"spotifyglass.redesign.player.menu.hideReverb"),
-            SGHideRow(@"Customize Player", nil, SGRKeyHidePlayerMenuBackground),
-            SGHideRow(@"Lyrics timing", nil, SGRKeyHidePlayerMenuLyricsOffset),
-            SGHideRow(@"Lyrics Source", nil, SGRKeyHidePlayerMenuLyricsSource),
+        SGSection(@"Player menu", @[
+            SGPageRow(@"Controls", ^{ return SGRPlayerMenuEditor(NO); }),
+            SGPageRow(@"Shortcuts", ^{ return SGRPlayerMenuEditor(YES); }),
         ]),
-        SGNotedSection(@"Player menu shortcuts", shortcutRows(),
-            @"Open the player menu to refresh available actions. Shortcuts stay in More too. Go to playlist appears during playlist playback."),
     ]];
     [sections addObjectsFromArray:more];
     // The background applies at once (SGRPlayerMenuSetBackground).
