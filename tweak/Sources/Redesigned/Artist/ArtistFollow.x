@@ -210,7 +210,7 @@ static void subscribe(SGRFollowWatch *watch, id provider) {
     SGLog(@"redesign artist: follow subscribes for %@ on %@", uri.absoluteString, NSStringFromClass([provider class]));
     watch.token = [(id<SGRCollectionStateProvider>)provider subscribeCollectionStateForURL:uri completion:^(id state, NSError *error) {
         if (error || ![state respondsToSelector:@selector(rawValue)]) {
-            SGLog(@"redesign artist: follow state for %@ unreadable: %@ %@", uri.absoluteString, [state class], error);
+            SGLog(@"redesign artist: follow state for %@ unreadable: %@ %@", uri.absoluteString, [state class], SGErrorCode(error));
             return;
         }
         NSInteger raw = [(id<SGRCollectionState>)state rawValue];
@@ -223,6 +223,31 @@ static void subscribe(SGRFollowWatch *watch, id provider) {
             if (current.changed) current.changed();
         });
     }];
+}
+
+static SGRFollowWatch *watchOn(UIView *owner, NSURL *uri) {
+    SGRFollowWatch *watch = [SGRFollowWatch new];
+    watch.uri = uri;
+    watch.following = -1;
+    objc_setAssociatedObject(owner, &kWatchKey, watch, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return watch;
+}
+
+// Subscribes on the first call that finds a provider; NO until the answer is in.
+static BOOL readWatch(SGRFollowWatch *watch, BOOL *following, void (^changed)(void)) {
+    watch.changed = changed;
+    id provider = watch.subscribed ? nil : currentProvider();
+    if (provider) subscribe(watch, provider);
+    if (watch.following < 0) return NO;
+    if (following) *following = watch.following == 1;
+    return YES;
+}
+
+BOOL SGRFollowingArtist(UIView *owner, NSURL *artist, BOOL *following, void (^changed)(void)) {
+    if (!owner || !artist) return NO;
+    SGRFollowWatch *watch = objc_getAssociatedObject(owner, &kWatchKey);
+    if (![watch.uri isEqual:artist]) watch = watchOn(owner, artist);
+    return readWatch(watch, following, changed);
 }
 
 BOOL SGRArtistFollowing(UIView *page, NSString *moreIdentifier, BOOL *following, void (^changed)(void)) {
@@ -238,21 +263,13 @@ BOOL SGRArtistFollowing(UIView *page, NSString *moreIdentifier, BOOL *following,
             }
             return NO;
         }
-        watch = [SGRFollowWatch new];
-        watch.uri = uri;
-        watch.following = -1;
-        objc_setAssociatedObject(page, &kWatchKey, watch, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        watch = watchOn(page, uri);
     }
-    watch.changed = changed;
-    id provider = watch.subscribed ? nil : currentProvider();
-    if (provider) subscribe(watch, provider);
-    if (watch.following < 0) return NO;
-    if (following) *following = watch.following == 1;
-    return YES;
+    return readWatch(watch, following, changed);
 }
 
 %ctor {
     if (!SGRedesignedUI()) return;
-    %init;
+    %init(_TtC23Collection_PlatformImpl27CollectionPlatformMigration = SGFindClass(@"_TtC23Collection_PlatformImpl27CollectionPlatformMigration"));   // not in 9.2
     SGRequireClasses(@[@"SPTCollectionPlatformState", @"_TtC23Collection_PlatformImpl35CollectionPlatformStateProviderImpl"]);
 }
