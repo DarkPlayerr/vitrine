@@ -163,9 +163,8 @@ On iOS 18.6, `legacyprogress` selects the Legacy now-playing geometry in the har
 full implementation of the Legacy tab bar (the latter is stubbed here).
 
 The geometry report in the harness temporary directory gives the glass pane, drawing frame,
-bottom clearance, center offset, width, clipping and minimize state. The compact line must sit
-2 pt inside the pane (1 pt on the larger card), centered and within its curved rim, without
-clipping. In `progress-cycle named shortslot split` the real source also minimizes and expands,
+bottom clearance, center offset, width, clipping and minimize state. The line must sit flush with the lower edge of the pane, centered and within its curved rim,
+without clipping. Both ends are inset past the rounded-corner tangent by one physical pixel. In `progress-cycle named shortslot split` the real source also minimizes and expands,
 hides the line (both original transform and clip state must be restored), and shows it again.
 This tests the source's layout over a synthetic native view hierarchy, not a commercial host
 application or actual media playback.

@@ -100,8 +100,6 @@ static const CGFloat kCompactArtShiftX = 2.0;          // 14 pt leading inset in
 static const CGFloat kNonCompactSquareArtScale = 0.85; // 40 pt -> 34 pt inside the 56 pt non-compact capsule
 static const CGFloat kNonCompactSquareArtShiftX = 3.0; // 14 pt leading inset inside the 56 pt capsule
 static const CGFloat kSquareArtCornerRadius = 6.5;     // visual continuous corner radius for rounded-square artwork
-// The progress stroke stands inside the lower rim of the actual glass capsule. Its inset follows the radius.
-static const CGFloat kProgressLift = 2;
 // The strip's pane is this much smaller than the strip at each end, so a gap parts it from the card's glass.
 static const CGFloat kStripInset = 4;
 static NSString *const kUnitId = @"Components.UI.PageInformationUnitNowPlayingBar";
@@ -512,9 +510,9 @@ static UIView *durationDrawing(UIView *duration) {
 @property(nonatomic, strong) CADisplayLink *link;
 @property(nonatomic) CGRect lastPane, lastTrackBounds;
 @property(nonatomic) CGPoint lastTrackCenter;
-@property(nonatomic) CGFloat radius, clearance;
+@property(nonatomic) CGFloat radius;
 @property(nonatomic) CFTimeInterval until;
-- (void)follow:(UIView *)owner track:(UIView *)track glass:(UIView *)glass radius:(CGFloat)radius compact:(BOOL)compact;
+- (void)follow:(UIView *)owner track:(UIView *)track glass:(UIView *)glass radius:(CGFloat)radius;
 - (void)restore;
 @end
 
@@ -550,11 +548,14 @@ static UIView *durationDrawing(UIView *duration) {
     if (!isfinite(CGRectGetMidX(pane)) || !isfinite(CGRectGetMidY(pane)) ||
         !isfinite(nativeWidth) || !isfinite(stroke) || !isfinite(height) || !isfinite(width) ||
         nativeWidth <= 0 || stroke <= 0 || height < 20 || width < 40) return NO;
-    CGFloat clearance = self.clearance;
     CGFloat radius = SGRTabRoundedRadius(width, height, self.radius);
-    CGFloat inset = MAX(8, ceil(SGRTabProgressInset(radius, clearance)));
+    CGFloat scale = MAX(1, glass.traitCollection.displayScale);
+    // The stroke's lower edge is the pane's lower edge, not its centerline. Keep both ends inside
+    // the flat segment of the capsule, one physical pixel beyond its rounded-corner tangent so
+    // the antialiased rim is not overpainted. Do not round Y away from the actual presentation edge.
+    CGFloat inset = MAX(8, ceil(radius * scale + 1) / scale);
     inset = MIN(inset, (width - 1) / 2);
-    CGRect target = CGRectMake(CGRectGetMinX(pane) + inset, CGRectGetMaxY(pane) - clearance - stroke,
+    CGRect target = CGRectMake(CGRectGetMinX(pane) + inset, CGRectGetMaxY(pane) - stroke,
                                MAX(1, width - 2 * inset), stroke);
     // A named slot may be only a few points tall and may clip its old bottom edge. Permit the
     // drawing to leave that slot when necessary, without changing clipping of the card, tab bar,
@@ -584,20 +585,19 @@ static UIView *durationDrawing(UIView *duration) {
     if (![self placePresentation:!done] || done) [self stop];
 }
 
-- (void)follow:(UIView *)owner track:(UIView *)track glass:(UIView *)glass radius:(CGFloat)radius compact:(BOOL)compact {
+- (void)follow:(UIView *)owner track:(UIView *)track glass:(UIView *)glass radius:(CGFloat)radius {
     if (!owner.window || owner.window != glass.window || !track.superview) { [self restore]; return; }
     CGRect pane = [track.superview convertRect:glass.bounds fromView:glass];
-    CGFloat clearance = compact ? kProgressLift : 1.0;
     BOOL first = self.owner != owner || self.track != track || self.glass != glass;
     BOOL changed = first || !CGRectEqualToRect(pane, self.lastPane) || !CGRectEqualToRect(track.bounds, self.lastTrackBounds) ||
-        !CGPointEqualToPoint(track.center, self.lastTrackCenter) || self.radius != radius || self.clearance != clearance;
+        !CGPointEqualToPoint(track.center, self.lastTrackCenter) || self.radius != radius;
     if (first) {
         [self restore];
         self.originalTransform = track.transform;
     }
     self.owner = owner; self.glass = glass; self.track = track;
     self.lastPane = pane; self.lastTrackBounds = track.bounds; self.lastTrackCenter = track.center;
-    self.radius = radius; self.clearance = clearance;
+    self.radius = radius;
     if (first || SGRReduceMotion()) {
         [self stop];
         [self placePresentation:NO];
@@ -616,17 +616,17 @@ static UIView *durationDrawing(UIView *duration) {
 }
 @end
 
-static void alignDurationProgress(UIView *owner, UIView *track, UIView *glass, CGFloat radius, BOOL compact) {
+static void alignDurationProgress(UIView *owner, UIView *track, UIView *glass, CGFloat radius) {
     static SGRDurationFollower *follower;
     if (!owner || !track || !glass) {
         [follower restore];
         return;
     }
     if (!follower) follower = [SGRDurationFollower new];
-    [follower follow:owner track:track glass:glass radius:radius compact:compact];
+    [follower follow:owner track:track glass:glass radius:radius];
 }
 
-static void styleDuration(UIView *bar, UIView *card, UIView *glass, CGFloat radius, BOOL compact) {
+static void styleDuration(UIView *bar, UIView *card, UIView *glass, CGFloat radius) {
     static char kDurationKey;
     UIView *duration = SGFindRemembered(bar, &kDurationKey, ^BOOL(UIView *view) {
         return [view.accessibilityIdentifier isEqualToString:@"now-playing-bar-duration"];
@@ -636,7 +636,7 @@ static void styleDuration(UIView *bar, UIView *card, UIView *glass, CGFloat radi
     if (duration) sg_progress = nil;
     BOOL shown = SGRIsBarProgressEnabled();
     syncProgressVisibility(owner, shown);
-    alignDurationProgress(shown ? owner : nil, drawing, glass, radius, compact);
+    alignDurationProgress(shown ? owner : nil, drawing, glass, radius);
 }
 
 // The strip's own pane, a strip high less the gaps, on the card's side the strip is on. It is the card's glass,
@@ -1855,7 +1855,7 @@ static void styleNowPlayingBar(UIViewController *container) {
         UIVisualEffectView *pane = objc_getAssociatedObject(container.view, &kGlassKey);
         if (pane) SGStopBehind(pane);
         [pane removeFromSuperview];
-        alignDurationProgress(nil, nil, nil, 0, NO);
+        alignDurationProgress(nil, nil, nil, 0);
         return;
     }
     sg_stylingBar = YES;
@@ -1935,7 +1935,7 @@ static void styleNowPlayingBar(UIViewController *container) {
     }
     CGRect frame = trackFrame(bar, card, strip, stripFrame, container.view, &stripAbove);
     if (CGRectIsNull(frame)) {
-        alignDurationProgress(nil, nil, nil, 0, NO);
+        alignDurationProgress(nil, nil, nil, 0);
         sg_stylingBar = NO;
         return;
     }
@@ -1973,7 +1973,7 @@ static void styleNowPlayingBar(UIViewController *container) {
     measureText();
     SGRTintBarGlass(glass);
     SGShapeGlass(glass, radius, compactGlass);
-    styleDuration(bar, card, glass, radius, compact || compactGlass);
+    styleDuration(bar, card, glass, radius);
     if (SGRLegacyTabBarOn()) glass.layer.cornerCurve = compactGlass || SGUseLegacyGlass() ? kCACornerCurveCircular : kCACornerCurveContinuous;
     // Dimmed as the tab bar's glass is, so the card's text and buttons stand out over a bright page (below iOS 26).
     BOOL legacyCapsule = SGRLegacyTabBarOn() && SGUseLegacyGlass();
@@ -2098,8 +2098,7 @@ static UIView *wideHit(UIView *view, CGPoint point, UIEvent *event) {
         UIView *glass = sg_cardGlass;
         if (glass.window) {
             CGFloat radius = SGRLookNow().square ? 2 : MIN(kCardRadius, glass.bounds.size.height / 2);
-            alignDurationProgress(shown ? duration : nil, durationDrawing(duration), glass, radius,
-                                  SGRIsEffectiveCompact() || (SGRLegacyTabBarOn() && sg_inline != nil));
+            alignDurationProgress(shown ? duration : nil, durationDrawing(duration), glass, radius);
         }
     }
 }
