@@ -394,7 +394,11 @@ UIViewController *SGRPlayerSettingsPage(NSArray *beforeControls, id onPlayer, NS
         SGNotedSection(@"Adjust background", fluid, @"Brightness above 100% can make white text harder to read. A paused song holds the "
                                    @"background still. Animated and Visualizer use these where they show Fluid."),
         SGSection(nil, @[SGRPlayerStyleRow(), SGSwitchRow(@"Landscape player", @"Turn the phone with the player open", SGRKeyLyricsLandscape)]),
-        SGSection(nil, cover), nil];
+        SGSection(nil, cover),
+        SGSection(@"Player menu", @[
+            SGPageRow(@"Controls", ^{ return SGRPlayerMenuEditor(NO); }),
+            SGPageRow(@"Shortcuts", ^{ return SGRPlayerMenuEditor(YES); }),
+        ]), nil];
     [sections addObjectsFromArray:beforeControls];
     [sections addObjectsFromArray:@[
         SGNotedSection(@"Controls", @[choruses,
@@ -407,10 +411,6 @@ UIViewController *SGRPlayerSettingsPage(NSArray *beforeControls, id onPlayer, NS
                                       SGNeedsRestart(SGOptionRow(@"Spotify's icons", @"Lyrics, device, queue and the AI DJ's button", SGRKeyPlayerSpotifyIcons))],
                        @"Streaming quality shows nothing while Lossless files is on."),
         onPlayer,
-        SGSection(@"Player menu", @[
-            SGPageRow(@"Controls", ^{ return SGRPlayerMenuEditor(NO); }),
-            SGPageRow(@"Shortcuts", ^{ return SGRPlayerMenuEditor(YES); }),
-        ]),
     ]];
     [sections addObjectsFromArray:more];
     // The background applies at once (SGRPlayerMenuSetBackground).
