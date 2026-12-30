@@ -714,6 +714,10 @@ static void openAnchorMenu(SGR26MenuAnchor *anchor, BOOL (^up)(void)) {
     BOOL inlineRows = NO;
     NSArray<UIMenuElement *> *ours = self.items(&inlineRows);
     if (ours.count) [children addObject:inlineGroup(ours)];
+    if (!inlineRows) {
+        NSArray *pins = SGRPlayerShortcuts(rows);
+        if (pins.count) [children addObject:inlineGroup(pins)];
+    }
     if (inlineRows) {
         [children addObjectsFromArray:rows];
     } else {
@@ -725,6 +729,11 @@ static void openAnchorMenu(SGR26MenuAnchor *anchor, BOOL (^up)(void)) {
 }
 
 - (UIMenu *)menu {
+    // Put cached shortcuts on the first frame. refreshMore replaces them with live rows.
+    if (self.items) {
+        NSArray *ready = _groups ? [self rowElements] : [self storedElements];
+        if (_groups || SGRPlayerShortcuts(ready).count) return [self playerMenuWithRows:ready];
+    }
     NSArray<UIMenuElement *> *rows = @[[self deferredRows]];
     return self.items ? [self playerMenuWithRows:rows] : [UIMenu menuWithTitle:@"" image:nil identifier:kTopMenu options:0 children:rows];
 }

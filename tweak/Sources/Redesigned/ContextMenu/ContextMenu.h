@@ -6,6 +6,11 @@
 // Main-thread only.
 #import <UIKit/UIKit.h>
 
+// Pinned actions reuse the sheet's actual handlers, state and submenus.
+#define SGRPinPrefix @"spotifyglass.redesign.player.menu.pin."
+NSString *SGRPinKey(NSString *title);
+NSArray<UIMenuElement *> *SGRPlayerShortcuts(NSArray<UIMenuElement *> *rows);
+
 // Player items built for each presentation. Set inlineRows to put Spotify's actions on the same level.
 typedef NSArray<UIMenuElement *> *(^SGRMenuItems)(BOOL *inlineRows);
 // What the sheet the ⋯ opens now is for ("track", "episode"...). The menu remembers which quick items the last

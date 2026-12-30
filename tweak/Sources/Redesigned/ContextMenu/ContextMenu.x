@@ -823,6 +823,10 @@ static void raiseHost(UIWindow *window) {
     BOOL inlineRows = NO;
     NSArray<UIMenuElement *> *ours = self.items(&inlineRows);
     if (ours.count) [children addObject:inlineGroup(ours)];
+    if (!inlineRows) {
+        NSArray *pins = SGRPlayerShortcuts(rows);
+        if (pins.count) [children addObject:inlineGroup(pins)];
+    }
     if (inlineRows) {
         [children addObjectsFromArray:rows];
     } else if (rows.count) {

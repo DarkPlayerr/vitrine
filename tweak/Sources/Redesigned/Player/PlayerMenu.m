@@ -21,6 +21,7 @@
 #import "Shared/Pixie/PixieDownloads.h"
 #import "Settings/SGPageStyle.h"
 #import "Player.h"
+#import "Shared/Navigation/Links.h"
 
 static __weak UIView *sg_moreButton;   // the ⋯ the panels come from
 
@@ -433,12 +434,43 @@ static UIMenu *playerBackgroundMenu(void) {
     return menu;
 }
 
+NSString *SGRPinKey(NSString *title) {
+    return [SGRPinPrefix stringByAppendingString:title.lowercaseString];
+}
+
+NSArray<UIMenuElement *> *SGRPlayerShortcuts(NSArray<UIMenuElement *> *rows) {
+    NSMutableArray *pins = [NSMutableArray array];
+    NSMutableSet *seen = [NSMutableSet set];
+    for (UIMenuElement *group in rows) {
+        if (![group isKindOfClass:UIMenu.class] || !(((UIMenu *)group).options & UIMenuOptionsDisplayInline)) continue;
+        for (UIMenuElement *item in ((UIMenu *)group).children) {
+            if (![item isKindOfClass:UIAction.class] && ![item isKindOfClass:UIMenu.class]) continue;
+            NSString *title = item.title;
+            if (!title.length) continue;
+            NSString *key = SGRPinKey(title);
+            if ([seen containsObject:key] || !SGHidden(key)) continue;
+            [seen addObject:key];
+            [pins addObject:item];
+        }
+    }
+    return pins;
+}
+
 static NSArray<UIMenuElement *> *playerItems(BOOL *inlineRows) {
     BOOL showSpeed = !SGHidden(SGRKeyHidePlayerMenuSpeed), showPitch = !SGHidden(SGRKeyHidePlayerMenuPitch);
     BOOL showBackground = !SGHidden(SGRKeyHidePlayerMenuBackground);
     BOOL showSource = !SGHidden(SGRKeyHidePlayerMenuLyricsSource), showOffset = !SGHidden(SGRKeyHidePlayerMenuLyricsOffset);
-    *inlineRows = !showSpeed && !showPitch && !showBackground && !showSource && !showOffset;
+    *inlineRows = SGHidden(@"spotifyglass.redesign.player.menu.allRows");
     NSMutableArray<UIMenuElement *> *items = [NSMutableArray arrayWithObject:soundMenu(showSpeed, showPitch)];
+    if (!showSpeed && !showPitch && SGHidden(@"spotifyglass.redesign.player.menu.hideReverb")) [items removeAllObjects];
+    NSString *context = SGURIString(SGPlayerState().contextURI);
+    if (SGHidden(@"spotifyglass.redesign.player.menu.playlist") &&
+        ([context hasPrefix:@"spotify:playlist:"] || ([context hasPrefix:@"spotify:user:"] && [context containsString:@":playlist:"]))) {
+        [items addObject:[UIAction actionWithTitle:SGL(@"Go to playlist") image:symbol(@"music.note.list") identifier:nil
+            handler:^(__unused UIAction *action) {
+                dispatch_async(dispatch_get_main_queue(), ^{ SGOpenSpotifyURI([NSURL URLWithString:context]); });
+            }]];
+    }
     if (showBackground) [items addObject:playerBackgroundMenu()];
     UIAction *lyrics = showSource ? lyricsSourceItem(sg_moreButton) : nil;
     if (lyrics) [items addObject:lyrics];
