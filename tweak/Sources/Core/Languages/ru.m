@@ -886,6 +886,7 @@ const char *const SGLanguage_ru[] = {
     "Play or pause", "Воспроизведение / пауза",
     "Playback progress line along the bottom edge", "Полоса прогресса вдоль нижнего края",
     "Player", "Плеер",
+    "When available", "Когда доступны",
     "Player menu", "Меню плеера",
     "Go to playlist", "Перейти к плейлисту",
     "Speed & Reverb", "Скорость и реверберация",

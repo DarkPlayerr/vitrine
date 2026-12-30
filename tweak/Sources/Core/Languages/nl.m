@@ -885,6 +885,7 @@ const char *const SGLanguage_nl[] = {
     "Play or pause", "Afspelen of pauzeren",
     "Playback progress line along the bottom edge", "Voortgangslijn langs de onderrand",
     "Player", "Speler",
+    "When available", "Indien beschikbaar",
     "Player menu", "Spelermenu",
     "Go to playlist", "Naar afspeellijst",
     "Speed & Reverb", "Snelheid en galm",

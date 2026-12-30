@@ -885,6 +885,7 @@ const char *const SGLanguage_vi[] = {
     "Play or pause", "Phát hoặc tạm dừng",
     "Playback progress line along the bottom edge", "Thanh tiến trình phát dọc theo mép dưới",
     "Player", "Trình phát",
+    "When available", "Khi có sẵn",
     "Player menu", "Menu trình phát",
     "Go to playlist", "Đến danh sách phát",
     "Speed & Reverb", "Tốc độ và âm vang",

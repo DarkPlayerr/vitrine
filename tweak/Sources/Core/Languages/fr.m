@@ -885,6 +885,7 @@ const char *const SGLanguage_fr[] = {
     "Play or pause", "Lecture ou pause",
     "Playback progress line along the bottom edge", "Ligne de progression le long du bord inférieur",
     "Player", "Lecteur",
+    "When available", "Si disponible",
     "Player menu", "Menu du lecteur",
     "Go to playlist", "Accéder à la playlist",
     "Speed & Reverb", "Vitesse et réverbération",

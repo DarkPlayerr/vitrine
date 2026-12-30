@@ -12,6 +12,7 @@
 //                             launch) and Spotify takes the change for what plays: Shuffle on and off, Repeat's three
 //                             states in a submenu
 //     Customize Player        the player's look in a sheet under the cover (PlayerCustomize.m)
+//     Lyrics Line             Spotify's in-player lyrics switch, returned to More when hidden here
 //     Lyrics Source           a song's lyrics from another source than the one the order chose (issue #67), in a
 //                             popover from the ⋯ that asks every source and lists each as it answers
 //     Lyrics Timing           this song's lyrics earlier or later than the Lyrics page's Delay has them, in steps
@@ -738,27 +739,27 @@ static NSArray<UIMenuElement *> *playerItems(UIView *more) {
     NSMutableArray<UIMenuElement *> *items = [NSMutableArray array];
     UIAction *sound = soundMenu(more);
     if (sound) [items addObject:sound];
-    UIAction *karaoke = karaokeItem(more);
+    UIAction *karaoke = SGHidden(SGRKeyHidePlayerMenuKaraoke) ? nil : karaokeItem(more);
     if (karaoke) [items addObject:karaoke];
-    [items addObject:sleepTimerMenu()];
-    UIAction *shuffle = shuffleItem();
+    if (!SGHidden(SGRKeyHidePlayerMenuSleepTimer)) [items addObject:sleepTimerMenu()];
+    UIAction *shuffle = SGHidden(SGRKeyHidePlayerMenuShuffle) ? nil : shuffleItem();
     if (shuffle) [items addObject:shuffle];
-    UIMenu *repeat = repeatMenu();
+    UIMenu *repeat = SGHidden(SGRKeyHidePlayerMenuRepeat) ? nil : repeatMenu();
     if (repeat) [items addObject:repeat];
     if (!SGHidden(SGRKeyHidePlayerMenuBackground)) [items addObject:SGRPlayerCustomizeItem(more)];
-    UIAction *line = lyricsSwitchItem();
+    UIAction *line = SGHidden(SGRKeyHidePlayerMenuLyricsLine) ? nil : lyricsSwitchItem();
     if (line) [items addObject:line];
     UIAction *lyrics = SGHidden(SGRKeyHidePlayerMenuLyricsSource) ? nil : lyricsSourceItem(more);
     if (lyrics) [items addObject:lyrics];
     UIMenu *timing = SGHidden(SGRKeyHidePlayerMenuLyricsOffset) ? nil : lyricsTimingItem(more, nil);
     if (timing) [items addObject:timing];
-    UIAction *pip = SGLyricsPiPAction();
+    UIAction *pip = SGHidden(SGRKeyHidePlayerMenuLyricsPiP) ? nil : SGLyricsPiPAction();
     if (pip) [items addObject:pip];
-    UIMenuElement *download = downloadItem();
+    UIMenuElement *download = SGHidden(SGRKeyHidePlayerMenuDownload) ? nil : downloadItem();
     if (download) [items addObject:download];
-    UIAction *device = SGRPlayerSkinDeviceItem();
+    UIAction *device = SGHidden(SGRKeyHidePlayerMenuDevices) ? nil : SGRPlayerSkinDeviceItem();
     if (device) [items addObject:device];
-    if (SGSponsorBlockContributeAvailable()) {
+    if (!SGHidden(SGRKeyHidePlayerMenuSponsorBlock) && SGSponsorBlockContributeAvailable()) {
         [items addObject:[UIAction actionWithTitle:@"SponsorBlock" image:symbol(@"shield.lefthalf.filled") identifier:nil
                                            handler:^(__unused UIAction *action) { SGSponsorBlockShowContribute(); }]];
     }
@@ -807,7 +808,7 @@ static void watch(UIView *button, UIAction *(^extra)(void), SGRMenuKind kind) {
     __weak UIView *more = button;
     SGRSystemMenuWatch(button, ^NSArray<UIMenuElement *> *{
         NSArray<UIMenuElement *> *items = playerItems(more);
-        return extra ? [@[extra()] arrayByAddingObjectsFromArray:items] : items;
+        return extra && !SGHidden(SGRKeyHidePlayerMenuExitFullScreen) ? [@[extra()] arrayByAddingObjectsFromArray:items] : items;
     }, kind);
 }
 

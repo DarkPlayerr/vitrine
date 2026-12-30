@@ -885,6 +885,7 @@ const char *const SGLanguage_ja[] = {
     "Play or pause", "再生／一時停止",
     "Playback progress line along the bottom edge", "下端に沿った再生進行ライン",
     "Player", "プレーヤー",
+    "When available", "利用可能なとき",
     "Player menu", "プレーヤーメニュー",
     "Go to playlist", "プレイリストに移動",
     "Speed & Reverb", "速度とリバーブ",

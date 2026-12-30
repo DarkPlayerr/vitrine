@@ -885,6 +885,7 @@ const char *const SGLanguage_zh_Hans[] = {
     "Play or pause", "播放或暂停",
     "Playback progress line along the bottom edge", "沿底部边缘显示的播放进度条",
     "Player", "播放器",
+    "When available", "可用时显示",
     "Player menu", "播放器菜单",
     "Go to playlist", "前往歌单",
     "Speed & Reverb", "速度与混响",

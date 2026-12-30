@@ -25,15 +25,36 @@ static NSArray<SGRMenuChoice *> *controls(void) {
     return @[
         choice(SGRKeyHidePlayerMenuSpeed, SGL(@"Speed"), [UIImage systemImageNamed:@"speedometer"]),
         choice(SGRKeyHidePlayerMenuPitch, SGL(@"Pitch"), [UIImage systemImageNamed:@"tuningfork"]),
+        choice(SGRKeyHidePlayerMenuSleepTimer, SGL(@"Sleep Timer"), [UIImage systemImageNamed:@"moon.zzz"]),
         choice(SGRKeyHidePlayerMenuBackground, SGL(@"Customize Player"), [UIImage systemImageNamed:@"paintbrush"]),
+        choice(SGRKeyHidePlayerMenuLyricsLine, SGL(@"Lyrics Line"), [UIImage systemImageNamed:@"captions.bubble"]),
         choice(SGRKeyHidePlayerMenuLyricsSource, SGL(@"Lyrics Source"), [UIImage systemImageNamed:@"quote.bubble"]),
         choice(SGRKeyHidePlayerMenuLyricsOffset, SGL(@"Lyrics Timing"), [UIImage systemImageNamed:@"clock"]),
+    ];
+}
+
+// Offered only for certain tracks, player styles or playback modes.
+static NSArray<SGRMenuChoice *> *conditionalControls(void) {
+    return @[
+        choice(SGRKeyHidePlayerMenuKaraoke, SGL(@"Karaoke"), [UIImage systemImageNamed:@"mic"]),
+        choice(SGRKeyHidePlayerMenuShuffle, SGL(@"Shuffle"), [UIImage systemImageNamed:@"shuffle"]),
+        choice(SGRKeyHidePlayerMenuRepeat, SGL(@"Repeat"), [UIImage systemImageNamed:@"repeat"]),
+        choice(SGRKeyHidePlayerMenuLyricsPiP, SGL(@"Lyrics in Picture in Picture"), [UIImage systemImageNamed:@"pip.enter"]),
+        choice(SGRKeyHidePlayerMenuDownload, SGL(@"Download"), [UIImage systemImageNamed:@"arrow.down.circle"]),
+        choice(SGRKeyHidePlayerMenuDevices, SGL(@"Devices"), [UIImage systemImageNamed:@"hifispeaker"]),
+        choice(SGRKeyHidePlayerMenuSponsorBlock, SGL(@"SponsorBlock"), [UIImage systemImageNamed:@"shield.lefthalf.filled"]),
+        choice(SGRKeyHidePlayerMenuExitFullScreen, SGL(@"Exit Full Screen"), [UIImage systemImageNamed:@"arrow.down.right.and.arrow.up.left"]),
     ];
 }
 
 static NSArray<SGRMenuChoice *> *shortcuts(void) {
     NSMutableArray *items = [NSMutableArray array];
     NSMutableSet *seen = [NSMutableSet set];
+    for (NSArray<NSString *> *quick in SGRMenuQuickItems()) {
+        NSString *key = SGRPinKey(quick[2]);
+        [items addObject:choice(key, quick[0], [UIImage systemImageNamed:quick[1]])];
+        [seen addObject:key];
+    }
     for (NSString *number in @[@"36", @"38"]) {
         NSString *title = SGRGoTitle(number), *key = SGRPinKey(title);
         [items addObject:choice(key, SGL(title), [UIImage systemImageNamed:[number isEqualToString:@"36"] ? @"square.stack" : @"music.mic"])];
@@ -47,7 +68,7 @@ static NSArray<SGRMenuChoice *> *shortcuts(void) {
         for (NSArray *group in [defaults arrayForKey:cache]) {
             if (![group isKindOfClass:NSArray.class]) continue;
             for (NSDictionary *row in group) {
-                if (![row isKindOfClass:NSDictionary.class] || SGRGoTitle(row[@"identifier"])) continue;
+                if (![row isKindOfClass:NSDictionary.class] || SGRGoTitle(row[@"identifier"]) || SGRQuickName(row[@"identifier"])) continue;
                 NSString *title = row[@"title"];
                 if (![title isKindOfClass:NSString.class] || !title.length) continue;
                 NSString *key = SGRPinKey(title);
@@ -70,7 +91,7 @@ static NSArray<SGRMenuChoice *> *shortcuts(void) {
 
 @implementation SGRMenuEditorPage {
     BOOL _shortcuts;
-    NSArray<SGRMenuChoice *> *_choices;
+    NSArray<SGRMenuChoice *> *_choices, *_conditional;
     NSArray<NSArray<SGRMenuChoice *> *> *_sections;
     UIView *_header, *_glass;
     UIScrollView *_preview;
@@ -88,6 +109,7 @@ static NSArray<SGRMenuChoice *> *shortcuts(void) {
 - (void)viewDidLoad {
     [super viewDidLoad];
     _choices = _shortcuts ? shortcuts() : controls();
+    _conditional = _shortcuts ? @[] : conditionalControls();
     _header = [UIView new];
     _header.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     _header.accessibilityElementsHidden = YES;
@@ -110,7 +132,11 @@ static NSArray<SGRMenuChoice *> *shortcuts(void) {
         BOOL on = _shortcuts ? SGRShortcutOn(item.key) : !SGHidden(item.key);
         [(on ? active : available) addObject:item];
     }
-    _sections = @[active, available];
+    NSMutableArray *conditional = [NSMutableArray array];
+    for (SGRMenuChoice *item in _conditional) {
+        [(SGHidden(item.key) ? available : conditional) addObject:item];
+    }
+    _sections = @[active, available, conditional];
     NSMutableArray *rows = [active mutableCopy];
     if (!_shortcuts) {
         BOOL speed = !SGHidden(SGRKeyHidePlayerMenuSpeed), pitch = !SGHidden(SGRKeyHidePlayerMenuPitch);
@@ -121,9 +147,37 @@ static NSArray<SGRMenuChoice *> *shortcuts(void) {
             ]];
         }
     }
+    // Keep playback-dependent choices separate from the always-visible part of the preview.
+    SGRMenuChoice *headingRow = nil;
+    if (conditional.count) {
+        headingRow = choice(nil, SGL(@"When available"), nil);
+        [rows addObject:headingRow];
+        [rows addObjectsFromArray:conditional];
+    }
     [rows addObject:choice(nil, SGL(@"More"), [UIImage systemImageNamed:@"ellipsis.circle"])];
     for (UIView *view in _lines.arrangedSubviews) [view removeFromSuperview];
+    if (_shortcuts) {
+        UIStackView *tiles = [UIStackView new];
+        tiles.distribution = UIStackViewDistributionFillEqually;
+        for (NSArray<NSString *> *quick in SGRMenuQuickItems()) {
+            if (!SGRShortcutOn(SGRPinKey(quick[2]))) continue;
+            UIImageView *icon = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:quick[1]]];
+            icon.tintColor = UIColor.whiteColor;
+            icon.contentMode = UIViewContentModeCenter;
+            [tiles addArrangedSubview:icon];
+            [rows removeObjectAtIndex:0];
+        }
+        if (tiles.arrangedSubviews.count) [_lines addArrangedSubview:tiles];
+    }
     for (SGRMenuChoice *item in rows) {
+        if (item == headingRow) {
+            UILabel *heading = [UILabel new];
+            heading.font = SGSubtitleFont();
+            heading.textColor = SGGrey();
+            heading.text = item.title;
+            [_lines addArrangedSubview:heading];
+            continue;
+        }
         UIImageView *icon = [[UIImageView alloc] initWithImage:[item.image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]];
         icon.tintColor = UIColor.whiteColor;
         icon.contentMode = UIViewContentModeScaleAspectFit;
@@ -145,14 +199,14 @@ static NSArray<SGRMenuChoice *> *shortcuts(void) {
         }
         [_lines addArrangedSubview:line];
     }
-    _previewHeight = 36 * rows.count;
+    _previewHeight = 36 * _lines.arrangedSubviews.count;
     [self fitPreview];
     [self.tableView reloadData];
 }
 
 - (void)fitPreview {
     CGFloat width = self.tableView.bounds.size.width;
-    CGFloat card = MIN(264, MAX(0, width - 48)), height = MIN(_previewHeight, 180);
+    CGFloat card = MIN(264, MAX(0, width - 48)), height = MIN(_previewHeight, _shortcuts ? 180 : 216);
     CGRect frame = CGRectMake(0, 0, width, height + 32);
     // UITableView resizes its header before the first layout. Its children still need their own frames.
     CGRect pane = CGRectMake(floor((width - card) / 2), 16, card, height + 12);
@@ -182,10 +236,11 @@ static NSArray<SGRMenuChoice *> *shortcuts(void) {
     SGInsetForBars(self.tableView);
 }
 
-- (NSInteger)numberOfSectionsInTableView:(UITableView *)table { return 2; }
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)table { return _sections.count; }
 - (NSInteger)tableView:(UITableView *)table numberOfRowsInSection:(NSInteger)section { return _sections[section].count; }
 - (UIView *)tableView:(UITableView *)table viewForHeaderInSection:(NSInteger)section {
-    return _sections[section].count ? SGSectionHeader(table, section ? @"Add" : @"Selected") : nil;
+    NSString *title = section == 2 ? @"When available" : section == 1 ? @"Add" : @"Selected";
+    return _sections[section].count ? SGSectionHeader(table, title) : nil;
 }
 - (CGFloat)tableView:(UITableView *)table heightForHeaderInSection:(NSInteger)section {
     return _sections[section].count ? SGSectionHeaderHeight() : CGFLOAT_MIN;
@@ -202,19 +257,20 @@ static NSArray<SGRMenuChoice *> *shortcuts(void) {
     content.imageProperties.maximumSize = CGSizeMake(20, 20);
     content.imageProperties.reservedLayoutSize = CGSizeMake(24, 24);
     cell.contentConfiguration = content;
-    UIImageView *mark = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:path.section ? @"plus.circle.fill" : @"minus.circle.fill"
+    BOOL add = path.section == 1;
+    UIImageView *mark = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:add ? @"plus.circle.fill" : @"minus.circle.fill"
                                                 withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:21]]];
-    mark.tintColor = path.section ? SGAccentMark() : SGRed();
+    mark.tintColor = add ? SGAccentMark() : SGRed();
     cell.accessoryView = mark;
     cell.accessibilityTraits = UIAccessibilityTraitButton;
     cell.accessibilityLabel = item.title;
-    cell.accessibilityHint = path.section ? SGL(@"Add") : SGL(@"Remove");
+    cell.accessibilityHint = add ? SGL(@"Add") : SGL(@"Remove");
     return cell;
 }
 
 - (void)tableView:(UITableView *)table didSelectRowAtIndexPath:(NSIndexPath *)path {
     SGRMenuChoice *item = _sections[path.section][path.row];
-    SGSetEnabled(item.key, _shortcuts ? path.section == 1 : path.section == 0);
+    SGSetEnabled(item.key, _shortcuts ? path.section == 1 : path.section != 1);
     [self rebuild];
 }
 @end

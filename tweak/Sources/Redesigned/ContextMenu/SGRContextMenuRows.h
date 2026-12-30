@@ -14,7 +14,7 @@
 @property (nonatomic) NSInteger nativePlaySlot;
 @property (nonatomic, weak) UIView *nativePlayRoot;
 @property (nonatomic, copy) NSString *nativePlayOwner;
-// The quick item this row is, by its row title in quickItems(), or the number of a row that opens the song's album or artist (SGRMenuGoGroup); nil for none.
+// The quick item this row is, by its row title in SGRMenuQuickItems(), or the number of a row that opens the song's album or artist (SGRMenuGoGroup); nil for none.
 @property (nonatomic, copy) NSString *quick;
 @end
 
