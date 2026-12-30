@@ -27,7 +27,13 @@ static UIImage *lookPicture(SGRLookKind kind, CGSize size) {
         if (look.pixels) CGContextSetInterpolationQuality(context.CGContext, kCGInterpolationNone);
         [backdrop drawInRect:(CGRect){CGPointZero, size}];
         CGContextSetInterpolationQuality(context.CGContext, kCGInterpolationDefault);
-        block(at(size, 8, 10, 46, 7), ink, size.width * 0.02);
+        // Actual title text (rather than a gray bar) gives the theme's foreground contrast and font a useful sample.
+        UIFont *title = [UIFont boldSystemFontOfSize:size.width * 0.115];
+        if (look.type) title = look.type(title);
+        NSMutableParagraphStyle *paragraph = [NSMutableParagraphStyle new];
+        paragraph.lineBreakMode = NSLineBreakByTruncatingTail;
+        [SGL(@"Library") drawWithRect:at(size, 8, 7, 84, 16) options:NSStringDrawingUsesLineFragmentOrigin | NSStringDrawingTruncatesLastVisibleLine
+                          attributes:@{NSFontAttributeName: title, NSForegroundColorAttributeName: ink, NSParagraphStyleAttributeName: paragraph} context:nil];
         for (int i = 0; i < 4; i++) {
             CGFloat y = 26 + i * 19;
             CGRect cover = at(size, 8, y, 15, 15);
@@ -52,10 +58,16 @@ static UIImage *lookPicture(SGRLookKind kind, CGSize size) {
 }
 
 SGModRow *SGRLookRow(void) {
-    SGModRow *row = SGPictureRow(@"Theme", @[@"Standard", @"Glossy day", @"Glossy night", @"Pixel night", @"Bubbles"],
-                                 ^NSInteger { return SGInt(SGRKeyLook, SGRLookStandard); },
+    NSArray<NSString *> *choices = @[@"Standard", @"Glossy day", @"Glossy night", @"Pixel night", @"Bubbles"];
+    NSInteger (^selected)(void) = ^NSInteger {
+        NSInteger stored = SGInt(SGRKeyLook, SGRLookStandard);
+        return stored >= 0 && stored < (NSInteger)choices.count ? stored : SGRLookStandard;
+    };
+    SGModRow *row = SGPictureRow(@"Theme", choices, selected,
                                  ^(NSInteger index) { SGSetInt(SGRKeyLook, index); },
                                  ^UIImage *(NSInteger index, CGSize size) { return lookPicture((SGRLookKind)index, size); });
+    row.value = ^NSString *{ return SGL(choices[(NSUInteger)selected()]); };
+    row.pictureSize = CGSizeMake(88, 118);
     row.slowPicture = YES;
     // Below iOS 26 the tab bar (TabBarLegacy.x) has one look.
     row.subtitle = SGBelowiOS26() ? @"For Home, Library and the mini player" : @"For Home, Library, the tab bar and the mini player";
