@@ -14,6 +14,10 @@
 // moving with the song. It moves under the field's own conditions (in a window, Spotify in front, Reduce
 // Motion and Low Power Mode off).
 //
+// A context selector keeps this background/artwork showcase separate from an inert Controls sample. The stored
+// controls' visibility and colors are demonstrated without touching playback; a relevant setting chooses its context.
+// The preview stays under the bar where there is room, and keeps one height across context changes.
+//
 // The Background row (BackgroundPictures.m) has a swatch of each background, which scroll sideways, so a name is whole
 // in every language, and under them what the one picked does. The Player style row (Theme/SkinPictures.m) has small
 // players instead, the Standard one over the background picked. While another style is picked, a row says where the
@@ -34,6 +38,7 @@
 #import "Redesigned/NowPlayingBar/NowPlayingBar.h"
 #import "Shared/AnimatedArtwork/AnimatedArtwork.h"
 #import "Shared/Player/SGLastTrack.h"
+#import "PlayerContextPreview.h"
 #import "Player.h"
 #import "PlayerChorus.h"
 #import "PlayerQuality.h"
@@ -48,6 +53,7 @@ static const CGFloat kCardPadding = 16, kCoverSide = 64;
 - (void)reloadTrack;
 - (void)reloadBackgroundAnimated:(BOOL)animated;
 - (void)reloadCover;
+- (UIView *)coverPreviewPart;
 @end
 
 @implementation SGRPlayerShowcase {
@@ -117,6 +123,8 @@ static const CGFloat kCardPadding = 16, kCoverSide = 64;
     [self reloadCover];
     return self;
 }
+
+- (UIView *)coverPreviewPart { return _cover.hidden ? _fill ?: self : _cover; }
 
 // The shape and size the player's cover has, on the card's.
 - (void)reloadCover {
@@ -282,9 +290,19 @@ static const CGFloat kCardPadding = 16, kCoverSide = 64;
 
 #pragma mark - the page
 
+static NSArray<NSNumber *> *backdropChoices(void) {
+    return @[@(SGRPlayerBackground()), @(SGInt(SGRKeyPlayerCoverShape, 0)), @(SGRPlayerCoverSize()),
+             @(SGRFluidValue(SGRFluidSpeed)), @(SGRFluidValue(SGRFluidWarp)), @(SGRFluidValue(SGRFluidBlur)),
+             @(SGRFluidValue(SGRFluidSaturation)), @(SGRFluidValue(SGRFluidBrightness)), @(SGFlag(SGRKeyFlowSmooth, NO))];
+}
+
 @interface SGRPlayerPage : SGModPage
 @property (nonatomic, strong) SGRPlayerShowcase *showcase;
+@property (nonatomic, strong) SGRPlayerContextPreview *contextPreview;
+@property (nonatomic, copy) NSArray<NSNumber *> *lastBackdrop;
+@property (nonatomic) BOOL coverFocusPending;
 - (void)backgroundPicked;
+- (void)coverPicked;
 @end
 
 @implementation SGRPlayerPage
@@ -292,32 +310,77 @@ static const CGFloat kCardPadding = 16, kCoverSide = 64;
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.showcase = [[SGRPlayerShowcase alloc] initWithFrame:CGRectMake(0, 0, 320, kCardMinHeight)];
-    [self leadWithPreview:self.showcase below:@[]];
+    self.contextPreview = [[SGRPlayerContextPreview alloc] initWithBackground:self.showcase provider:^SGPlayerPreviewState {
+        return SGRPlayerControlsPreviewState();
+    }];
+    __weak SGRPlayerShowcase *showcase = self.showcase;
+    self.contextPreview.backgroundShown = ^{
+        [showcase reloadTrack];
+        [showcase reloadBackgroundAnimated:NO];
+        [showcase reloadCover];
+    };
+    self.lastBackdrop = backdropChoices();
+    [self leadWithPreview:self.contextPreview below:@[]];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(previewPrefsChanged:) name:NSUserDefaultsDidChangeNotification object:nil];
 }
 
-// The card scrolls away with the page, which is long.
-- (BOOL)previewStays { return NO; }
-
+// A single card stays in place where the screen has room, as on Lyrics. On compact/accessible screens the base
+// page lets it scroll away. Switching context never changes the header height or scrolls the table.
 - (CGFloat)layOutHeaderForWidth:(CGFloat)width {
     CGFloat inset = self.tableView.layoutMargins.left;
-    CGFloat cardWidth = width - inset - self.tableView.layoutMargins.right;
+    CGFloat cardWidth = MAX(1, width - inset - self.tableView.layoutMargins.right);
     CGFloat cardHeight = round(MIN(kCardMaxHeight, MAX(kCardMinHeight, cardWidth * kCardAspect)));
-    self.showcase.frame = CGRectMake(inset, 16, cardWidth, cardHeight);
-    return CGRectGetMaxY(self.showcase.frame);
+    self.contextPreview.frame = CGRectMake(inset, 12, cardWidth, 42 + cardHeight);
+    return CGRectGetMaxY(self.contextPreview.frame);
+}
+
+- (void)previewPrefsChanged:(NSNotification *)note {
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        SGRPlayerPage *page = weakSelf;
+        if (!page.isViewLoaded || !page.view.window) return;
+        NSArray<NSNumber *> *now = backdropChoices();
+        BOOL backdropChanged = ![now isEqualToArray:page.lastBackdrop];
+        page.lastBackdrop = now;
+        [page.contextPreview refreshAfterSettingsChangePreferBackground:backdropChanged];
+    });
 }
 
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
-    // Customize Player can change all of it while the page is away.
-    [self.showcase reloadTrack];
-    [self.showcase reloadBackgroundAnimated:NO];
-    [self.showcase reloadCover];
+    // Customize Player can change all of it while the page is away. Keep the chosen context when returning.
+    self.lastBackdrop = backdropChoices();
+    [self.contextPreview.controls refresh];
+    if (self.contextPreview.mode == 0) {
+        [self.showcase reloadTrack];
+        [self.showcase reloadBackgroundAnimated:NO];
+        [self.showcase reloadCover];
+    }
 }
 
 - (void)backgroundPicked {
+    [self.contextPreview selectMode:0];
+    self.lastBackdrop = backdropChoices();
     [self.showcase reloadBackgroundAnimated:YES];
 }
 
+- (void)coverPicked {
+    [self.contextPreview selectMode:0];
+    self.lastBackdrop = backdropChoices();
+    [self.showcase reloadCover];
+    // The size slider can send many changes in one drag. Coalesce focus feedback while the card follows each value.
+    if (self.coverFocusPending) return;
+    self.coverFocusPending = YES;
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 220 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+        SGRPlayerPage *page = weakSelf;
+        if (!page) return;
+        page.coverFocusPending = NO;
+        if (page.contextPreview.mode != 0 || !page.view.window) return;
+        __weak SGRPlayerShowcase *showcase = page.showcase;
+        [page ringInPreview:^UIView *{ return [showcase coverPreviewPart]; }];
+    });
+}
 @end
 
 static SGModRow *fluidSlider(NSString *title, SGRFluidSetting setting, NSString *unit) {
@@ -383,7 +446,7 @@ UIViewController *SGRPlayerSettingsPage(NSArray *beforeControls, id onPlayer, NS
     SGModRow *smooth = SGOptionRow(@"Smoother color motion", @"The background's colors drift more smoothly. Uses more battery", SGRKeyFlowSmooth);
     smooth.searchTerms = @[@"Background", @"Colors", @"Frame rate", @"Smooth", @"Battery"];
     smooth.visible = ^BOOL { return SGRPlayerBackground() == SGRPlayerBackgroundColours; };
-    NSArray<SGModRow *> *cover = SGRPlayerCoverRows(^{ [[(SGRPlayerPage *)weakPage showcase] reloadCover]; });
+    NSArray<SGModRow *> *cover = SGRPlayerCoverRows(^{ [(SGRPlayerPage *)weakPage coverPicked]; });
     for (SGModRow *row in cover) {
         BOOL (^fits)(void) = row.visible;
         row.visible = ^BOOL { return SGRPlayerStylePicked() == SGRPlayerStyleStandard && (!fits || fits()); };
