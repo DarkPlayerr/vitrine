@@ -68,6 +68,7 @@
 #import "Headers/SPTPlayer.h"
 #import "PlayerState.h"
 #import "SpeedPitch.h"
+#import "Shared/AudioEffects/SGReverbTail.h"
 #import "SGMixerLimit.h"
 #import "SGTimePitch.h"
 #import "Shared/Lossless/SGAnchor.h"
@@ -131,7 +132,10 @@ typedef struct {
     Format client, hardware;
     atomic_bool running, busy;
     atomic_bool tailSilence;                // logical stop: never pull the native mixer while this is set
-    uint64_t tailGeneration;               // outputs lock; never reset when a slot is reused
+    atomic_uint_fast64_t tailGeneration;   // advanced under outputs lock; render observes it, never reset
+    atomic_uint_fast64_t tailStartedAt;    // host time, zero when there is no measurable tail
+    atomic_uint_fast64_t tailQuietGeneration;
+    atomic_uint tailLimitMillis;
     atomic_uint_fast64_t loudAt;             // host time of its last rendered buffer with sound
     // Under sg_outputsLock: when Spotify last started or connected it, as an order and as a host time,
     // and whether its notify and listener are on.
@@ -775,6 +779,7 @@ static OSStatus stopTailLocked(Output *output) {
     if (!output || !atomic_load(&output->tailSilence)) return noErr;
     AudioUnit unit = atomic_load(&output->unit);
     ++output->tailGeneration;
+    atomic_store(&output->tailStartedAt, 0);
     OSStatus status = unit ? sg_stopOutput(unit) : noErr;
     atomic_store(&output->tailSilence, false);
     SGLog(@"audio: reverb tail ended for output %p (stop status %d)", unit, (int)status);
@@ -800,9 +805,55 @@ void SGPlayerCancelOutputTail(BOOL pauseFollows) {
 }
 
 void SGPlayerSetOutputTailDuration(double duration) {
-    unsigned millis = isfinite(duration) ? (unsigned)lround(fmax(0, fmin(7.0, duration)) * 1000) : 0;
+    unsigned millis = isfinite(duration) ? (unsigned)lround(fmax(0, fmin(SGReverbTailMaximumSeconds, duration)) * 1000) : 0;
     unsigned previous = atomic_exchange(&sg_tailMillis, millis);
     if (!millis && previous) SGPlayerCancelOutputTail(NO);
+}
+
+// These two calls run in the post-DSP render notify. No queue dispatch,
+// locking or Objective-C work here. A cancelled/restarted/reused output
+// invalidates the generation before the physical stop or the next start.
+uint64_t SGPlayerOutputTailGeneration(AudioUnit unit, double *elapsed, double *limit) {
+    Output *output = music();
+    if (!output || unit != atomic_load(&output->unit) ||
+        !atomic_load_explicit(&output->tailSilence, memory_order_acquire)) return 0;
+    uint64_t generation = atomic_load(&output->tailGeneration);
+    uint64_t start = atomic_load(&output->tailStartedAt);
+    unsigned millis = atomic_load(&output->tailLimitMillis);
+    if (!start || !millis || generation != atomic_load(&output->tailGeneration) ||
+        !atomic_load(&output->tailSilence) || unit != atomic_load(&output->unit)) return 0;
+    if (elapsed) *elapsed = seconds(mach_absolute_time() - start);
+    if (limit) *limit = millis / 1000.0;
+    return generation;
+}
+
+void SGPlayerReportOutputTailQuiet(AudioUnit unit, uint64_t generation, BOOL quiet) {
+    Output *output = music();
+    if (generation && output && generation == SGPlayerOutputTailGeneration(unit, NULL, NULL))
+        atomic_store(&output->tailQuietGeneration, quiet ? generation : 0);
+}
+
+// Poll the render's quiet observation off-thread. The preset-derived deadline
+// is still a hard wall-clock limit if the DSP cannot run or another effect
+// (e.g. ambient noise) never actually becomes silent. Stale callbacks do nothing.
+static void scheduleTailCheck(Output *output, AudioUnit unit, uint64_t generation, unsigned delay) {
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)delay * NSEC_PER_MSEC), sg_outputsQueue, ^{
+        pthread_mutex_lock(&sg_outputsLock);
+        if (atomic_load(&output->unit) == unit && atomic_load(&output->tailSilence) &&
+            atomic_load(&output->tailGeneration) == generation) {
+            double elapsed = seconds(mach_absolute_time() - atomic_load(&output->tailStartedAt));
+            double limit = atomic_load(&output->tailLimitMillis) / 1000.0;
+            BOOL quiet = atomic_load(&output->tailQuietGeneration) == generation;
+            if (quiet || elapsed >= limit) {
+                SGLog(@"audio: reverb tail %@ at %.2f s", quiet ? @"quiet" : @"deadline", elapsed);
+                stopTailLocked(output);
+            } else {
+                scheduleTailCheck(output, unit, generation,
+                    (unsigned)fmax(1, fmin(100, ceil((limit-elapsed)*1000))));
+            }
+        }
+        pthread_mutex_unlock(&sg_outputsLock);
+    });
 }
 
 // Hands the processors to the output that should have them; the watchers are told when they moved, or when
@@ -1011,18 +1062,16 @@ static OSStatus stopOutput(AudioUnit unit) {
     }
     if (sg_tailLifecycleTracked && millis && output && output == music() && !anotherRunning &&
         atomic_load(&output->running) && atomic_load(&output->taken) && atomic_load(&output->source)) {
+        uint64_t generation = ++output->tailGeneration;
+        atomic_store(&output->tailQuietGeneration, 0);
+        atomic_store(&output->tailLimitMillis, millis);
+        atomic_store(&output->tailStartedAt, mach_absolute_time());
         atomic_store_explicit(&output->tailSilence, true, memory_order_release);
         atomic_store(&output->running, false);
-        uint64_t generation = ++output->tailGeneration;
         SGLog(@"audio: reverb tail started for output %p (%u ms)", unit, millis);
         updateChecking();
         reselect(NO, @"its output logically stopped");
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)millis * NSEC_PER_MSEC), sg_outputsQueue, ^{
-            pthread_mutex_lock(&sg_outputsLock);
-            if (atomic_load(&output->unit) == unit && output->tailGeneration == generation)
-                stopTailLocked(output);
-            pthread_mutex_unlock(&sg_outputsLock);
-        });
+        scheduleTailCheck(output, unit, generation, MIN(100, millis));
         pthread_mutex_unlock(&sg_outputsLock);
         return noErr;
     }

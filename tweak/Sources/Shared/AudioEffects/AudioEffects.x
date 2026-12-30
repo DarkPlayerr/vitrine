@@ -36,6 +36,7 @@
 #import "AudioEffectsPresets.h"
 #import "SGDSPEngine.h"
 #import "SGDSPEffects.h"
+#import "SGReverbTail.h"
 
 // A burst of changes to a setting is gathered this long before it applies.
 static const double kApplyAfter = 0.03;
@@ -78,6 +79,10 @@ static double loadDouble(atomic_uint_fast64_t *slot) {
 #pragma mark - the render thread
 
 static float sg_left[kScratchFrames], sg_right[kScratchFrames];
+// The existing sg_inNotify serializes the render side of this meter.
+static SGReverbTailMeter sg_tailMeter;
+static AudioUnit sg_tailMeterUnit;
+static uint64_t sg_tailMeterGeneration;
 
 static inline float readSample(const void *data, UInt32 index, UInt32 bytes, BOOL isFloat, UInt32 fraction) {
     if (bytes == 4) {
@@ -118,7 +123,7 @@ static BOOL laidOut(const AudioBufferList *data, UInt32 frames, UInt32 channels,
 // The buffer through the engine in place, whatever its format: the buffers themselves as the engine's lanes
 // when they are float, one per channel (the hardware's usual), otherwise read into the scratch lanes and
 // written back. The first two channels are the engine's; a mono output is fed to both and gets their mean.
-static void processBuffer(SGDSPEngine *engine, AudioUnitRenderActionFlags *flags, UInt32 frames, AudioBufferList *data) {
+static void processBuffer(SGDSPEngine *engine, AudioUnit unit, AudioUnitRenderActionFlags *flags, UInt32 frames, AudioBufferList *data) {
     uint64_t layout = atomic_load_explicit(&sg_layout, memory_order_relaxed);
     UInt32 formatFlags = (UInt32)layout, channels = (UInt32)(layout >> 32) & 0xffff, bytes = (UInt32)(layout >> 48);
     BOOL isFloat = (formatFlags & kAudioFormatFlagIsFloat) != 0;
@@ -134,6 +139,15 @@ static void processBuffer(SGDSPEngine *engine, AudioUnitRenderActionFlags *flags
     // A silent buffer's contents are not promised; the engine gets zeros, and its tail replaces them.
     BOOL silent = (*flags & kAudioUnitRenderAction_OutputIsSilence) != 0;
     BOOL loud = NO;
+    double elapsed = 0, limit = 0, rate = loadDouble(&sg_rateBits);
+    uint64_t generation = SGPlayerOutputTailGeneration(unit, &elapsed, &limit);
+    if (!generation) sg_tailMeterGeneration = 0;
+    else if (sg_tailMeterUnit != unit || sg_tailMeterGeneration != generation) {
+        SGReverbTailResetMeter(&sg_tailMeter);
+        sg_tailMeterUnit = unit;
+        sg_tailMeterGeneration = generation;
+    }
+    float tailPeak = 0;
 
     if (split && isFloat && bytes == 4 && channels >= 2) {
         float *left = data->mBuffers[0].mData, *right = data->mBuffers[1].mData;
@@ -142,6 +156,8 @@ static void processBuffer(SGDSPEngine *engine, AudioUnitRenderActionFlags *flags
             memset(right, 0, frames * sizeof(float));
         }
         SGDSPEngineProcess(engine, left, right, frames);
+        if (generation && SGPlayerOutputTailGeneration(unit, NULL, NULL) == generation)
+            tailPeak = SGReverbTailProcess(&sg_tailMeter, left, right, frames, rate, elapsed, limit);
         loud = !silent || anySound(left, frames) || anySound(right, frames);
     } else {
         for (UInt32 done = 0; done < frames;) {
@@ -154,6 +170,9 @@ static void processBuffer(SGDSPEngine *engine, AudioUnitRenderActionFlags *flags
                 sg_right[i] = silent ? 0 : readSample(second, at + secondOffset, bytes, isFloat, fraction);
             }
             SGDSPEngineProcess(engine, sg_left, sg_right, count);
+            if (generation && SGPlayerOutputTailGeneration(unit, NULL, NULL) == generation)
+                tailPeak = fmaxf(tailPeak, SGReverbTailProcess(&sg_tailMeter, sg_left, sg_right, count,
+                                                             rate, elapsed + done/rate, limit));
             loud = loud || !silent || anySound(sg_left, count) || anySound(sg_right, count);
             void *firstOut = data->mBuffers[0].mData, *secondOut = split && channels > 1 ? data->mBuffers[1].mData : firstOut;
             for (UInt32 i = 0; i < count; i++) {
@@ -168,6 +187,9 @@ static void processBuffer(SGDSPEngine *engine, AudioUnitRenderActionFlags *flags
             done += count;
         }
     }
+    if (generation && SGPlayerOutputTailGeneration(unit, NULL, NULL) == generation)
+        SGPlayerReportOutputTailQuiet(unit, generation,
+            SGReverbTailObserve(&sg_tailMeter, tailPeak, frames, rate, elapsed + frames/rate));
     if (loud) *flags &= ~kAudioUnitRenderAction_OutputIsSilence;
 }
 
@@ -228,7 +250,7 @@ static OSStatus rendered(void *refCon, AudioUnitRenderActionFlags *flags, const 
         // A new rate is being set up on the queue: until then the sound passes as it is.
         if (engine && SGDSPEngineSampleRate(engine) == loadDouble(&sg_rateBits)) {
             SGDSPEngineSetSourceGain(engine, SGPlayerGainNow());
-            processBuffer(engine, flags, frames, data);
+            processBuffer(engine, (AudioUnit)refCon, flags, frames, data);
             sg_processedAt = timestamp->mHostTime;
         }
     }
