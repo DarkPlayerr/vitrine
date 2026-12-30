@@ -83,6 +83,8 @@ static CAKeyframeAnimation *keyframes(NSString *path, NSArray *values, NSArray<N
     NSMutableArray<CALayer *> *_dots, *_crests;
     UILabel *_caption;
     Feature _feature;
+    UISegmentedControl *_mode;
+    UIButton *_touch;
 }
 
 - (instancetype)initWithFrame:(CGRect)frame {
@@ -128,10 +130,12 @@ static CAKeyframeAnimation *keyframes(NSString *path, NSArray *values, NSArray<N
     _caption.numberOfLines = 0;
     [self addSubview:_caption];
 
-    [self addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(play)]];
-    self.isAccessibilityElement = YES;
-    self.accessibilityTraits = UIAccessibilityTraitButton;
-    self.accessibilityLabel = SGL(@"Vibrations preview, rings of dots that ripple out from the middle with each tap");
+    _mode=[[UISegmentedControl alloc] initWithItems:@[SGL(@"Automatic"),SGL(@"Controls"),SGL(@"Music Haptics")]];
+    _mode.selectedSegmentIndex=0;_mode.accessibilityIdentifier=@"vibrations-preview-mode";
+    [_mode addTarget:self action:@selector(reload) forControlEvents:UIControlEventValueChanged];[self addSubview:_mode];
+    _touch=[UIButton buttonWithType:UIButtonTypeCustom];_touch.accessibilityLabel=SGL(@"Vibrations preview, rings of dots that ripple out from the middle with each tap");
+    [_touch addTarget:self action:@selector(play) forControlEvents:UIControlEventTouchUpInside];[self addSubview:_touch];
+    self.isAccessibilityElement = NO;
     [self reload];
     return self;
 }
@@ -146,9 +150,12 @@ static CAKeyframeAnimation *keyframes(NSString *path, NSArray *values, NSArray<N
 
 - (void)reload {
     _feature = featureNow();
+    if (_mode.selectedSegmentIndex==1) _feature=SGEnabled(SGKeyControlHaptics)?FeatureControls:FeatureNone;
+    if (_mode.selectedSegmentIndex==2) _feature=SGMusicHapticsOn()?(SGMusicHapticsSystemCovers()?FeatureCovered:FeatureMusic):(SGMusicHapticsInBackground()?FeatureNative:FeatureNone);
     _caption.font = SGSubtitleFont();
     _caption.text = captionFor(_feature);
     self.accessibilityHint = _caption.text;
+    _touch.accessibilityHint = _caption.text;
     [self setNeedsLayout];
 }
 
@@ -157,7 +164,7 @@ static CAKeyframeAnimation *keyframes(NSString *path, NSArray *values, NSArray<N
 }
 
 - (CGSize)sizeThatFits:(CGSize)size {
-    return CGSizeMake(size.width, kField + kCaptionGap + [self captionHeightForWidth:size.width - self.layoutMargins.left - self.layoutMargins.right] + kBottom);
+    return CGSizeMake(size.width, 40 + kField + kCaptionGap + [self captionHeightForWidth:size.width - self.layoutMargins.left - self.layoutMargins.right] + kBottom);
 }
 
 - (void)layoutSubviews {
@@ -165,9 +172,11 @@ static CAKeyframeAnimation *keyframes(NSString *path, NSArray *values, NSArray<N
     CGFloat inset = self.layoutMargins.left, inner = self.bounds.size.width - inset - self.layoutMargins.right;
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
-    _field.position = CGPointMake(inset + inner / 2, kField / 2);
+    _field.position = CGPointMake(inset + inner / 2, 40 + kField / 2);
     [CATransaction commit];
-    _caption.frame = CGRectMake(inset, kField + kCaptionGap, inner, [self captionHeightForWidth:inner]);
+    _mode.frame=CGRectMake(inset,2,inner,32);
+    _touch.frame=CGRectMake(inset,40,inner,kField);
+    _caption.frame = CGRectMake(inset, 40 + kField + kCaptionGap, inner, [self captionHeightForWidth:inner]);
 }
 
 - (BOOL)accessibilityActivate {
@@ -243,7 +252,7 @@ static CAKeyframeAnimation *keyframes(NSString *path, NSArray *values, NSArray<N
     SGMusicHapticsWatchTaps(^(float intensity) {
         SGVibrationsPreview *preview = weakSelf;
         // The music's taps are felt anyway; with Reduce Motion they are not also shown.
-        if (!preview || UIAccessibilityIsReduceMotionEnabled()) return;
+        if (!preview || preview->_mode.selectedSegmentIndex == 1 || UIAccessibilityIsReduceMotionEnabled()) return;
         [preview rippleAt:kPulse * intensity pressing:NO];
     });
 }
