@@ -775,6 +775,7 @@ const char *const SGLanguage_zh_Hant[] = {
     "Music Haptics", "音樂觸覺回饋",
     "Music Haptics is off in iOS", "iOS 中的「音樂觸覺回饋」已關閉",
     "Music Haptics outside Spotify", "Spotify 之外的音樂觸覺回饋",
+    "Music", "音樂",
     "Music videos", "音樂影片",
     "Music, Video and Merch tabs", "音樂、影片和周邊商品分頁",
     "Musixmatch", "Musixmatch",

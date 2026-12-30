@@ -776,6 +776,7 @@ const char *const SGLanguage_ru[] = {
     "Music Haptics", "Тактильные сигналы музыки",
     "Music Haptics is off in iOS", "Тактильные сигналы музыки выключены в iOS",
     "Music Haptics outside Spotify", "Тактильные сигналы музыки вне Spotify",
+    "Music", "Музыка",
     "Music videos", "Клипы",
     "Music, Video and Merch tabs", "Вкладки «Музыка», «Видео» и «Мерч»",
     "Musixmatch", "Musixmatch",

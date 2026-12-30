@@ -775,6 +775,7 @@ const char *const SGLanguage_pl[] = {
     "Music Haptics", "Haptyka muzyki",
     "Music Haptics is off in iOS", "Haptyka muzyki jest wyłączona w iOS",
     "Music Haptics outside Spotify", "Haptyka muzyki poza Spotify",
+    "Music", "Muzyka",
     "Music videos", "Teledyski",
     "Music, Video and Merch tabs", "Karty „Muzyka”, „Wideo” i „Produkty”",
     "Musixmatch", "Musixmatch",

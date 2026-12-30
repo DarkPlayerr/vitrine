@@ -775,6 +775,7 @@ const char *const SGLanguage_ko[] = {
     "Music Haptics", "음악 햅틱",
     "Music Haptics is off in iOS", "iOS에서 음악 햅틱이 꺼져 있음",
     "Music Haptics outside Spotify", "Spotify 밖의 음악 햅틱",
+    "Music", "음악",
     "Music videos", "뮤직비디오",
     "Music, Video and Merch tabs", "음악, 비디오, 굿즈 탭",
     "Musixmatch", "Musixmatch",

@@ -2,9 +2,10 @@
 #import "Settings/SGModPage.h"
 #import "Redesigned/Kit/SGRMiniatures.h"
 #import "Artist.h"
+#import "Shared/SettingsPreview/ArtistPreview.h"
 
 UIViewController *SGRArtistSettingsPage(void) {
-    return [[SGModPage alloc] initWithTitle:@"Artists" intro:SGRestartNote sections:@[
+    NSArray<SGModSection *> *sections = @[
         SGNotedSection(@"Apple Music", @[
             SGRWithLooks(SGSwitchRow(@"Artist logos", @"In place of the name on an artist's page", SGRKeyArtistLogo), SGRMiniatureArtistName, SGRMiniatureArtistLogo),
         ], @"Only the artist's name is sent to Apple Music."),
@@ -15,5 +16,8 @@ UIViewController *SGRArtistSettingsPage(void) {
             SGShownRow(@"Release countdown", @"The pre-save of an upcoming release", SGRKeyArtistHideCountdown),
             SGShownRow(@"About", nil, SGRKeyArtistHideAbout),
         ]),
-    ] footer:nil];
+    ];
+    return SGScreenPreviewPage(@"Artists", SGRestartNote, sections, nil, @[@"Header", @"On the page"], @[@0,@1], ^UIView *(NSInteger context, NSArray<SGModRow *> *rows) {
+        return SGArtistPreview(YES, context, rows, @[SGRKeyArtistLogo, SGRKeyArtistHideVideos, SGRKeyArtistHideTabs, SGRKeyArtistHidePick, SGRKeyArtistHideCountdown, SGRKeyArtistHideAbout]);
+    });
 }

@@ -775,6 +775,7 @@ const char *const SGLanguage_vi[] = {
     "Music Haptics", "Haptic nhạc",
     "Music Haptics is off in iOS", "Haptic nhạc đang tắt trong iOS",
     "Music Haptics outside Spotify", "Haptic nhạc ngoài Spotify",
+    "Music", "Âm nhạc",
     "Music videos", "Video nhạc",
     "Music, Video and Merch tabs", "Tab Nhạc, Video và Merch",
     "Musixmatch", "Musixmatch",
