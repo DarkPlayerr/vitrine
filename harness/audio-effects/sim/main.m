@@ -17,6 +17,7 @@
 #import <stdatomic.h>
 #import "Shared/AudioEffects/AudioEffects.h"
 #import "Shared/AudioEffects/SGReverbTail.h"
+#import "Shared/AudioEffects/SGDSPEffects.h"
 #import "Shared/Player/SpeedPitch.h"
 
 static const float kAmplitude = 0.25f;
@@ -299,7 +300,7 @@ static void check(OSStatus status, const char *what) {
     }
     unsigned n=atomic_load(&sg_callCount[0]);
     float peak=n ? sg_calls[0][(n-1)%kProbeCalls].peak : INFINITY;
-    tailCheck(elapsed<=limit+1 && peak<=SGReverbTailQuietPeak*1.1,
+    tailCheck(elapsed<=limit+1 && peak==0,
         [NSString stringWithFormat:@"tail ends at %.2fs with %.1f dBFS peak, cap %.2fs",elapsed,20*log10(fmax(1e-12,peak)),limit]);
     [self after:.25 do:^{
         tailCheck(atomic_load(&sg_callCount[0])<=n+2,@"hardware stopped after the tail");
@@ -314,10 +315,10 @@ static void check(OSStatus status, const char *what) {
         SGPlayerSetOutputTailDuration(1.2);
         check(AudioOutputUnitStop(self->_output),"pause for forced deadline");
         tailCheck(SGPlayerOutputTailGeneration(self->_output,NULL,NULL)!=0,@"forced deadline tail armed");
-        [self after:1.45 do:^{
+        [self after:1.65 do:^{
             unsigned n=atomic_load(&sg_callCount[0]);
             float peak=n ? sg_calls[0][(n-1)%kProbeCalls].peak : INFINITY;
-            tailCheck(SGPlayerOutputTailGeneration(self->_output,NULL,NULL)==0 && peak<=SGReverbTailQuietPeak,
+            tailCheck(SGPlayerOutputTailGeneration(self->_output,NULL,NULL)==0 && peak==0,
                       @"deadline actually fades the final hardware slice to silence");
             [self testTailResume];
         }];
@@ -337,7 +338,7 @@ static void check(OSStatus status, const char *what) {
             tailCheck(SGPlayerOutputTailGeneration(self->_output,NULL,NULL)==0,@"resume invalidates the pending tail");
             [self after:1.35 do:^{
                 tailCheck(atomic_load(&sg_callCount[0])>before+10,@"old deadline does not stop resumed playback");
-                SGPlayerSetOutputTailDuration(10.35);
+                SGPlayerSetOutputTailDuration(SGDSPReverbTailSeconds(8));
                 check(AudioOutputUnitStop(self->_output),"pause before route loss");
                 tailCheck(SGPlayerOutputTailGeneration(self->_output,NULL,NULL)!=0,@"route-loss tail armed");
                 [NSNotificationCenter.defaultCenter postNotificationName:AVAudioSessionRouteChangeNotification object:nil
@@ -375,7 +376,7 @@ static void check(OSStatus status, const char *what) {
         check(AudioOutputUnitStop(self->_output),"pause Cathedral");
         double limit=0;
         uint64_t generation=SGPlayerOutputTailGeneration(self->_output,NULL,&limit);
-        tailCheck(generation!=0 && limit>8.5 && limit<=SGReverbTailMaximumSeconds,@"Cathedral bounded adaptive tail armed");
+        tailCheck(generation!=0 && limit>11 && limit<=SGReverbTailMaximumSeconds,@"Cathedral bounded adaptive tail armed");
         if (!generation) { NSLog(@"[tail-harness] cannot exercise tail lifecycle"); exit(2); }
         CFAbsoluteTime began=CFAbsoluteTimeGetCurrent();
         [self after:.15 do:^{

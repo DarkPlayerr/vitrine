@@ -40,9 +40,11 @@ settings, a route change being a direct call: the speaker, a pair remembered wit
 made with nothing remembered, a hand-made curve, the effects left off, forgetting and renaming.
 
 The focused tail regression uses the real Reverb2 unit and synthetic tones at 44.1/48 kHz,
-all nine presets and 50/100% amount; no song is required. It checks the old Cathedral
-6.8-second cutoff against the actual decay, sustained stereo quiet, and the bounded
-fade when a signal never becomes quiet.
+all nine presets and 50/100% amount; no song is required. Additional Cathedral
+fixtures use impulse, broadband synthetic noise, quiet excitation, 44.1/48/96 kHz,
+and 1×/8× post gain. It checks the old fixed and quiet-gate cutoffs against the
+actual decay, sustained stereo quiet, a later reflection during release, and the
+bounded fade to exact digital silence even when a signal never becomes quiet.
 
     ./build.sh tail && build/reverb-tail
 

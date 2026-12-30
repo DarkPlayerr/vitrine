@@ -154,10 +154,10 @@ BOOL SGPlayerWatchMusicOutput(SGPlayerOutputWatcher watcher);
 // the hardware can render zeros until the tail ends. Route/teardown/start cancel the pending hardware stop.
 void SGPlayerSetOutputTailDuration(double seconds);
 // The DSP's render notify obtains a generation and deadline only when this
-// exact output is logically paused. Report sustained quiet; the output queue
-// (never the render thread) stops it if that generation still owns the gate.
+// exact output is logically paused. Report the final zero-output drain;
+// the output queue (never the render thread) stops that generation.
 uint64_t SGPlayerOutputTailGeneration(AudioUnit unit, double *elapsed, double *limit);
-void SGPlayerReportOutputTailQuiet(AudioUnit unit, uint64_t generation, BOOL quiet);
+void SGPlayerReportOutputTail(AudioUnit unit, uint64_t generation, BOOL ready, float peak, float gain);
 // `pauseFollows`: Spotify is about to pause on its own, and that pause gets no tail either.
 void SGPlayerCancelOutputTail(BOOL pauseFollows);
 

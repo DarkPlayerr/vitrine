@@ -189,8 +189,9 @@ static void processBuffer(SGDSPEngine *engine, AudioUnit unit, AudioUnitRenderAc
         }
     }
     if (generation && SGPlayerOutputTailGeneration(unit, NULL, NULL) == generation)
-        SGPlayerReportOutputTailQuiet(unit, generation,
-            SGReverbTailObserve(&sg_tailMeter, tailPeak, frames, rate, elapsed + frames/rate));
+        SGPlayerReportOutputTail(unit, generation,
+            SGReverbTailObserve(&sg_tailMeter, tailPeak, frames, rate, elapsed + frames/rate),
+            tailPeak, sg_tailMeter.gain);
     if (loud) *flags &= ~kAudioUnitRenderAction_OutputIsSilence;
 }
 

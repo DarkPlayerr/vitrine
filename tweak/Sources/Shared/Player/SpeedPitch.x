@@ -151,7 +151,9 @@ typedef struct {
     atomic_bool tailSilence;                // logical stop: never pull the native mixer while this is set
     atomic_uint_fast64_t tailGeneration;   // advanced under outputs lock; render observes it, never reset
     atomic_uint_fast64_t tailStartedAt;    // host time, zero when there is no measurable tail
-    atomic_uint_fast64_t tailQuietGeneration;
+    atomic_uint_fast64_t tailReadyGeneration;
+    atomic_uint_fast64_t tailRenderedAt;
+    atomic_uint tailPeakBits, tailGainBits;
     atomic_uint tailLimitMillis;
     atomic_uint_fast64_t loudAt;             // host time of its last rendered buffer with sound
     // Under sg_outputsLock: when Spotify last started or connected it, as an order and as a host time,
@@ -983,11 +985,15 @@ static Output *choose(void) {
 static OSStatus stopTailLocked(Output *output) {
     if (!output || !atomic_load(&output->tailSilence)) return noErr;
     AudioUnit unit = atomic_load(&output->unit);
+    uint64_t start=atomic_load(&output->tailStartedAt);
+    double elapsed=start ? seconds(mach_absolute_time()-start) : 0;
+    float gain=loadFloat(&output->tailGainBits);
     ++output->tailGeneration;
     atomic_store(&output->tailStartedAt, 0);
     OSStatus status = unit ? sg_stopOutput(unit) : noErr;
     atomic_store(&output->tailSilence, false);
-    SGLog(@"audio: reverb tail ended for output %p (stop status %d)", unit, (int)status);
+    SGLog(@"audio: reverb tail ended for output %p (stop status %d, %.2f s, gain %.5f)",
+          unit, (int)status, elapsed, gain);
     return status;
 }
 
@@ -1032,15 +1038,20 @@ uint64_t SGPlayerOutputTailGeneration(AudioUnit unit, double *elapsed, double *l
     return generation;
 }
 
-void SGPlayerReportOutputTailQuiet(AudioUnit unit, uint64_t generation, BOOL quiet) {
+void SGPlayerReportOutputTail(AudioUnit unit, uint64_t generation, BOOL ready, float peak, float gain) {
     Output *output = music();
-    if (generation && output && generation == SGPlayerOutputTailGeneration(unit, NULL, NULL))
-        atomic_store(&output->tailQuietGeneration, quiet ? generation : 0);
+    if (generation && output && generation == SGPlayerOutputTailGeneration(unit, NULL, NULL)) {
+        storeFloat(&output->tailPeakBits, peak);
+        storeFloat(&output->tailGainBits, gain);
+        atomic_store(&output->tailRenderedAt, mach_absolute_time());
+        atomic_store(&output->tailReadyGeneration, ready ? generation : 0);
+    }
 }
 
-// Poll the render's quiet observation off-thread. The preset-derived deadline
-// is still a hard wall-clock limit if the DSP cannot run or another effect
-// (e.g. ambient noise) never actually becomes silent. Stale callbacks do nothing.
+// Poll the render's real zero-output drain observation off-thread. The
+// deadline drives the final fade; a recent late callback can finish its
+// drain during a small bounded grace window. If no render arrives, give
+// the hardware back regardless. Stale callbacks do nothing.
 static void scheduleTailCheck(Output *output, AudioUnit unit, uint64_t generation, unsigned delay) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)delay * NSEC_PER_MSEC), sg_outputsQueue, ^{
         pthread_mutex_lock(&sg_outputsLock);
@@ -1048,13 +1059,19 @@ static void scheduleTailCheck(Output *output, AudioUnit unit, uint64_t generatio
             atomic_load(&output->tailGeneration) == generation) {
             double elapsed = seconds(mach_absolute_time() - atomic_load(&output->tailStartedAt));
             double limit = atomic_load(&output->tailLimitMillis) / 1000.0;
-            BOOL quiet = atomic_load(&output->tailQuietGeneration) == generation;
-            if (quiet || elapsed >= limit) {
-                SGLog(@"audio: reverb tail %@ at %.2f s", quiet ? @"quiet" : @"deadline", elapsed);
+            BOOL ready = atomic_load(&output->tailReadyGeneration) == generation;
+            uint64_t rendered = atomic_load(&output->tailRenderedAt);
+            BOOL recent = rendered && seconds(mach_absolute_time()-rendered) < SGReverbTailDeadlineGraceSeconds;
+            double hard = limit + (recent ? SGReverbTailDeadlineGraceSeconds : 0);
+            if (ready || elapsed >= hard) {
+                float peak=loadFloat(&output->tailPeakBits), gain=loadFloat(&output->tailGainBits);
+                SGLog(@"audio: reverb tail %@ at %.2f s (pre-fade peak %.1f dBFS, gain %.5f, render %@)",
+                      ready ? @"drained" : @"deadline fallback", elapsed,
+                      20*log10(fmax(1e-12,peak)), gain, recent ? @"recent" : @"absent");
                 stopTailLocked(output);
             } else {
                 scheduleTailCheck(output, unit, generation,
-                    (unsigned)fmax(1, fmin(100, ceil((limit-elapsed)*1000))));
+                    (unsigned)fmax(1, fmin(100, ceil((hard-elapsed)*1000))));
             }
         }
         pthread_mutex_unlock(&sg_outputsLock);
@@ -1271,7 +1288,10 @@ static OSStatus stopOutput(AudioUnit unit) {
     if (sg_tailLifecycleTracked && millis && output && output == music() && !anotherRunning &&
         atomic_load(&output->running) && atomic_load(&output->taken) && atomic_load(&output->source)) {
         uint64_t generation = ++output->tailGeneration;
-        atomic_store(&output->tailQuietGeneration, 0);
+        atomic_store(&output->tailReadyGeneration, 0);
+        atomic_store(&output->tailRenderedAt, 0);
+        storeFloat(&output->tailPeakBits, 0);
+        storeFloat(&output->tailGainBits, 1);
         atomic_store(&output->tailLimitMillis, millis);
         atomic_store(&output->tailStartedAt, mach_absolute_time());
         atomic_store_explicit(&output->tailSilence, true, memory_order_release);
