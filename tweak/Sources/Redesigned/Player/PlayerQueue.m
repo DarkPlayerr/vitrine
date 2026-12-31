@@ -358,6 +358,8 @@ static const NSInteger kPlayed = -1;
             [UIView animateWithDuration:0.14 delay:0 options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionCurveEaseOut
                              animations:show completion:nil];
         } else {
+            [_dragShadow.layer removeAllAnimations];
+            [_dragBlur.layer removeAllAnimations];
             show();
         }
         return;
@@ -390,6 +392,8 @@ static const NSInteger kPlayed = -1;
         [UIView animateWithDuration:0.13 delay:0 options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionCurveEaseOut
                          animations:hide completion:done];
     } else {
+        [_dragShadow.layer removeAllAnimations];
+        [_dragBlur.layer removeAllAnimations];
         hide();
         done(YES);
     }
@@ -403,7 +407,7 @@ static const NSInteger kPlayed = -1;
     _dragInteractive = NO;
     _dragStateActive = NO;
     _dragDropSettling = NO;
-    if (_dragBackdropVisible || _dragBlur || _dragSavedClips) [self updateDragBackdropAnimated:NO];
+    if (_dragBackdropVisible || _dragBlur || _dragShadow || _dragSavedClips) [self updateDragBackdropAnimated:NO];
 }
 - (NSArray<UIAccessibilityCustomAction *> *)accessibilityCustomActions { return self.actions(); }
 @end
