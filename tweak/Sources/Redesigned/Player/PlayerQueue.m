@@ -657,7 +657,9 @@ static const NSInteger kPlayed = -1;
         _next = first == 0 ? 0 : all;
         if (first && first < (NSInteger)sections.count)
             _next = CGRectGetMinY([_list layoutAttributesForSupplementaryElementOfKind:UICollectionElementKindSectionHeader atIndexPath:[NSIndexPath indexPathForItem:0 inSection:first]].frame);
-        CGFloat foot = MAX(kFade, _list.bounds.size.height - (all - _next));
+        CGFloat visibleH = self.bounds.size.height;
+        CGFloat hiddenTail = MAX(0.0, _list.bounds.size.height - visibleH);
+        CGFloat foot = MAX(kFade, visibleH - (all - _next)) + hiddenTail;
         if (fabs(_list.contentInset.bottom - foot) > 0.5) _list.contentInset = UIEdgeInsetsMake(0, 0, foot, 0);
         if (!_scrolled && fabs(_list.contentOffset.y - _next) > 0.5) _list.contentOffset = CGPointMake(0, _next);
         [_list layoutIfNeeded];
@@ -665,6 +667,20 @@ static const NSInteger kPlayed = -1;
         if (fabs(_height - all) < 0.5) break;
     }
     _placing = NO;
+}
+
+- (CGFloat)fullListHeightForBounds:(CGRect)bounds {
+    CGFloat h = bounds.size.height;
+    if (!SGEnabled(SGRKeyPlayerQueueDragHideControls) || !self.window || h < 1.0) return h;
+    if (UIAccessibilityIsVoiceOverRunning() || UIAccessibilityIsSwitchControlRunning()) return h;
+    UIView *playerHost = SGRPlayerSpotifyView() ?: self.window;
+    if (!playerHost || playerHost.window != self.window) playerHost = self.window;
+    CGRect hostInSelf = [self convertRect:playerHost.bounds fromView:playerHost];
+    if (CGRectIsNull(hostInSelf) || CGRectIsInfinite(hostInSelf)
+        || !isfinite(hostInSelf.origin.y) || !isfinite(hostInSelf.size.height)) return h;
+    CGFloat fullH = CGRectGetMaxY(hostInSelf) - bounds.origin.y;
+    if (!isfinite(fullH) || fullH <= h + 0.5 || fullH >= 4096.0) return h;
+    return fullH;
 }
 
 - (void)animateBottomFadeMaskOnNextLayoutWithMass:(CGFloat)mass stiffness:(CGFloat)stiffness damping:(CGFloat)damping {
@@ -726,18 +742,20 @@ static const NSInteger kPlayed = -1;
             addSpring(@"locations", @"sgr_maskLocs", fromLocations, targetLocations);
         }
     }
+    CGRect listFrame = bounds;
+    listFrame.size.height = [self fullListHeightForBounds:bounds];
     _placing = YES;
     BOOL controlsBusy = SGRPlayerQueueControlsHidden();
-    BOOL keepTallList = controlsBusy && bounds.size.height < _list.frame.size.height && fabs(bounds.size.width - _list.frame.size.width) < 0.5;
-    if (!keepTallList && !CGRectEqualToRect(_list.frame, bounds)) {
-        if ((controlsBusy && bounds.size.height > _list.frame.size.height)
-            || (_needsLayoutAfterDrag && bounds.size.height < _list.frame.size.height)) {
+    BOOL keepTallList = controlsBusy && listFrame.size.height < _list.frame.size.height && fabs(listFrame.size.width - _list.frame.size.width) < 0.5;
+    if (!keepTallList && !CGRectEqualToRect(_list.frame, listFrame)) {
+        if ((controlsBusy && listFrame.size.height > _list.frame.size.height)
+            || (_needsLayoutAfterDrag && listFrame.size.height < _list.frame.size.height)) {
             [UIView performWithoutAnimation:^{
-                _list.frame = bounds;
+                _list.frame = listFrame;
                 [_list layoutIfNeeded];
             }];
         } else {
-            _list.frame = bounds;
+            _list.frame = listFrame;
         }
     }
     _empty.font = SGRFont(UIFontTextStyleBody, UIFontWeightRegular, UIContentSizeCategoryAccessibilityExtraLarge);
