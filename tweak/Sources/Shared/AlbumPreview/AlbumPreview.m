@@ -4,6 +4,10 @@
 
 typedef NS_ENUM(NSInteger, SGAlbumContext) { SGAlbumHeader, SGAlbumTracks, SGAlbumRelated };
 
+static NSString *const SGAlbumSampleTitle = @"Starboy";
+static NSString *const SGAlbumSampleArtist = @"The Weeknd";
+static NSString *const SGAlbumSampleMetadata = @"R&B/Soul · Album · 2016";
+
 static BOOL shown(SGModRow *row) {
     return row && (SGFlag(row.key, row.defaultOn) != row.inverted);
 }
@@ -39,13 +43,21 @@ static UIImageView *icon(NSString *name, UIColor *color, CGFloat side) {
     view.tintColor = color; view.contentMode = UIViewContentModeScaleAspectFit;
     width(view, side); height(view, side); return view;
 }
-static UIView *pill(NSString *name, NSString *symbol, BOOL filled, BOOL redesigned) {
-    UIColor *ink = filled ? UIColor.blackColor : UIColor.whiteColor;
-    UIStackView *v = stack(@[icon(symbol, ink, 15), text(name, 13, UIFontWeightSemibold, ink)], UILayoutConstraintAxisHorizontal, 6);
-    v.layoutMargins = UIEdgeInsetsMake(5, 10, 5, 10);
-    v.layoutMarginsRelativeArrangement = YES;
-    v.backgroundColor = filled ? (redesigned ? UIColor.whiteColor : SGColorRGB(0x1ED760)) : surface();
-    v.layer.cornerRadius = 14; height(v, 28); return v;
+static UIView *playCapsule(void) {
+    UIView *plate = [UIView new];
+    plate.backgroundColor = UIColor.whiteColor;
+    plate.accessibilityIdentifier=@"album-preview-play-capsule";
+    plate.layer.cornerRadius = 21.5;
+    height(plate,43); width(plate,132);
+    UIStackView *group = stack(@[icon(@"play.fill",UIColor.blackColor,15),
+        text(SGL(@"Play"),15,UIFontWeightSemibold,UIColor.blackColor)],UILayoutConstraintAxisHorizontal,8);
+    group.accessibilityIdentifier=@"album-preview-play-group";
+    group.translatesAutoresizingMaskIntoConstraints=NO; [plate addSubview:group];
+    [NSLayoutConstraint activateConstraints:@[
+        [group.centerXAnchor constraintEqualToAnchor:plate.centerXAnchor],
+        [group.centerYAnchor constraintEqualToAnchor:plate.centerYAnchor]
+    ]];
+    return plate;
 }
 
 // Original, synthetic illustration, no album artwork or video lookup.
@@ -163,9 +175,9 @@ static UIView *pill(NSString *name, NSString *symbol, BOOL filled, BOOL redesign
 - (UIView *)header {
     SGAlbumSampleArt *art=[SGAlbumSampleArt new]; height(art,82);
     art.motion=_redesigned && [self shows:SGAlbumPreviewMotion]; [self remember:art role:SGAlbumPreviewMotion];
-    UILabel *title=text(@"Blue Hour",20,UIFontWeightBold,UIColor.whiteColor);
-    UILabel *artist=text(@"Nova",15,UIFontWeightRegular,soft());
-    UILabel *meta=text(@"2026",12,UIFontWeightRegular,[UIColor colorWithWhite:1 alpha:.45]);
+    UILabel *title=text(SGAlbumSampleTitle,20,UIFontWeightBold,UIColor.whiteColor);
+    UILabel *artist=text(SGAlbumSampleArtist,15,UIFontWeightRegular,soft());
+    UILabel *meta=text(SGAlbumSampleMetadata,12,UIFontWeightRegular,[UIColor colorWithWhite:1 alpha:.45]);
     for(UILabel *label in @[title,artist,meta]) label.textAlignment=NSTextAlignmentCenter;
     UIView *shuffle=icon(@"shuffle",UIColor.whiteColor,20);
     UIView *shuffleDisc=[UIView new]; shuffleDisc.backgroundColor=surface(); shuffleDisc.layer.cornerRadius=20;
@@ -175,9 +187,7 @@ static UIView *pill(NSString *name, NSString *symbol, BOOL filled, BOOL redesign
     UIView *plusDisc=[UIView new]; plusDisc.backgroundColor=surface(); plusDisc.layer.cornerRadius=20;
     width(plusDisc,40); height(plusDisc,40); plus.translatesAutoresizingMaskIntoConstraints=NO; [plusDisc addSubview:plus];
     [NSLayoutConstraint activateConstraints:@[[plus.centerXAnchor constraintEqualToAnchor:plusDisc.centerXAnchor],[plus.centerYAnchor constraintEqualToAnchor:plusDisc.centerYAnchor]]];
-    UIView *play=pill(SGL(@"Play"),@"play.fill",YES,_redesigned);
-    for(NSLayoutConstraint *c in play.constraints) if(c.firstAttribute==NSLayoutAttributeHeight) c.constant=43;
-    play.layer.cornerRadius=21.5; width(play,132);
+    UIView *play=playCapsule();
     NSMutableArray *actions=[NSMutableArray arrayWithObjects:shuffleDisc,play,nil];
     if(_redesigned || [self shows:SGAlbumPreviewAdd]) { [actions addObject:plusDisc]; [self remember:plusDisc role:SGAlbumPreviewAdd]; }
     UIStackView *buttons=stack(actions,UILayoutConstraintAxisHorizontal,12);
@@ -192,17 +202,23 @@ static UIView *pill(NSString *name, NSString *symbol, BOOL filled, BOOL redesign
     } else {
         SGAlbumPreviewRole roles[]={SGAlbumPreviewExplore,SGAlbumPreviewDownload,SGAlbumPreviewMore};
         NSArray *icons=@[@"play.rectangle",@"arrow.down.circle",@"ellipsis"];
-        NSMutableArray *items=[NSMutableArray array];
-        for(NSUInteger i=0;i<3;i++) if([self shows:roles[i]]) {
-            UIView *v=icon(icons[i],UIColor.whiteColor,17); [self remember:v role:roles[i]]; [items addObject:v];
+        // A focused native option may showcase its glyph within the cover.
+        // The resting hero retains only the three reference transport controls.
+        for(NSUInteger i=0;i<3;i++) if([self rowForRole:roles[i]] == _focus && [self shows:roles[i]]) {
+            UIView *v=icon(icons[i],UIColor.whiteColor,17); [self remember:v role:roles[i]];
+            v.translatesAutoresizingMaskIntoConstraints=NO; [art addSubview:v];
+            [NSLayoutConstraint activateConstraints:@[
+                [v.topAnchor constraintEqualToAnchor:art.topAnchor constant:8],
+                [v.trailingAnchor constraintEqualToAnchor:art.trailingAnchor constant:-8]
+            ]];
         }
-        if(items.count) [top addArrangedSubview:stack(items,UILayoutConstraintAxisHorizontal,16)];
     }
     return top;
 }
 - (UIView *)tracks {
     NSMutableArray *list = [NSMutableArray array];
-    NSArray *titles = @[@"Dawn", @"Afterglow", @"Nightfall"];
+    NSArray *titles = @[SGAlbumSampleTitle, @"Party Monster", @"False Alarm"];
+    // Illustrative sample play counts; not live album statistics.
     NSArray *counts = @[@1248, @892, @591];
     for (NSUInteger i = 0; i < titles.count; i++) {
         NSMutableArray *row = [NSMutableArray array];
@@ -214,7 +230,7 @@ static UIView *pill(NSString *name, NSString *symbol, BOOL filled, BOOL redesign
         UILabel *title = text(titles[i], 15, UIFontWeightSemibold, UIColor.whiteColor);
         NSMutableArray *labels = [NSMutableArray arrayWithObject:title];
         NSMutableArray<NSString *> *parts = [NSMutableArray array];
-        if ([self shows:SGAlbumPreviewArtists] || i == 1) [parts addObject:i == 1 ? @"Nova, Sol" : @"Nova"];
+        if (i == 0 || [self shows:SGAlbumPreviewArtists]) [parts addObject:i == 0 ? @"The Weeknd, Daft Punk" : SGAlbumSampleArtist];
         if ([self shows:SGAlbumPreviewCounts]) [parts addObject:[NSNumberFormatter localizedStringFromNumber:counts[i] numberStyle:NSNumberFormatterDecimalStyle]];
         if (parts.count) {
             UILabel *detail = text([parts componentsJoinedByString:@"  ·  "], 12, UIFontWeightRegular, soft());
@@ -255,7 +271,7 @@ static UIView *pill(NSString *name, NSString *symbol, BOOL filled, BOOL redesign
     }
     [_body removeFromSuperview]; _parts = [NSMutableDictionary dictionary];
     BOOL artBackground = _context == SGAlbumHeader && (_redesigned || [self shows:SGAlbumPreviewBackdrop]);
-    _card.backgroundColor = artBackground ? SGColorRGB(0x141631) : SGColorRGB(0x242427);
+    _card.backgroundColor = _context == SGAlbumHeader ? (artBackground ? SGColorRGB(0x141631) : SGColorRGB(0x111329)) : SGColorRGB(0x242427);
     UIView *content = _context == SGAlbumHeader ? [self header] : _context == SGAlbumTracks ? [self tracks] : [self related];
     // Reserve room for the context and status, even when the last visible row disappears.
     UIView *filler = [UIView new];

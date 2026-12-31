@@ -74,7 +74,7 @@ static NSArray<UIView *> *allViews(UIView *root) {
                 for (UIView *v in allViews([self card])) if ([v isKindOfClass:UILabel.class]) {
                     NSString *label = ((UILabel *)v).text;
                     number |= [label isEqualToString:@"1"];
-                    artist |= [label isEqualToString:@"Nova"] || [label hasPrefix:@"Nova  ·"];
+                    artist |= [label isEqualToString:@"The Weeknd"] || [label hasPrefix:@"The Weeknd  ·"];
                     count |= [label containsString:sampleCount];
                 }
                 BOOL correct = j == 0 ? number == actual : j == 1 ? count == actual : artist == actual;
@@ -92,12 +92,25 @@ static NSArray<UIView *> *allViews(UIView *root) {
         [self choose:1];
         UIView *card = [self card]; BOOL number = NO, artist = NO;
         for (UIView *v in allViews(card)) if ([v isKindOfClass:UILabel.class]) {
-            NSString *t = ((UILabel *)v).text; number |= [t isEqualToString:@"1"]; artist |= [t isEqualToString:@"Nova, Sol"];
+            NSString *t = ((UILabel *)v).text; number |= [t isEqualToString:@"1"]; artist |= [t isEqualToString:@"The Weeknd, Daft Punk"];
         }
         [self check:number && artist text:@"numbers and guest credit remain in actual track sample"];
     }
     [self.page.tableView setContentOffset:CGPointMake(0, -self.page.tableView.adjustedContentInset.top) animated:NO];
     [self choose:0]; [self.page.view layoutIfNeeded];
+    UIView *plate = part([self card], @"album-preview-play-capsule");
+    UIView *group = part([self card], @"album-preview-play-group");
+    [self check:plate && group && [plate.backgroundColor isEqual:UIColor.whiteColor]
+        && fabs(CGRectGetMidX(group.frame) - CGRectGetMidX(plate.bounds)) < 1
+        && fabs(CGRectGetMidY(group.frame) - CGRectGetMidY(plate.bounds)) < 1
+        text:@"Play capsule is white and glyph/label group centered"];
+    BOOL title=NO, artist=NO, metadata=NO;
+    for(UIView *v in allViews([self card])) if([v isKindOfClass:UILabel.class]) {
+        NSString *t=((UILabel *)v).text;
+        title|=[t isEqualToString:@"Starboy"]; artist|=[t isEqualToString:@"The Weeknd"];
+        metadata|=[t isEqualToString:@"R&B/Soul · Album · 2016"];
+    }
+    [self check:title && artist && metadata text:@"Starboy sample metadata"];
     [self finish];
 }
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {

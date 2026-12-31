@@ -1,8 +1,7 @@
 # Album settings preview harness
 
 An isolated UIKit app built from the actual native and redesigned Album settings
-factories, the shared preview, and the settings framework. The illustration,
-names and counts are synthetic; it does not fetch artwork, inspect an account,
+factories, the shared preview, and the settings framework. The art and play counts are synthetic; track/album labels use Starboy as an illustrative example. It does not fetch artwork, inspect an account,
 or play anything.
 
     ./build.sh
