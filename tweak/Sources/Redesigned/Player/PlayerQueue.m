@@ -730,7 +730,8 @@ static const NSInteger kPlayed = -1;
     BOOL controlsBusy = SGRPlayerQueueControlsHidden();
     BOOL keepTallList = controlsBusy && bounds.size.height < _list.frame.size.height && fabs(bounds.size.width - _list.frame.size.width) < 0.5;
     if (!keepTallList && !CGRectEqualToRect(_list.frame, bounds)) {
-        if (controlsBusy && bounds.size.height > _list.frame.size.height) {
+        if ((controlsBusy && bounds.size.height > _list.frame.size.height)
+            || (_needsLayoutAfterDrag && bounds.size.height < _list.frame.size.height)) {
             [UIView performWithoutAnimation:^{
                 _list.frame = bounds;
             }];
