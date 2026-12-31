@@ -20,10 +20,6 @@
 static const CGFloat kCover = SGSongCoverSide, kRowPadding = 4, kFade = 16;
 static const NSUInteger kAskedAtOnce = 50;
 
-@interface CALayer (SGRQueue)
-@property (nonatomic) BOOL allowsGroupBlending;
-@end
-
 @interface SPTPlayerQueueImplementation : NSObject <NSCopying>
 @property (nonatomic, readonly) SPTPlayerTrack *track;
 @property (nonatomic, copy) NSArray<SPTPlayerTrack *> *prevTracks, *nextTracks;
@@ -246,8 +242,8 @@ static CGRect headerMirrorRect(CGRect frame, CGFloat totalWidth, BOOL rtl) {
     return frame;
 }
 
-// Section header styled after Apple Music's queue headings: 17pt semibold title, 13.5pt plusL subtitle,
-// leading infinity glyph for Autoplay, and a 17pt regular plusL Clear action on the title line.
+// Section header styled after Apple Music's queue headings: 17pt semibold title, 13.5pt secondary subtitle,
+// leading infinity glyph for Autoplay, and a 17pt regular Clear action on the title line.
 @interface SGRQueueHeaderCell : UICollectionViewListCell
 @property (nonatomic, readonly) UILabel *titleLabel;
 @property (nonatomic, readonly) UILabel *subtitleLabel;
@@ -276,9 +272,6 @@ static CGRect headerMirrorRect(CGRect frame, CGFloat totalWidth, BOOL rtl) {
     self.backgroundConfiguration = UIBackgroundConfiguration.clearConfiguration;
     self.contentConfiguration = nil;
     self.isAccessibilityElement = NO;
-    // Keep plusL subtitle/action blending straight onto the player background during fades.
-    self.layer.allowsGroupOpacity = NO;
-    self.contentView.layer.allowsGroupBlending = NO;
 
     _iconView = [UIImageView new];
     _iconView.contentMode = UIViewContentModeScaleAspectFit;
@@ -294,14 +287,12 @@ static CGRect headerMirrorRect(CGRect frame, CGFloat totalWidth, BOOL rtl) {
 
     _subtitleLabel = [UILabel new];
     _subtitleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
-    _subtitleLabel.layer.compositingFilter = @"plusL";
     _subtitleLabel.hidden = YES;
     [self.contentView addSubview:_subtitleLabel];
 
     _clearButton = [UIButton buttonWithType:UIButtonTypeCustom];
     [_clearButton setTitle:SGL(@"Clear queue") forState:UIControlStateNormal];
     _clearButton.contentHorizontalAlignment = UIControlContentHorizontalAlignmentRight;
-    _clearButton.layer.compositingFilter = @"plusL";
     _clearButton.hidden = YES;
     [_clearButton addTarget:self action:@selector(handleClear) forControlEvents:UIControlEventTouchUpInside];
     [self.contentView addSubview:_clearButton];
@@ -493,8 +484,6 @@ static CGRect headerMirrorRect(CGRect frame, CGFloat totalWidth, BOOL rtl) {
     UICollectionViewCompositionalLayout *layout = [[UICollectionViewCompositionalLayout alloc]
         initWithSectionProvider:^(NSInteger index, id<NSCollectionLayoutEnvironment> environment) { return [weakSelf section:index in:environment]; }];
     self.clipsToBounds = NO;
-    self.layer.allowsGroupBlending = NO;
-    self.layer.allowsGroupOpacity = NO;
     _list = [[SGRQueueList alloc] initWithFrame:self.bounds collectionViewLayout:layout];
     _list.backgroundColor = UIColor.clearColor;
     _list.showsVerticalScrollIndicator = NO;
@@ -502,8 +491,6 @@ static CGRect headerMirrorRect(CGRect frame, CGFloat totalWidth, BOOL rtl) {
     _list.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
     _list.prefetchingEnabled = NO;   // a row made ahead is not among the visible ones that a late cover or name is put in
     _list.delegate = self;
-    _list.layer.allowsGroupBlending = NO;
-    _list.layer.allowsGroupOpacity = NO;
     self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;   // its menu's too, on a phone in light mode
     SGRHideTopEdge(_list);
     [_list addGestureRecognizer:[SGRQueueHold new]];
