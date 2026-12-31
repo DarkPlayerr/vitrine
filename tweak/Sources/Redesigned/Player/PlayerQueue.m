@@ -249,15 +249,27 @@ static const NSInteger kPlayed = -1;
     }
     return self;
 }
-- (void)layoutSubviews {
-    [super layoutSubviews];
+- (void)syncSublayerFrames {
+    CGRect b = self.bounds;
     if (_backdrop) {
         [CATransaction begin];
         [CATransaction setDisableActions:YES];
-        _backdrop.frame = self.bounds;
+        _backdrop.frame = b;
         [CATransaction commit];
     }
-    _content.frame = self.bounds;
+    _content.frame = b;
+}
+- (void)setFrame:(CGRect)frame {
+    [super setFrame:frame];
+    [self syncSublayerFrames];
+}
+- (void)setBounds:(CGRect)bounds {
+    [super setBounds:bounds];
+    [self syncSublayerFrames];
+}
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    [self syncSublayerFrames];
 }
 - (void)dealloc {
     _backdrop.delegate = nil;
@@ -270,11 +282,13 @@ static const NSInteger kPlayed = -1;
 @property (nonatomic, copy) NSArray<UIAccessibilityCustomAction *> *(^actions)(void);
 - (void)setDragInteractive:(BOOL)interactive animated:(BOOL)animated;
 - (void)endDragBackdropAnimated:(BOOL)animated;
+- (void)endDragBackdropAnimated:(BOOL)animated completion:(dispatch_block_t)completion;
 - (void)setDragStateActive:(BOOL)active animated:(BOOL)animated;
 @end
 @implementation SGRQueueCell {
     SGRQueueDragShadowView *_dragShadow;
     SGRQueueDragBlurView *_dragBlur;
+    dispatch_block_t _dragBackdropDone;
     NSUInteger _dragBackdropToken;
     BOOL _dragInteractive, _dragStateActive, _dragDropSettling, _dragBackdropVisible, _dragSavedClips, _dragPrevClips;
 }
@@ -289,14 +303,21 @@ static const NSInteger kPlayed = -1;
     return SGEnabled(SGRKeyPlayerQueueDragBlur);
 }
 - (void)setDragInteractive:(BOOL)interactive animated:(BOOL)animated {
-    if (interactive) _dragDropSettling = NO;
+    if (interactive) {
+        _dragDropSettling = NO;
+        _dragBackdropDone = nil;
+    }
     _dragInteractive = interactive;
     [self updateDragBackdropAnimated:animated];
 }
 - (void)endDragBackdropAnimated:(BOOL)animated {
+    [self endDragBackdropAnimated:animated completion:nil];
+}
+- (void)endDragBackdropAnimated:(BOOL)animated completion:(dispatch_block_t)completion {
     _dragInteractive = NO;
     _dragStateActive = NO;
     _dragDropSettling = YES;
+    _dragBackdropDone = [completion copy];
     [self updateDragBackdropAnimated:animated];
 }
 - (void)setDragStateActive:(BOOL)active animated:(BOOL)animated {
@@ -308,40 +329,53 @@ static const NSInteger kPlayed = -1;
     _dragStateActive = active;
     [self updateDragBackdropAnimated:animated];
 }
-- (void)layoutDragBackdrop {
+- (CGRect)dragBackdropFrame {
     CGRect b = self.bounds;
     CGRect frame = b;
     if (self.window) {
         CGRect winInSelf = [self convertRect:self.window.bounds fromView:self.window];
         if (!CGRectIsNull(winInSelf) && !CGRectIsInfinite(winInSelf)
             && isfinite(winInSelf.origin.x) && isfinite(winInSelf.size.width)
-            && winInSelf.size.width >= b.size.width && winInSelf.size.width < 4096.0) {
+            && winInSelf.size.width > 1.0
+            && winInSelf.size.width >= b.size.width - 1.0
+            && winInSelf.size.width < 4096.0) {
             frame.origin.x = winInSelf.origin.x;
             frame.size.width = winInSelf.size.width;
         }
     }
+    return frame;
+}
+- (void)layoutDragBackdrop {
+    CGRect frame = [self dragBackdropFrame];
     _dragShadow.frame = frame;
     _dragBlur.frame = frame;
 }
+- (void)finishDragBackdropCompletion {
+    dispatch_block_t finish = _dragBackdropDone;
+    _dragBackdropDone = nil;
+    if (finish) finish();
+}
 - (void)updateDragBackdropAnimated:(BOOL)animated {
     BOOL want = SGEnabled(SGRKeyPlayerQueueDragBlur) && (_dragInteractive || _dragStateActive);
-    BOOL settled = want ? (_dragBlur != nil) : (animated || (!_dragSavedClips && (!_dragBlur || _dragBlur.hidden) && (!_dragShadow || _dragShadow.hidden)));
+    BOOL settled = want ? (_dragBlur != nil) : (animated || (!_dragSavedClips && !_dragBackdropDone && (!_dragBlur || _dragBlur.hidden) && (!_dragShadow || _dragShadow.hidden)));
     if (want == _dragBackdropVisible && settled) return;
     _dragBackdropVisible = want;
     NSUInteger token = ++_dragBackdropToken;
     if (want) {
+        _dragBackdropDone = nil;
         if (!_dragSavedClips) {
             _dragSavedClips = YES;
             _dragPrevClips = self.clipsToBounds;
             self.clipsToBounds = NO;
         }
+        CGRect backdropFrame = [self dragBackdropFrame];
         if (!_dragShadow) {
-            _dragShadow = [[SGRQueueDragShadowView alloc] initWithFrame:self.bounds];
+            _dragShadow = [[SGRQueueDragShadowView alloc] initWithFrame:backdropFrame];
             _dragShadow.alpha = 0;
             [self insertSubview:_dragShadow atIndex:0];
         }
         if (!_dragBlur) {
-            _dragBlur = [[SGRQueueDragBlurView alloc] initWithFrame:self.bounds];
+            _dragBlur = [[SGRQueueDragBlurView alloc] initWithFrame:backdropFrame];
             _dragBlur.alpha = 0;
             [self insertSubview:_dragBlur atIndex:1];
         }
@@ -349,7 +383,8 @@ static const NSInteger kPlayed = -1;
         _dragBlur.hidden = NO;
         [self sendSubviewToBack:_dragBlur];
         [self sendSubviewToBack:_dragShadow];
-        [self layoutDragBackdrop];
+        _dragShadow.frame = backdropFrame;
+        _dragBlur.frame = backdropFrame;
         void (^show)(void) = ^{
             self->_dragShadow.alpha = 1.0;
             self->_dragBlur.alpha = 1.0;
@@ -369,6 +404,7 @@ static const NSInteger kPlayed = -1;
             self.clipsToBounds = _dragPrevClips;
             _dragSavedClips = NO;
         }
+        [self finishDragBackdropCompletion];
         return;
     }
     __weak SGRQueueCell *weakSelf = self;
@@ -387,6 +423,7 @@ static const NSInteger kPlayed = -1;
             cell.clipsToBounds = cell->_dragPrevClips;
             cell->_dragSavedClips = NO;
         }
+        [cell finishDragBackdropCompletion];
     };
     if (animated && !SGRReduceMotion()) {
         [UIView animateWithDuration:0.13 delay:0 options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionCurveEaseOut
@@ -400,14 +437,19 @@ static const NSInteger kPlayed = -1;
 }
 - (void)layoutSubviews {
     [super layoutSubviews];
-    if (_dragBlur && !_dragBlur.hidden) [self layoutDragBackdrop];
+    if ((_dragBlur && !_dragBlur.hidden) || (_dragShadow && !_dragShadow.hidden)) [self layoutDragBackdrop];
 }
 - (void)prepareForReuse {
     [super prepareForReuse];
     _dragInteractive = NO;
     _dragStateActive = NO;
     _dragDropSettling = NO;
-    if (_dragBackdropVisible || _dragBlur || _dragShadow || _dragSavedClips) [self updateDragBackdropAnimated:NO];
+    if (_dragBackdropVisible || _dragBlur || _dragShadow || _dragSavedClips || _dragBackdropDone) [self updateDragBackdropAnimated:NO];
+}
+- (void)dealloc {
+    dispatch_block_t finish = _dragBackdropDone;
+    _dragBackdropDone = nil;
+    if (finish) finish();
 }
 - (NSArray<UIAccessibilityCustomAction *> *)accessibilityCustomActions { return self.actions(); }
 @end
@@ -456,12 +498,32 @@ static const NSInteger kPlayed = -1;
 @property (nonatomic, readonly) BOOL hasInteractiveMovement;
 @property (nonatomic, copy) dispatch_block_t interactiveMovementDidBegin;
 @property (nonatomic, copy) dispatch_block_t interactiveMovementDidEnd;
+@property (nonatomic, copy) dispatch_block_t dragBackdropDidBegin;
+@property (nonatomic, copy) dispatch_block_t dragBackdropDidEnd;
 @end
 @implementation SGRQueueList {
     NSUInteger _movementGeneration;
+    NSUInteger _backdropGeneration;
     __weak SGRQueueCell *_draggedCell;
     NSInteger _draggedSection;
     BOOL _hasDraggedSection;
+    BOOL _backdropActive;
+    BOOL _savedListClips;
+    BOOL _prevListClips;
+}
+- (void)setDragBackdropUnclipped:(BOOL)unclipped {
+    if (unclipped) {
+        if (!_savedListClips) {
+            _savedListClips = YES;
+            _prevListClips = self.clipsToBounds;
+            self.clipsToBounds = NO;
+        }
+        return;
+    }
+    if (_savedListClips) {
+        self.clipsToBounds = _prevListClips;
+        _savedListClips = NO;
+    }
 }
 - (BOOL)beginInteractiveMovementForItemAtIndexPath:(NSIndexPath *)indexPath {
     if (!indexPath || indexPath.section < 0 || indexPath.section >= [self numberOfSections]) return NO;
@@ -471,6 +533,12 @@ static const NSInteger kPlayed = -1;
         _hasInteractiveMovement = YES;
         _draggedSection = indexPath.section;
         _hasDraggedSection = YES;
+        if (SGEnabled(SGRKeyPlayerQueueDragBlur)) {
+            _backdropGeneration++;
+            _backdropActive = YES;
+            [self setDragBackdropUnclipped:YES];
+            if (_dragBackdropDidBegin) _dragBackdropDidBegin();
+        }
         UICollectionViewCell *cell = [self cellForItemAtIndexPath:indexPath];
         if ([cell isKindOfClass:SGRQueueCell.class]) {
             _draggedCell = (SGRQueueCell *)cell;
@@ -505,6 +573,16 @@ static const NSInteger kPlayed = -1;
     [super updateInteractiveMovementTargetPosition:targetPosition];
 }
 
+- (dispatch_block_t)makeBackdropFinishForGeneration:(NSUInteger)backdropGeneration {
+    __weak SGRQueueList *weakSelf = self;
+    return ^{
+        SGRQueueList *list = weakSelf;
+        if (!list || list->_backdropGeneration != backdropGeneration || list->_hasInteractiveMovement) return;
+        list->_backdropActive = NO;
+        [list setDragBackdropUnclipped:NO];
+        if (list->_dragBackdropDidEnd) list->_dragBackdropDidEnd();
+    };
+}
 - (void)endInteractiveMovement {
     [super endInteractiveMovement];
     if (!_hasInteractiveMovement) return;
@@ -515,10 +593,12 @@ static const NSInteger kPlayed = -1;
         if (!list || list->_movementGeneration != generation) return;
         SGRQueueCell *cell = list->_draggedCell;
         list->_draggedCell = nil;
-        [cell endDragBackdropAnimated:!SGRReduceMotion()];
         list->_hasInteractiveMovement = NO;
         list->_hasDraggedSection = NO;
         list->_draggedSection = NSNotFound;
+        dispatch_block_t finishBackdrop = list->_backdropActive ? [list makeBackdropFinishForGeneration:list->_backdropGeneration] : nil;
+        if (cell) [cell endDragBackdropAnimated:!SGRReduceMotion() completion:finishBackdrop];
+        else if (finishBackdrop) finishBackdrop();
         if (list->_interactiveMovementDidEnd) list->_interactiveMovementDidEnd();
     });
 }
@@ -527,10 +607,13 @@ static const NSInteger kPlayed = -1;
         _movementGeneration++;
         SGRQueueCell *cell = _draggedCell;
         _draggedCell = nil;
-        [cell endDragBackdropAnimated:self.window != nil && !SGRReduceMotion()];
         _hasInteractiveMovement = NO;
         _hasDraggedSection = NO;
         _draggedSection = NSNotFound;
+        BOOL animate = self.window != nil && !SGRReduceMotion();
+        dispatch_block_t finishBackdrop = _backdropActive ? [self makeBackdropFinishForGeneration:_backdropGeneration] : nil;
+        if (cell) [cell endDragBackdropAnimated:animate completion:finishBackdrop];
+        else if (finishBackdrop) finishBackdrop();
         [super cancelInteractiveMovement];
         if (_interactiveMovementDidEnd) _interactiveMovementDidEnd();
         return;
@@ -623,23 +706,25 @@ static const NSInteger kPlayed = -1;
     _list.delegate = self;
     _list.layer.allowsGroupBlending = NO;
     _list.layer.allowsGroupOpacity = NO;
-    _list.interactiveMovementDidBegin = ^{
+    _list.dragBackdropDidBegin = ^{
         SGRQueueView *view = weakSelf;
         if (!view) return;
-        if (SGEnabled(SGRKeyPlayerQueueDragBlur)) {
-            SGPlayFeedback(SGFeedbackGrab);
-            // Drop the offscreen layer.mask compositing pass while keeping rectilinear clipping on _listWrap.
-            view->_dragHidMask = YES;
-            view->_listWrap.layer.mask = nil;
-        }
+        SGPlayFeedback(SGFeedbackGrab);
+        // Drop the offscreen layer.mask compositing pass while keeping rectilinear vertical clipping on _listWrap.
+        view->_dragHidMask = YES;
+        view->_listWrap.layer.mask = nil;
     };
-    _list.interactiveMovementDidEnd = ^{
+    _list.dragBackdropDidEnd = ^{
         SGRQueueView *view = weakSelf;
         if (!view || view->_list.hasInteractiveMovement) return;
         if (view->_dragHidMask) {
             view->_dragHidMask = NO;
             view->_listWrap.layer.mask = view->_fade;
         }
+    };
+    _list.interactiveMovementDidEnd = ^{
+        SGRQueueView *view = weakSelf;
+        if (!view || view->_list.hasInteractiveMovement) return;
         if (view->_needsShowAfterDrag) {
             view->_needsShowAfterDrag = NO;
             if (view.window) [view show];
@@ -1012,19 +1097,38 @@ static const NSInteger kPlayed = -1;
     _placing = NO;
 }
 
+- (void)targetWrapFrame:(CGRect *)outWrap listFrame:(CGRect *)outList forBounds:(CGRect)bounds {
+    CGRect wrap = bounds;
+    if (self.window) {
+        CGRect winInSelf = [self convertRect:self.window.bounds fromView:self.window];
+        if (!CGRectIsNull(winInSelf) && !CGRectIsInfinite(winInSelf)
+            && isfinite(winInSelf.origin.x) && isfinite(winInSelf.size.width)
+            && winInSelf.size.width > 1.0
+            && winInSelf.size.width >= bounds.size.width - 1.0
+            && winInSelf.size.width < 4096.0) {
+            wrap.origin.x = winInSelf.origin.x;
+            wrap.size.width = winInSelf.size.width;
+        }
+    }
+    if (outWrap) *outWrap = wrap;
+    if (outList) *outList = CGRectMake(bounds.origin.x - wrap.origin.x, 0.0, bounds.size.width, bounds.size.height);
+}
+
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGRect bounds = self.bounds;
     CGFloat height = bounds.size.height;
     if (height < 1) return;
+    CGRect wrapFrame = bounds, listFrame = bounds;
+    [self targetWrapFrame:&wrapFrame listFrame:&listFrame forBounds:bounds];
+    _placing = YES;
+    if (!CGRectEqualToRect(_listWrap.frame, wrapFrame)) _listWrap.frame = wrapFrame;
+    if (!CGRectEqualToRect(_list.frame, listFrame)) _list.frame = listFrame;
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
-    _fade.frame = bounds;
+    _fade.frame = _listWrap.bounds;
     _fade.locations = @[@0, @(kFade / 2 / height), @(1 - kFade / height), @1];
     [CATransaction commit];
-    _placing = YES;
-    if (!CGRectEqualToRect(_listWrap.frame, bounds)) _listWrap.frame = bounds;
-    if (!CGRectEqualToRect(_list.frame, _listWrap.bounds)) _list.frame = _listWrap.bounds;
     _empty.font = SGRFont(UIFontTextStyleBody, UIFontWeightRegular, UIContentSizeCategoryAccessibilityExtraLarge);
     _empty.frame = CGRectInset(bounds, _margin, 0);
     [self settle];
@@ -1041,11 +1145,16 @@ static const NSInteger kPlayed = -1;
     [super didMoveToWindow];
     if (!self.window) {
         if (_list.hasInteractiveMovement) [_list cancelInteractiveMovement];
+        if (_dragHidMask) {
+            _dragHidMask = NO;
+            _listWrap.layer.mask = _fade;
+        }
         if (_editor.busy) _held = self;
         else [self unobserve];
         return;
     }
     _held = nil;
+    [self setNeedsLayout];
     if (!_observed) {
         id<SGRQueuePlayer> player = SGPlayer();
         _observed = player;
