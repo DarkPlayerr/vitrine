@@ -734,6 +734,7 @@ static const NSInteger kPlayed = -1;
             || (_needsLayoutAfterDrag && bounds.size.height < _list.frame.size.height)) {
             [UIView performWithoutAnimation:^{
                 _list.frame = bounds;
+                [_list layoutIfNeeded];
             }];
         } else {
             _list.frame = bounds;
@@ -898,7 +899,7 @@ static BOOL lacks(SPTPlayerTrack *track) {
 // By a finger, VoiceOver, or a row held at the edge. UIKit moves the list as well, when a row or a heading turns out
 // taller than it had guessed.
 - (void)scrollViewDidScroll:(UIScrollView *)scroll {
-    if (_placing || SGRPlayerQueueControlsHidden()) return;
+    if (_placing || _list.hasInteractiveMovement || SGRPlayerQueueControlsHidden()) return;
     if (scroll.isTracking || scroll.isDecelerating || fabs(scroll.contentSize.height - _height) < 0.5) { _scrolled = YES; return; }
     _height = scroll.contentSize.height;
     [self setNeedsLayout];
