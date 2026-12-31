@@ -483,6 +483,9 @@ static CGRect headerMirrorRect(CGRect frame, CGFloat totalWidth, BOOL rtl) {
 
     UICollectionViewCompositionalLayout *layout = [[UICollectionViewCompositionalLayout alloc]
         initWithSectionProvider:^(NSInteger index, id<NSCollectionLayoutEnvironment> environment) { return [weakSelf section:index in:environment]; }];
+    self.clipsToBounds = NO;
+    self.layer.allowsGroupBlending = NO;
+    self.layer.allowsGroupOpacity = NO;
     _list = [[SGRQueueList alloc] initWithFrame:self.bounds collectionViewLayout:layout];
     _list.backgroundColor = UIColor.clearColor;
     _list.showsVerticalScrollIndicator = NO;
@@ -490,6 +493,8 @@ static CGRect headerMirrorRect(CGRect frame, CGFloat totalWidth, BOOL rtl) {
     _list.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
     _list.prefetchingEnabled = NO;   // a row made ahead is not among the visible ones that a late cover or name is put in
     _list.delegate = self;
+    _list.layer.allowsGroupBlending = NO;
+    _list.layer.allowsGroupOpacity = NO;
     self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;   // its menu's too, on a phone in light mode
     SGRHideTopEdge(_list);
     [_list addGestureRecognizer:[SGRQueueHold new]];
@@ -595,14 +600,16 @@ static CGRect headerMirrorRect(CGRect frame, CGFloat totalWidth, BOOL rtl) {
     cell.accessibilityTraits |= UIAccessibilityTraitButton;
     cell.actions = ^{ return [weakSelf spokenFor:identifier] ?: @[]; };
     if (played) {
-        cell.accessories = @[];
+        if (cell.accessories.count) cell.accessories = @[];
         return;
     }
-    UICellAccessoryReorder *handle = [UICellAccessoryReorder new];
-    handle.displayedState = UICellAccessoryDisplayedAlways;
-    handle.showsVerticalSeparator = NO;
-    handle.tintColor = SGRTertiary();
-    cell.accessories = @[handle];
+    if (!cell.accessories.count) {
+        UICellAccessoryReorder *handle = [UICellAccessoryReorder new];
+        handle.displayedState = UICellAccessoryDisplayedAlways;
+        handle.showsVerticalSeparator = NO;
+        handle.tintColor = SGRTertiary();
+        cell.accessories = @[handle];
+    }
 }
 
 // The menu's actions, and the handle's two.
@@ -666,16 +673,26 @@ static CGRect headerMirrorRect(CGRect frame, CGFloat totalWidth, BOOL rtl) {
                     margin:_margin
                      large:large];
     if (showAutoplay) _switch = header.autoplaySwitchWrap.control;
+    else if (header.autoplaySwitchWrap.control == _switch) _switch = nil;
 }
 
 // The header that names the album or playlist, which can change while its section stays.
 - (void)nameContext { [self fillHeaderOf:SGQueuePartComing]; }
 
 - (void)fillHeaderOf:(NSInteger)part {
+    BOOL needsLayout = NO;
     for (NSIndexPath *path in [_list indexPathsForVisibleSupplementaryElementsOfKind:UICollectionElementKindSectionHeader]) {
         if ([self partAt:path.section] != part) continue;
-        [self fillHeader:(SGRQueueHeaderCell *)[_list supplementaryViewForElementKind:UICollectionElementKindSectionHeader atIndexPath:path] at:path.section];
+        SGRQueueHeaderCell *header = (SGRQueueHeaderCell *)[_list supplementaryViewForElementKind:UICollectionElementKindSectionHeader atIndexPath:path];
+        if (!header) continue;
+        CGFloat oldH = header.bounds.size.height;
+        [self fillHeader:header at:path.section];
+        if (header.superview && header.bounds.size.width > 1.0 &&
+            fabs([header sizeThatFits:CGSizeMake(header.bounds.size.width, CGFLOAT_MAX)].height - oldH) > 0.5) {
+            needsLayout = YES;
+        }
     }
+    if (needsLayout) [_list.collectionViewLayout invalidateLayout];
 }
 
 - (void)playerStateDidChange:(SPTPlayerState *)state {
