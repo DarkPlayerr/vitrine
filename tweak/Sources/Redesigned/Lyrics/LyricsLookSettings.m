@@ -10,7 +10,7 @@
 #import "SGRKaraokeView.h"
 #import "LyricsText.h"
 
-static const CGFloat kPreviewHeight = 276, kCardRadius = 26;
+static const CGFloat kPreviewHeight = 235, kCardRadius = 26;
 static const CGFloat kChipHeight = 36, kChipGap = 8, kStripGap = 12, kStripPad = 6;
 
 #pragma mark - the sliders
@@ -162,7 +162,7 @@ static NSArray<SGKaraokeLine *> *contextLines(NSInteger mode) {
     for (NSUInteger i=0;i<SGRLyricsSampleLines().count;i++) {
         SGKaraokeLine *line = [SGRLyricsSampleLines()[i] copy];
         if (mode == 1) line.timing = SGKaraokeTimingLine;
-        if (mode == 2) {
+        if (mode == 0 || mode == 2) {
             line.translation = translations[i];
             if (script) {
                 SGKaraokeWord *word = [SGKaraokeWord new]; word.text = japanese[i]; word.start = line.start; word.end = line.end;
@@ -174,6 +174,20 @@ static NSArray<SGKaraokeLine *> *contextLines(NSInteger mode) {
             }
         }
         if (mode == 0 && i == 1) {
+            // A longer original line uses the same five timing intervals, showing
+            // wrapped active/inactive words and a wrapped translation in the compact card.
+            NSArray *phrase=@[@"Lanterns",@"drift",@"across",@"the",@"night"];
+            NSMutableArray *words=[NSMutableArray array];
+            for (NSUInteger k=0;k<line.words.count;k++) {
+                SGKaraokeWord *before=line.words[k], *word=[SGKaraokeWord new];
+                word.text=phrase[k]; word.start=before.start; word.end=before.end; [words addObject:word];
+            }
+            line.words=words;
+            line.translation=@"Las luces flotan sobre el cielo de medianoche";
+        }
+        // Keep the backing-line example later in the loop rather than displacing
+        // the translated main line from the initial preview.
+        if (mode == 0 && i == 2) {
             SGKaraokeWord *word=[SGKaraokeWord new];word.text=@"ah";word.start=line.start+600;word.end=line.start+1400;
             SGKaraokeLine *backing=[SGKaraokeLine new];backing.words=@[word];backing.start=word.start;backing.end=word.end;
             line.backing=backing;
@@ -188,6 +202,7 @@ static NSArray<SGKaraokeLine *> *contextLines(NSInteger mode) {
 
 @implementation SGRLyricsPage {
     UIView *_card;
+    CAGradientLayer *_sampleBackground;
     SGRKaraokeView *_preview;
     UIView *_sampleHost;
     UISegmentedControl *_sampleContext;
@@ -206,23 +221,42 @@ static NSArray<SGKaraokeLine *> *contextLines(NSInteger mode) {
 - (void)viewDidLoad {
     [super viewDidLoad];
     _card = [UIView new];
-    _card.backgroundColor = SGCardBackground();
+    _card.backgroundColor = SGColorRGB(0x301C30);
+    _sampleBackground = [CAGradientLayer layer];
+    _sampleBackground.colors = @[(id)SGColorRGB(0x422337).CGColor, (id)SGColorRGB(0x261525).CGColor];
+    _sampleBackground.startPoint = CGPointMake(0.1, 0);
+    _sampleBackground.endPoint = CGPointMake(0.9, 1);
+    [_card.layer addSublayer:_sampleBackground];
     _card.layer.cornerRadius = kCardRadius;
     _card.layer.cornerCurve = kCACornerCurveContinuous;
     _card.clipsToBounds = YES;
     _card.isAccessibilityElement = YES;
     _card.accessibilityLabel = SGL(@"Preview of the lyrics");
-    _card.isAccessibilityElement = NO;
+    _card.accessibilityTraits = UIAccessibilityTraitButton;
+    _card.accessibilityHint = SGL(@"Shows the next step");
+    [_card addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(nextSampleContext)]];
     _sampleContext = [[UISegmentedControl alloc] initWithItems:@[SGL(@"Word timing"), SGL(@"Line timing"), SGL(@"Translation"), SGL(@"Timing")]];
     _sampleContext.selectedSegmentIndex = 0;
     _sampleContext.accessibilityLabel = SGL(@"Preview of the lyrics");
     _sampleContext.accessibilityIdentifier = @"lyrics-preview-context";
     [_sampleContext addTarget:self action:@selector(sampleContextChanged) forControlEvents:UIControlEventValueChanged];
-    [_card addSubview:_sampleContext];
+    _sampleContext.hidden = YES; [_card addSubview:_sampleContext];
     _sampleHost = [UIView new]; _sampleHost.clipsToBounds = YES; [_card addSubview:_sampleHost];
     _sampleStatus = [UILabel new]; _sampleStatus.font=[UIFont systemFontOfSize:11 weight:UIFontWeightMedium];
     _sampleStatus.textColor=[UIColor colorWithWhite:1 alpha:0.65]; _sampleStatus.adjustsFontSizeToFitWidth=YES;
-    _sampleStatus.accessibilityIdentifier=@"lyrics-preview-status"; [_card addSubview:_sampleStatus];
+    _sampleStatus.accessibilityIdentifier=@"lyrics-preview-status"; _sampleStatus.hidden=YES; [_card addSubview:_sampleStatus];
+    __weak SGRLyricsPage *samplePage=self;
+    NSMutableArray *actions=[NSMutableArray array];
+    for (NSUInteger i=0;i<_sampleContext.numberOfSegments;i++) {
+        NSString *name=[_sampleContext titleForSegmentAtIndex:i];
+        [actions addObject:[[UIAccessibilityCustomAction alloc] initWithName:name actionHandler:^BOOL(UIAccessibilityCustomAction *action){
+            SGRLyricsPage *page=samplePage;
+            if (!page) return NO;
+            [page selectSample:i delay:page->_sampleDelay];
+            return YES;
+        }]];
+    }
+    _card.accessibilityCustomActions=actions;
     _sampleDelay = SGInt(SGKeyLyricsDelay,0);
     [self sampleContextChanged];
 
@@ -266,15 +300,19 @@ static NSArray<SGKaraokeLine *> *contextLines(NSInteger mode) {
 
 }
 
+- (void)nextSampleContext {
+    [self selectSample:(_sampleContext.selectedSegmentIndex+1)%_sampleContext.numberOfSegments delay:_sampleDelay];
+}
+
 - (void)sampleContextChanged {
     NSInteger mode = _sampleContext.selectedSegmentIndex;
     [_preview removeFromSuperview];
     _preview = [[SGRKaraokeView alloc] initWithSampleLines:contextLines(mode) length:SGRLyricsSampleLength()];
     _preview.frame = _sampleHost.bounds; _preview.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    [_preview configureSampleDelay:mode == 3 ? _sampleDelay : 0 showTranslation:mode == 2 showPronunciation:mode == 2];
+    [_preview configureSampleDelay:mode == 3 ? _sampleDelay : 0 showTranslation:mode == 0 || mode == 2 showPronunciation:mode == 2];
     [_sampleHost addSubview:_preview];
     NSString *status = mode == 1 ? SGL(SGFlag(SGKeyLyricsSimulateWords,NO) ? @"Simulate word timing" : @"Line timing") : mode == 2 ? SGL(@"Preview of the lyrics") : mode == 3 ? [NSString stringWithFormat:@"%@  ·  %ld ms", SGL(@"Timing"),(long)_sampleDelay] : SGL(@"Word timing");
-    _sampleStatus.text = status;
+    _sampleStatus.text = status; _card.accessibilityValue=status;
 }
 - (void)selectSample:(NSInteger)mode delay:(NSInteger)delay {
     BOOL same = _sampleContext.selectedSegmentIndex == mode;
@@ -312,7 +350,8 @@ static NSArray<SGKaraokeLine *> *contextLines(NSInteger mode) {
     CGFloat inset = self.tableView.layoutMargins.left, inner = width - inset - self.tableView.layoutMargins.right;
     _card.frame = CGRectMake(inset, SGRGrid, inner, kPreviewHeight);
     _sampleContext.frame = CGRectMake(8, 8, MAX(1, inner - 16), 32);
-    _sampleHost.frame = CGRectMake(0, 42, inner, kPreviewHeight - 69);
+    _sampleBackground.frame = _card.bounds;
+    _sampleHost.frame = _card.bounds;
     _sampleStatus.frame = CGRectMake(14, kPreviewHeight - 25, MAX(1, inner - 28), 21);
     CGFloat x = 0, top = CGRectGetMaxY(_card.frame) + kStripGap;
     for (UIButton *chip in _chips) {
