@@ -269,13 +269,14 @@ static const NSInteger kPlayed = -1;
 // Made when VoiceOver asks: what a row offers changes with its place, and a move fills no row anew.
 @property (nonatomic, copy) NSArray<UIAccessibilityCustomAction *> *(^actions)(void);
 - (void)setDragInteractive:(BOOL)interactive animated:(BOOL)animated;
+- (void)endDragBackdropAnimated:(BOOL)animated;
 - (void)setDragStateActive:(BOOL)active animated:(BOOL)animated;
 @end
 @implementation SGRQueueCell {
     SGRQueueDragShadowView *_dragShadow;
     SGRQueueDragBlurView *_dragBlur;
     NSUInteger _dragBackdropToken;
-    BOOL _dragInteractive, _dragStateActive, _dragBackdropVisible, _dragSavedClips, _dragPrevClips;
+    BOOL _dragInteractive, _dragStateActive, _dragDropSettling, _dragBackdropVisible, _dragSavedClips, _dragPrevClips;
 }
 - (instancetype)initWithFrame:(CGRect)frame {
     if (!(self = [super initWithFrame:frame])) return nil;
@@ -288,10 +289,22 @@ static const NSInteger kPlayed = -1;
     return SGEnabled(SGRKeyPlayerQueueDragBlur);
 }
 - (void)setDragInteractive:(BOOL)interactive animated:(BOOL)animated {
+    if (interactive) _dragDropSettling = NO;
     _dragInteractive = interactive;
     [self updateDragBackdropAnimated:animated];
 }
+- (void)endDragBackdropAnimated:(BOOL)animated {
+    _dragInteractive = NO;
+    _dragStateActive = NO;
+    _dragDropSettling = YES;
+    [self updateDragBackdropAnimated:animated];
+}
 - (void)setDragStateActive:(BOOL)active animated:(BOOL)animated {
+    if (!active) {
+        _dragDropSettling = NO;
+    } else if (_dragDropSettling) {
+        return;
+    }
     _dragStateActive = active;
     [self updateDragBackdropAnimated:animated];
 }
@@ -341,7 +354,7 @@ static const NSInteger kPlayed = -1;
             self->_dragBlur.alpha = 1.0;
         };
         if (animated && !SGRReduceMotion()) {
-            [UIView animateWithDuration:0.18 delay:0 options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionCurveEaseOut
+            [UIView animateWithDuration:0.14 delay:0 options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionCurveEaseOut
                              animations:show completion:nil];
         } else {
             show();
@@ -373,7 +386,7 @@ static const NSInteger kPlayed = -1;
         }
     };
     if (animated && !SGRReduceMotion()) {
-        [UIView animateWithDuration:0.22 delay:0 options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionCurveEaseOut
+        [UIView animateWithDuration:0.13 delay:0 options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionCurveEaseOut
                          animations:hide completion:done];
     } else {
         hide();
@@ -388,6 +401,7 @@ static const NSInteger kPlayed = -1;
     [super prepareForReuse];
     _dragInteractive = NO;
     _dragStateActive = NO;
+    _dragDropSettling = NO;
     if (_dragBackdropVisible || _dragBlur || _dragSavedClips) [self updateDragBackdropAnimated:NO];
 }
 - (NSArray<UIAccessibilityCustomAction *> *)accessibilityCustomActions { return self.actions(); }
@@ -501,7 +515,7 @@ static const NSInteger kPlayed = -1;
         if (!list || list->_movementGeneration != generation) return;
         SGRQueueCell *cell = list->_draggedCell;
         list->_draggedCell = nil;
-        [cell setDragInteractive:NO animated:!SGRReduceMotion()];
+        [cell endDragBackdropAnimated:!SGRReduceMotion()];
         list->_hasInteractiveMovement = NO;
         list->_hasDraggedSection = NO;
         list->_draggedSection = NSNotFound;
@@ -514,7 +528,7 @@ static const NSInteger kPlayed = -1;
         _movementGeneration++;
         SGRQueueCell *cell = _draggedCell;
         _draggedCell = nil;
-        [cell setDragInteractive:NO animated:self.window != nil && !SGRReduceMotion()];
+        [cell endDragBackdropAnimated:self.window != nil && !SGRReduceMotion()];
         _hasInteractiveMovement = NO;
         _hasDraggedSection = NO;
         _draggedSection = NSNotFound;
