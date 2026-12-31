@@ -762,6 +762,7 @@ const char *const SGLanguage_ja[] = {
     "Missing from this install", "このインストールにはありません",
     "Vitrine settings", "Vitrineの設定",
     "Model", "モデル",
+    "78.6M monthly listeners", "月間リスナー 7,860 万人",
     "Monthly listeners", "月間リスナー",
     "More", "その他",
     "More by the artist", "このアーティストの他の曲",

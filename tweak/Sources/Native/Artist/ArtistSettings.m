@@ -39,7 +39,8 @@ UIViewController *SGArtistSettingsPage(void) {
             SGFlagRow(@"Artist facts", @"ios-creator-impl.is_artist_facts_enabled"),
         ], @"On forces this feature on. Off lets Spotify decide."),
     ];
-    return SGScreenPreviewPage(@"Artists", nil, sections, nil, @[@"Header", @"Tabs", @"On the page"], @[@0,@0,@1,@2,@(-1)], ^UIView *(NSInteger context, NSArray<SGModRow *> *rows) {
-        return SGArtistPreview(NO, context, rows, @[SGKeyArtistPhotoFade, SGHideArtistExplore, SGHideArtistFollow, SGHideArtistMore, SGHideArtistShuffle, SGHideArtistVerified, SGHideArtistListeners, SGHideArtistTabBar, SGHideArtistLikedSongs, SGHideArtistPopular, SGHideArtistPick, SGHideArtistReleases, SGHideArtistFeaturing, SGHideArtistVideos, SGHideArtistAbout, SGHideArtistPlaylists, SGHideArtistFansAlsoLike, SGHideArtistAppearsOn, SGHideArtistDiscoveredOn]);
+    return SGArtistPreviewPage(nil, sections, @{
+        @"fade":SGKeyArtistPhotoFade, @"verified":SGHideArtistVerified, @"listeners":SGHideArtistListeners,
+        @"explore":SGHideArtistExplore, @"more":SGHideArtistMore, @"follow":SGHideArtistFollow, @"shuffle":SGHideArtistShuffle
     });
 }

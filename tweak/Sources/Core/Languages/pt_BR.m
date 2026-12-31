@@ -762,6 +762,7 @@ const char *const SGLanguage_pt_BR[] = {
     "Missing from this install", "Faltando nesta instalação",
     "Vitrine settings", "Ajustes do Vitrine",
     "Model", "Modelo",
+    "78.6M monthly listeners", "78,6 mi de ouvintes mensais",
     "Monthly listeners", "Ouvintes mensais",
     "More", "Mais",
     "More by the artist", "Mais do artista",

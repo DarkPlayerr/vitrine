@@ -26,11 +26,6 @@ static NSArray<UIView *> *allViews(UIView *root) {
     if (!ok) self.failures++;
     [self.results addObject:[NSString stringWithFormat:@"%@ %@", ok ? @"PASS" : @"FAIL", message]];
 }
-- (UISegmentedControl *)selector { return (UISegmentedControl *)part(self.page.view, @"contextual-screen-selector"); }
-- (UIView *)card { return part(self.page.view, @"contextual-screen-card"); }
-- (void)choose:(NSInteger)index {
-    [self selector].selectedSegmentIndex = index; [[self selector] sendActionsForControlEvents:UIControlEventValueChanged]; [self.page.view layoutIfNeeded];
-}
 - (BOOL)toggle:(SGModRow *)row section:(NSUInteger)section index:(NSUInteger)index on:(BOOL)on {
     NSIndexPath *path = [NSIndexPath indexPathForRow:index inSection:section];
     UITableView *table = self.page.tableView;
@@ -48,36 +43,50 @@ static NSArray<UIView *> *allViews(UIView *root) {
     NSLog(@"%@", report);
 }
 - (void)verify:(BOOL)native {
-    UIView *preview = part(self.page.view, @"contextual-screen-preview");
-    [self check:preview.window && [self selector].numberOfSegments == (native ? 3 : 2) text:@"real Artist settings factory has the expected contexts"];
+    UIView *preview = part(self.page.view, @"artist-preview");
+    UIView *banner = part(preview, @"artist-banner"), *actions = part(banner, @"artist-banner-actions");
+    [self check:banner.window && actions.superview==banner text:@"real Artist factory leads with one live artist header"];
+    [self check:!part(preview,@"contextual-screen-selector") && !part(preview,@"contextual-screen-status")
+        && !part(preview,@"contextual-screen-card") text:@"no segmented selector, status caption or nested card"];
     CGFloat h = self.page.tableView.tableHeaderView.bounds.size.height;
     CGFloat origin = [preview convertRect:preview.bounds toView:self.window].origin.y;
+    CGFloat ratio = banner.bounds.size.width / MAX(1,banner.bounds.size.height);
+    [self check:ratio>1.47 && ratio<1.57 text:@"artist banner matches the reference proportions"];
     [self check:self.page.previewStays text:@"preview fits pinned layout on phone"];
+    if (!native) {
+        [self check:banner.bounds.size.width > 2 * actions.bounds.size.width && banner.bounds.size.height > 150
+            text:@"artist preview uses a wide banner and compact centered controls"];
+        CGRect controls = [actions convertRect:actions.bounds toView:banner];
+        [self check:fabs(CGRectGetMidX(controls) - CGRectGetMidX(banner.bounds)) < 1
+            text:@"artist action cluster is centered"];
+        UIView *play = part(actions,@"artist-play");
+        [self check:actions.subviews.count==3 && play.bounds.size.width>actions.subviews.firstObject.bounds.size.width
+            && fabs(CGRectGetMidX(play.frame)-CGRectGetMidX(actions.bounds))<1 text:@"round white play is centered between two smaller controls"];
+    }
     for (NSUInteger i = 0; i < self.page.settingsSections.count; i++) {
         NSArray<SGModRow *> *rows = self.page.settingsSections[i].rows;
-        for (NSUInteger j = 0; j < rows.count; j++) {
-            SGModRow *row = rows[j];
-            if (row.flag) continue;
-            BOOL before = SGFlag(row.key, row.defaultOn) != row.inverted;
+        for (NSUInteger j=0;j<rows.count;j++) {
+            SGModRow *row=rows[j]; if(row.flag || !row.key) continue;
+            BOOL before = SGFlag(row.key,row.defaultOn)!=row.inverted;
             BOOL ok = [self toggle:row section:i index:j on:!before];
-            BOOL actual = SGFlag(row.key, row.defaultOn) != row.inverted;
-            NSInteger index = native ? i == 0 || i == 1 ? 0 : i - 1 : i;
-            UILabel *status = (UILabel *)part([self card], @"contextual-screen-status");
-            BOOL value = [status.text containsString:row.title] && [status.text hasSuffix:actual ? @"On" : @"Off"];
-            [self check:ok && actual != before && [self selector].selectedSegmentIndex == index && value text:[NSString stringWithFormat:@"%@: setting and focused context", row.title]];
-            if ((native && i > 0) || (!native && i == 1))
-                [self check:(part([self card], row.key) != nil) == actual text:[NSString stringWithFormat:@"%@: visible sample follows preference", row.title]];
-            BOOL restored = [self toggle:row section:i index:j on:before];
-            [self check:restored && (SGFlag(row.key, row.defaultOn) != row.inverted) == before text:[NSString stringWithFormat:@"%@: restored", row.title]];
+            BOOL actual = SGFlag(row.key,row.defaultOn)!=row.inverted;
+            [self check:ok && actual!=before text:[NSString stringWithFormat:@"%@: persisted real setting",row.title]];
+            if ([row.key isEqualToString:SGRKeyArtistLogo]) {
+                UILabel *name=(UILabel *)part(banner,row.key);
+                [self check:[name.text isEqualToString:actual ? @"dua lipa" : @"Dua Lipa"] text:@"logo switch changes title treatment"];
+            } else if ([(@[SGHideArtistListeners,SGHideArtistVerified,SGHideArtistFollow,SGHideArtistMore,SGHideArtistShuffle,SGHideArtistExplore]) containsObject:row.key]) {
+                UIView *view=part(banner,row.key);
+                [self check:(view!=nil && !view.hidden)==actual text:[NSString stringWithFormat:@"%@: header reflects preference",row.title]];
+            }
+            [self check:banner==part(preview,@"artist-banner") && banner.window text:@"same banner remains while options change"];
+            BOOL restored=[self toggle:row section:i index:j on:before];
+            [self check:restored && (SGFlag(row.key,row.defaultOn)!=row.inverted)==before text:[NSString stringWithFormat:@"%@: restored",row.title]];
         }
     }
-    [self check:fabs(self.page.tableView.tableHeaderView.bounds.size.height - h) < 1 text:@"all changes preserve header height"];
-    [self check:fabs([preview convertRect:preview.bounds toView:self.window].origin.y - origin) < 1 text:@"preview stays pinned while scrolling across all sections"];
-    CGFloat offset = self.page.tableView.contentOffset.y;
-    [self choose:0]; [self check:fabs(self.page.tableView.contentOffset.y - offset) < 1 text:@"manual context selection does not jump the table"];
-    [self.page.tableView setContentOffset:CGPointMake(0, -self.page.tableView.adjustedContentInset.top) animated:NO];
-    [self choose:0]; [self.page.view layoutIfNeeded];
-    [self finish];
+    [self check:fabs(self.page.tableView.tableHeaderView.bounds.size.height-h)<1 text:@"all changes preserve header height"];
+    [self check:fabs([preview convertRect:preview.bounds toView:self.window].origin.y-origin)<1 text:@"preview stays pinned while scrolling across all sections"];
+    [self.page.tableView setContentOffset:CGPointMake(0,-self.page.tableView.adjustedContentInset.top) animated:NO];
+    [self.page.view layoutIfNeeded]; [self finish];
 }
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
     BOOL native = [NSProcessInfo.processInfo.arguments containsObject:@"native"];
@@ -93,7 +102,6 @@ static NSArray<UIView *> *allViews(UIView *root) {
     [self.window makeKeyAndVisible];
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 1500 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
         if ([NSProcessInfo.processInfo.arguments containsObject:@"demo"]) {
-            [self choose:0];
             SGModRow *logo = self.page.settingsSections[0].rows[0];
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [self toggle:logo section:0 index:0 on:NO]; });
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 4 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [self toggle:logo section:0 index:0 on:YES]; });
@@ -106,8 +114,6 @@ static NSArray<UIView *> *allViews(UIView *root) {
                 [self toggle:tabs section:1 index:1 on:YES];
             });
         } else if ([NSProcessInfo.processInfo.arguments containsObject:@"verify"]) [self verify:native];
-        else if ([NSProcessInfo.processInfo.arguments containsObject:@"tracks"]) [self choose:1];
-        else if ([NSProcessInfo.processInfo.arguments containsObject:@"related"]) [self choose:native ? 1 : 2];
     });
     return YES;
 }

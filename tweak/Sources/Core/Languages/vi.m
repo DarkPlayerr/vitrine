@@ -762,6 +762,7 @@ const char *const SGLanguage_vi[] = {
     "Missing from this install", "Thiếu trong bản cài đặt này",
     "Vitrine settings", "Cài đặt Vitrine",
     "Model", "Mô hình",
+    "78.6M monthly listeners", "78,6 triệu người nghe hằng tháng",
     "Monthly listeners", "Người nghe hằng tháng",
     "More", "Thêm",
     "More by the artist", "Thêm từ nghệ sĩ",

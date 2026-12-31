@@ -763,6 +763,7 @@ const char *const SGLanguage_ru[] = {
     "Missing from this install", "Отсутствует в этой установке",
     "Vitrine settings", "Настройки Vitrine",
     "Model", "Модель",
+    "78.6M monthly listeners", "78,6 млн слушателей за месяц",
     "Monthly listeners", "Слушателей за месяц",
     "More", "Ещё",
     "More by the artist", "Другие релизы исполнителя",

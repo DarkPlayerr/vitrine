@@ -762,6 +762,7 @@ const char *const SGLanguage_zh_Hans[] = {
     "Missing from this install", "此安装中缺少",
     "Vitrine settings", "Vitrine 设置",
     "Model", "模型",
+    "78.6M monthly listeners", "每月听众 7860 万",
     "Monthly listeners", "月度听众",
     "More", "更多",
     "More by the artist", "艺人的更多作品",

@@ -762,6 +762,7 @@ const char *const SGLanguage_nl[] = {
     "Missing from this install", "Ontbreekt in deze installatie",
     "Vitrine settings", "Vitrine-instellingen",
     "Model", "Model",
+    "78.6M monthly listeners", "78,6 mln. maandelijkse luisteraars",
     "Monthly listeners", "Maandelijkse luisteraars",
     "More", "Meer",
     "More by the artist", "Meer van de artiest",

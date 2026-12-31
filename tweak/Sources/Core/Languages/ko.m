@@ -762,6 +762,7 @@ const char *const SGLanguage_ko[] = {
     "Missing from this install", "이 설치본에 없음",
     "Vitrine settings", "Vitrine 설정",
     "Model", "모델",
+    "78.6M monthly listeners", "월간 리스너 7,860만 명",
     "Monthly listeners", "월간 청취자",
     "More", "더 보기",
     "More by the artist", "아티스트의 다른 곡",

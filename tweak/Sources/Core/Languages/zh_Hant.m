@@ -762,6 +762,7 @@ const char *const SGLanguage_zh_Hant[] = {
     "Missing from this install", "此安裝中缺少",
     "Vitrine settings", "Vitrine 設定",
     "Model", "模型",
+    "78.6M monthly listeners", "每月聽眾 7860 萬",
     "Monthly listeners", "每月聽眾",
     "More", "更多",
     "More by the artist", "藝人的更多作品",
