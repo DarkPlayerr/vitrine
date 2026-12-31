@@ -2929,5 +2929,6 @@ const char *const SGLanguage_pt_BR[] = {
     "Could not translate songs", "Não foi possível traduzir as músicas",
     "Could not read reply", "Não foi possível ler a resposta",
     "Similar music will keep playing", "Músicas semelhantes continuarão tocando",
+    "Clear (queue)", "Limpar",
     0,
 };

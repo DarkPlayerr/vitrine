@@ -2929,5 +2929,6 @@ const char *const SGLanguage_nl[] = {
     "Could not translate songs", "Nummers niet vertaald",
     "Could not read reply", "Antwoord niet leesbaar",
     "Similar music will keep playing", "Vergelijkbare muziek blijft doorspelen",
+    "Clear (queue)", "Wissen",
     0,
 };
