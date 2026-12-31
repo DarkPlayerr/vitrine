@@ -218,6 +218,7 @@ static const CGFloat kHeaderBottomTitle = 10.0;
 static const CGFloat kHeaderBottomSub = 8.0;
 static const CGFloat kHeaderSubGap = 1.0;
 static const CGFloat kHeaderIconGap = 5.0;
+static const CGFloat kHeaderSwitchHeight = 38.0;
 
 static UIFont *headerTitleFont(void) {
     return SGRFont(UIFontTextStyleBody, UIFontWeightSemibold, UIContentSizeCategoryAccessibilityLarge);
@@ -426,8 +427,10 @@ static CGRect headerMirrorRect(CGRect frame, CGFloat totalWidth, BOOL rtl) {
         _clearButton.frame = headerMirrorRect(CGRectMake(w - _margin - btnW, titleLineMidY - btnH * 0.5, btnW, btnH), w, rtl);
     } else if (_showAutoplay) {
         CGSize ss = [_autoplaySwitchWrap sizeThatFits:CGSizeMake(contentW, 44.0)];
-        CGFloat swW = ceil(ss.width), swH = 38.0;
-        _autoplaySwitchWrap.frame = headerMirrorRect(CGRectMake(w - _margin - swW, titleLineMidY - swH * 0.5, swW, swH), w, rtl);
+        CGFloat swW = ceil(ss.width), swH = kHeaderSwitchHeight;
+        CGFloat groupH = titleH + (_showSubtitle ? (kHeaderSubGap + subH) : 0.0);
+        CGFloat groupMidY = kHeaderTop + MAX(groupH, swH) * 0.5;
+        _autoplaySwitchWrap.frame = headerMirrorRect(CGRectMake(w - _margin - swW, groupMidY - swH * 0.5, swW, swH), w, rtl);
     }
 }
 
@@ -435,7 +438,9 @@ static CGRect headerMirrorRect(CGRect frame, CGFloat totalWidth, BOOL rtl) {
     CGFloat w = size.width > 1.0 ? size.width : 320.0;
     CGFloat titleH = 0, subH = 0;
     [self measureForWidth:w outTitleH:&titleH outSubH:&subH outTrailW:NULL outIconW:NULL outIconH:NULL];
-    CGFloat h = kHeaderTop + titleH + (_showSubtitle ? (kHeaderSubGap + subH + kHeaderBottomSub) : kHeaderBottomTitle);
+    CGFloat groupH = titleH + (_showSubtitle ? (kHeaderSubGap + subH) : 0.0);
+    CGFloat contentH = _showAutoplay ? MAX(groupH, kHeaderSwitchHeight) : groupH;
+    CGFloat h = kHeaderTop + contentH + (_showSubtitle ? kHeaderBottomSub : kHeaderBottomTitle);
     return CGSizeMake(w, ceil(h));
 }
 
