@@ -1,8 +1,9 @@
 Build with `./build.sh`. Install the standalone harness on a simulator, then launch
 `com.vitrine.artistsettingspreviewharness verify` for the redesigned page or
 `native verify` for the native page. Reports are written to the harness's
-`tmp/verification.txt`. The app uses locally rendered poster plates and never
-loads real photos, account data or audio; remote service flags are not toggled.
+`tmp/verification.txt`. The app uses the production preview with two public artwork images and original
+offline fallback plates. It never loads audio or account data; remote service
+flags are not toggled.
 
 The harness exercises the production Artists settings factories, preference
 changes/restoration, the single full-width banner, control placement and pinning

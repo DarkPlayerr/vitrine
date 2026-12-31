@@ -1,10 +1,13 @@
 #import "ArtistPreview.h"
+#import "Shared/PreviewArtwork/SGPreviewArtwork.h"
 #import "Core/SGCore.h"
 #import <math.h>
 
-// Original, offline poster plates. Only the upper band carries detail: it
-// dissolves into a flat field behind the wordmark, count and controls. Render
-// once (not once per frame or while scrolling). No album art, video or network.
+// Official Apple Music artist photo and album artwork, loaded as images only.
+static NSString *const kDuaPhoto=@"https://is1-ssl.mzstatic.com/image/thumb/AMCArtistImages122/v4/fc/05/ea/fc05eaef-da77-d1a1-cccd-058d2668beaf/1fbd4b36-578b-4bad-be97-d4910f004da8_ami-identity-6a4cdfcea5ca482d082ae1239048d924-2024-03-13T19-39-37.988Z_cropped.png/600x600bb.jpg";
+static NSString *const kRadicalOptimism=@"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/bd/d3/2c/bdd32c8c-bba7-def3-4e1f-2992550b2d16/5021732379115.jpg/600x600bb.jpg";
+
+// Original offline fallback plates are used only until the real photos arrive.
 static CGImageRef plate(BOOL sea) {
     static CGImageRef plates[2];
     static dispatch_once_t once;
@@ -62,10 +65,29 @@ static CGImageRef plate(BOOL sea) {
     band.contentsGravity = kCAGravityResize; [layer addSublayer:band];
     [self.layer addSublayer:layer]; return layer;
 }
+- (void)photoForLayer:(CALayer *)field sea:(BOOL)sea {
+    CALayer *photo=[CALayer layer]; photo.hidden=YES;
+    photo.contentsRect=CGRectMake(0,sea?.58:.64,1,sea?.42:.36);
+    photo.contentsGravity=kCAGravityResizeAspectFill;
+    [field addSublayer:photo];
+    CAGradientLayer *fade=[CAGradientLayer layer]; fade.hidden=YES;
+    UIColor *base=SGColorRGB(sea?0x05526C:0x714228);
+    fade.colors=@[(id)[base colorWithAlphaComponent:.05].CGColor,(id)[base colorWithAlphaComponent:.35].CGColor,(id)base.CGColor];
+    fade.locations=@[@0,@.40,@1]; [field addSublayer:fade];
+    __weak CALayer *weakPhoto=photo; __weak CAGradientLayer *weakFade=fade; __weak CALayer *fallback=field.sublayers.firstObject;
+    SGPreviewLoadArtwork(sea?kRadicalOptimism:kDuaPhoto,^(UIImage *image){
+        if (!image.CGImage) return;
+        [CATransaction begin]; [CATransaction setDisableActions:YES];
+        weakPhoto.contents=(__bridge id)image.CGImage; weakPhoto.hidden=NO; weakFade.hidden=NO; fallback.hidden=YES;
+        [CATransaction commit];
+    });
+}
 - (instancetype)initWithFrame:(CGRect)frame {
     if (!(self = [super initWithFrame:frame])) return nil;
     self.layer.cornerCurve = kCACornerCurveContinuous; self.clipsToBounds = YES;
     _warm = [self layerForSea:NO]; _cool = [self layerForSea:YES]; _cool.opacity = 0;
+    [self photoForLayer:_warm sea:NO];
+    [self photoForLayer:_cool sea:YES];
     for (NSNotificationName name in @[UIAccessibilityReduceMotionStatusDidChangeNotification,
             UIApplicationDidBecomeActiveNotification, UIApplicationWillResignActiveNotification])
         [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(motionChanged:) name:name object:nil];
@@ -76,7 +98,8 @@ static CGImageRef plate(BOOL sea) {
     [super layoutSubviews];
     [CATransaction begin]; [CATransaction setDisableActions:YES];
     for (CALayer *layer in @[_warm,_cool]) {
-        layer.frame = self.bounds; layer.sublayers.firstObject.frame = CGRectMake(0,0,self.bounds.size.width,self.bounds.size.height*(_fadePhoto ? .39 : .53));
+        layer.frame = self.bounds; CGRect band=CGRectMake(0,0,self.bounds.size.width,self.bounds.size.height*(_fadePhoto ? .39 : .53));
+        for (CALayer *part in layer.sublayers) part.frame=band;
     }
     [CATransaction commit];
 }
