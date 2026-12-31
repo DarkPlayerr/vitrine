@@ -138,6 +138,22 @@ static const NSInteger kPlayed = -1;
 - (id<CAAction>)actionForLayer:(CALayer *)layer forKey:(NSString *)event { return (id<CAAction>)[NSNull null]; }
 @end
 
+// Expands a rect's horizontal span to match the window so drag blur and shadow extend edge-to-edge on column layouts.
+static CGRect fullWidthRectInView(UIView *view, CGRect bounds) {
+    CGRect frame = bounds;
+    if (!view.window) return frame;
+    CGRect winInView = [view convertRect:view.window.bounds fromView:view.window];
+    if (!CGRectIsNull(winInView) && !CGRectIsInfinite(winInView)
+        && isfinite(winInView.origin.x) && isfinite(winInView.size.width)
+        && winInView.size.width > 1.0
+        && winInView.size.width >= bounds.size.width - 1.0
+        && winInView.size.width < 4096.0) {
+        frame.origin.x = winInView.origin.x;
+        frame.size.width = winInView.size.width;
+    }
+    return frame;
+}
+
 // Exterior-only elevation shadow for a dragged row: sits strictly outside bounds so zero dark backing enters the blur.
 @interface SGRQueueDragShadowView : UIView
 @end
@@ -259,10 +275,6 @@ static const NSInteger kPlayed = -1;
     }
     _content.frame = b;
 }
-- (void)setFrame:(CGRect)frame {
-    [super setFrame:frame];
-    [self syncSublayerFrames];
-}
 - (void)setBounds:(CGRect)bounds {
     [super setBounds:bounds];
     [self syncSublayerFrames];
@@ -330,20 +342,7 @@ static const NSInteger kPlayed = -1;
     [self updateDragBackdropAnimated:animated];
 }
 - (CGRect)dragBackdropFrame {
-    CGRect b = self.bounds;
-    CGRect frame = b;
-    if (self.window) {
-        CGRect winInSelf = [self convertRect:self.window.bounds fromView:self.window];
-        if (!CGRectIsNull(winInSelf) && !CGRectIsInfinite(winInSelf)
-            && isfinite(winInSelf.origin.x) && isfinite(winInSelf.size.width)
-            && winInSelf.size.width > 1.0
-            && winInSelf.size.width >= b.size.width - 1.0
-            && winInSelf.size.width < 4096.0) {
-            frame.origin.x = winInSelf.origin.x;
-            frame.size.width = winInSelf.size.width;
-        }
-    }
-    return frame;
+    return fullWidthRectInView(self, self.bounds);
 }
 - (void)layoutDragBackdrop {
     CGRect frame = [self dragBackdropFrame];
@@ -531,6 +530,11 @@ static const NSInteger kPlayed = -1;
     _dragBottomGap = 0.0;
     _dragLastContentHeight = 0.0;
 }
+- (UICollectionViewLayoutAttributes *)headerAttributesForSection:(NSInteger)section {
+    if (section < 0 || section >= [self numberOfSections]) return nil;
+    return [self layoutAttributesForSupplementaryElementOfKind:UICollectionElementKindSectionHeader
+                                                   atIndexPath:[NSIndexPath indexPathForItem:0 inSection:section]];
+}
 - (void)captureDragBoundsForSection:(NSInteger)section {
     _hasDragBounds = NO;
     _dragHasHeader = NO;
@@ -554,15 +558,13 @@ static const NSInteger kPlayed = -1;
     _dragMinY = minY;
     _dragMaxY = maxY;
     _hasDragBounds = YES;
-    UICollectionViewLayoutAttributes *headerAttrs = [self layoutAttributesForSupplementaryElementOfKind:UICollectionElementKindSectionHeader
-                                                                                           atIndexPath:[NSIndexPath indexPathForItem:0 inSection:section]];
+    UICollectionViewLayoutAttributes *headerAttrs = [self headerAttributesForSection:section];
     if (headerAttrs && isfinite(CGRectGetMaxY(headerAttrs.frame))) {
         _dragHasHeader = YES;
         _dragTopGap = minY - CGRectGetMaxY(headerAttrs.frame);
     }
     if (section + 1 < sectionCount) {
-        UICollectionViewLayoutAttributes *nextHeader = [self layoutAttributesForSupplementaryElementOfKind:UICollectionElementKindSectionHeader
-                                                                                               atIndexPath:[NSIndexPath indexPathForItem:0 inSection:section + 1]];
+        UICollectionViewLayoutAttributes *nextHeader = [self headerAttributesForSection:section + 1];
         if (nextHeader && isfinite(CGRectGetMinY(nextHeader.frame))) {
             _dragHasNextHeader = YES;
             _dragBottomGap = CGRectGetMinY(nextHeader.frame) - maxY;
@@ -621,19 +623,17 @@ static const NSInteger kPlayed = -1;
         if (_hasDragBounds && isfinite(contentHeight) && fabs(contentHeight - _dragLastContentHeight) > 1.0) {
             _dragLastContentHeight = contentHeight;
             if (_dragHasHeader) {
-                UICollectionViewLayoutAttributes *headerAttrs = [self layoutAttributesForSupplementaryElementOfKind:UICollectionElementKindSectionHeader
-                                                                                                       atIndexPath:[NSIndexPath indexPathForItem:0 inSection:_draggedSection]];
+                UICollectionViewLayoutAttributes *headerAttrs = [self headerAttributesForSection:_draggedSection];
                 if (headerAttrs && isfinite(CGRectGetMaxY(headerAttrs.frame))) {
                     _dragMinY = CGRectGetMaxY(headerAttrs.frame) + _dragTopGap;
                 }
             }
-            if (_dragHasNextHeader && _draggedSection + 1 < [self numberOfSections]) {
-                UICollectionViewLayoutAttributes *nextHeader = [self layoutAttributesForSupplementaryElementOfKind:UICollectionElementKindSectionHeader
-                                                                                                       atIndexPath:[NSIndexPath indexPathForItem:0 inSection:_draggedSection + 1]];
+            if (_dragHasNextHeader) {
+                UICollectionViewLayoutAttributes *nextHeader = [self headerAttributesForSection:_draggedSection + 1];
                 if (nextHeader && isfinite(CGRectGetMinY(nextHeader.frame))) {
                     _dragMaxY = CGRectGetMinY(nextHeader.frame) - _dragBottomGap;
                 }
-            } else if (!_dragHasNextHeader) {
+            } else {
                 _dragMaxY = contentHeight - _dragBottomGap;
             }
             if (_dragMinY > _dragMaxY) {
@@ -660,6 +660,15 @@ static const NSInteger kPlayed = -1;
         if (list->_dragBackdropDidEnd) list->_dragBackdropDidEnd();
     };
 }
+- (void)finishDragWithAnimatedBackdrop:(BOOL)animated {
+    SGRQueueCell *cell = _draggedCell;
+    _draggedCell = nil;
+    _hasInteractiveMovement = NO;
+    [self resetDragBounds];
+    dispatch_block_t finishBackdrop = _backdropActive ? [self makeBackdropFinishForGeneration:_backdropGeneration] : nil;
+    if (cell) [cell endDragBackdropAnimated:animated completion:finishBackdrop];
+    else if (finishBackdrop) finishBackdrop();
+}
 - (void)endInteractiveMovement {
     [super endInteractiveMovement];
     if (!_hasInteractiveMovement) return;
@@ -668,27 +677,14 @@ static const NSInteger kPlayed = -1;
     dispatch_async(dispatch_get_main_queue(), ^{
         SGRQueueList *list = weakSelf;
         if (!list || list->_movementGeneration != generation) return;
-        SGRQueueCell *cell = list->_draggedCell;
-        list->_draggedCell = nil;
-        list->_hasInteractiveMovement = NO;
-        [list resetDragBounds];
-        dispatch_block_t finishBackdrop = list->_backdropActive ? [list makeBackdropFinishForGeneration:list->_backdropGeneration] : nil;
-        if (cell) [cell endDragBackdropAnimated:!SGRReduceMotion() completion:finishBackdrop];
-        else if (finishBackdrop) finishBackdrop();
+        [list finishDragWithAnimatedBackdrop:!SGRReduceMotion()];
         if (list->_interactiveMovementDidEnd) list->_interactiveMovementDidEnd();
     });
 }
 - (void)cancelInteractiveMovement {
     if (_hasInteractiveMovement) {
         _movementGeneration++;
-        SGRQueueCell *cell = _draggedCell;
-        _draggedCell = nil;
-        _hasInteractiveMovement = NO;
-        [self resetDragBounds];
-        BOOL animate = self.window != nil && !SGRReduceMotion();
-        dispatch_block_t finishBackdrop = _backdropActive ? [self makeBackdropFinishForGeneration:_backdropGeneration] : nil;
-        if (cell) [cell endDragBackdropAnimated:animate completion:finishBackdrop];
-        else if (finishBackdrop) finishBackdrop();
+        [self finishDragWithAnimatedBackdrop:(self.window != nil && !SGRReduceMotion())];
         [super cancelInteractiveMovement];
         if (_interactiveMovementDidEnd) _interactiveMovementDidEnd();
         return;
@@ -1178,18 +1174,7 @@ static const NSInteger kPlayed = -1;
 }
 
 - (void)targetWrapFrame:(CGRect *)outWrap listFrame:(CGRect *)outList forBounds:(CGRect)bounds {
-    CGRect wrap = bounds;
-    if (self.window) {
-        CGRect winInSelf = [self convertRect:self.window.bounds fromView:self.window];
-        if (!CGRectIsNull(winInSelf) && !CGRectIsInfinite(winInSelf)
-            && isfinite(winInSelf.origin.x) && isfinite(winInSelf.size.width)
-            && winInSelf.size.width > 1.0
-            && winInSelf.size.width >= bounds.size.width - 1.0
-            && winInSelf.size.width < 4096.0) {
-            wrap.origin.x = winInSelf.origin.x;
-            wrap.size.width = winInSelf.size.width;
-        }
-    }
+    CGRect wrap = fullWidthRectInView(self, bounds);
     if (outWrap) *outWrap = wrap;
     if (outList) *outList = CGRectMake(bounds.origin.x - wrap.origin.x, 0.0, bounds.size.width, bounds.size.height);
 }
