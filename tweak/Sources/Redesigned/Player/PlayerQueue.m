@@ -299,8 +299,12 @@ static const NSInteger kPlayed = -1;
     };
     _list.interactiveMovementDidEnd = ^{
         SGRQueueView *view = weakSelf;
-        if (!view) return;
+        if (!view || view->_list.hasInteractiveMovement) return;
         view->_needsLayoutAfterDrag = YES;
+        // Clear any reordering placeholder spacing immediately so no gap appears while controls return.
+        [UIView performWithoutAnimation:^{
+            [view->_list.collectionViewLayout invalidateLayout];
+        }];
         if (view.window) SGRPlayerSetQueueControlsHidden(NO, YES);
         if (!SGRPlayerQueueControlsHidden()) [view setNeedsLayout];
         if (view->_needsShowAfterDrag) {
@@ -722,11 +726,21 @@ static const NSInteger kPlayed = -1;
         }
     }
     _placing = YES;
-    if (!CGRectEqualToRect(_list.frame, bounds)) _list.frame = bounds;
+    BOOL controlsBusy = SGRPlayerQueueControlsHidden();
+    BOOL keepTallList = controlsBusy && bounds.size.height < _list.frame.size.height && fabs(bounds.size.width - _list.frame.size.width) < 0.5;
+    if (!keepTallList && !CGRectEqualToRect(_list.frame, bounds)) {
+        if (controlsBusy && bounds.size.height > _list.frame.size.height) {
+            [UIView performWithoutAnimation:^{
+                _list.frame = bounds;
+            }];
+        } else {
+            _list.frame = bounds;
+        }
+    }
     _empty.font = SGRFont(UIFontTextStyleBody, UIFontWeightRegular, UIContentSizeCategoryAccessibilityExtraLarge);
     _empty.frame = CGRectInset(bounds, _margin, 0);
-    if (!_list.hasInteractiveMovement && !animFade) {
-        if (_needsLayoutAfterDrag && !SGRPlayerQueueControlsHidden()) {
+    if (!_list.hasInteractiveMovement && !animFade && !controlsBusy) {
+        if (_needsLayoutAfterDrag) {
             _needsLayoutAfterDrag = NO;
             [UIView performWithoutAnimation:^{
                 [_list.collectionViewLayout invalidateLayout];
