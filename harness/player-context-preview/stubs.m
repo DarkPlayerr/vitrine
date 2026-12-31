@@ -39,7 +39,7 @@ void SGFixtureShowTrack(NSString *title, NSString *artist, UIColor *color, BOOL 
     fixtureTrack=[SGShownTrack new]; fixtureTrack.title=title; fixtureTrack.artist=artist;
     fixtureTrack.uri=[@"fixture:" stringByAppendingString:title]; fixtureTrack.current=YES;
     fixtureTrack.artworkURL=[NSURL URLWithString:@"https://fixture.invalid/artwork"];
-    fixtureArtwork=SGPlaceholderArtwork(color);
+    fixtureArtwork=color?SGPlaceholderArtwork(color):nil;
     fixtureState=[SGPreviewFixtureState new]; fixtureState.position=elapsed; fixtureState.duration=180;
     fixtureState.isPlaying=playing; fixtureState.isPaused=!playing; fixtureState.contextMetadata=@{@"context_description":@"Local fixture"};
     for (id<SGPlayerStateObserver> observer in fixtureObservers) [observer playerStateDidChange:(SPTPlayerState *)fixtureState];

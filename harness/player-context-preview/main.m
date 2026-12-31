@@ -189,6 +189,13 @@ static SGModPage *nativePage(void) {
                             ((UIImageView *)part(preview,@"preview-track-cover")).image!=first &&
                             [((UILabel *)part(preview,@"preview-elapsed")).text isEqual:@"0:12"] &&
                             [part(preview,@"preview-play").accessibilityLabel isEqual:@"Play"] text:@"changing the current fixture updates artwork, title, time and glyph without playback"];
+                SGFixtureShowTrack(@"Late Cover",@"Fixture Artist",nil,NO,0);
+                UIImage *waiting=((UIImageView *)part(preview,@"preview-track-cover")).image;
+                [context.controls showCurrentArtwork:first forTrackURI:@"fixture:Paper Lantern"];
+                [self check:((UIImageView *)part(preview,@"preview-track-cover")).image==waiting text:@"late artwork from a prior track is rejected"];
+                UIImage *arrived=[[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(24,24)] imageWithActions:^(UIGraphicsImageRendererContext *c){ [UIColor.systemTealColor setFill]; UIRectFill(CGRectMake(0,0,24,24)); }];
+                [context.controls showCurrentArtwork:arrived forTrackURI:@"fixture:Late Cover"];
+                [self check:((UIImageView *)part(preview,@"preview-track-cover")).image==arrived text:@"artwork arriving after the track update immediately fills the current preview"];
                 [self finish];
             });
         });

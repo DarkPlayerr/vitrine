@@ -291,13 +291,25 @@ static UILabel *text(NSString *title, UIColor *color) {
         _coverImage.image=SGPlaceholderArtwork(SGAccentMark());
         _coverColor=SGColorRGB(0xEFA7CC); [self applyTrackColors];
         if (!url) return;
-        __weak typeof(self) weak=self;
-        SGShownTrackArtwork(shown,^(UIImage *image){
-            SGPlayerControlsPreview *view=weak;
-            if (!view||!image||![view->_trackURI isEqual:uri]||![view->_artworkURL isEqual:url]) return;
-            view->_coverImage.image=image; view->_coverColor=artworkColor(image); [view applyTrackColors];
-        });
+        [self requestArtwork:shown retry:0];
     }
+}
+// Image-only fallback for Native and for the last track. A late answer may
+// not overwrite a newer track, and a failed fetch leaves the host image intact.
+- (void)requestArtwork:(SGShownTrack *)shown retry:(NSUInteger)attempt {
+    NSString *uri=shown.uri; NSURL *url=shown.artworkURL;
+    if (!uri.length||!url) return;
+    __weak typeof(self) weak=self;
+    SGShownTrackArtwork(shown,^(UIImage *image){
+        SGPlayerControlsPreview *view=weak;
+        if (!view||![view->_trackURI isEqual:uri]||![view->_artworkURL isEqual:url]) return;
+        if (image) { [view showCurrentArtwork:image forTrackURI:uri]; return; }
+        if (attempt>=2||!view.window) return;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)((attempt+1)*1.5*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
+            SGPlayerControlsPreview *next=weak;
+            if (next.window&&[next->_trackURI isEqual:uri]&&[next->_artworkURL isEqual:url]) [next requestArtwork:shown retry:attempt+1];
+        });
+    });
 }
 - (CGSize)sizeThatFits:(CGSize)size { return CGSizeMake(size.width, _state.redesigned ? 202 : 250); }
 

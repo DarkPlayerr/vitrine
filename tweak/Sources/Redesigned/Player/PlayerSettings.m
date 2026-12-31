@@ -51,6 +51,7 @@ static const CGFloat kCardRadius = 26;   // continuous, the radius of the page's
 
 @interface SGRPlayerShowcase : UIView <SGPlayerStateObserver>
 - (void)reloadTrack;
+- (void)artworkChanged;
 - (void)reloadBackgroundAnimated:(BOOL)animated;
 - (void)reloadCover;
 - (UIView *)coverPreviewPart;
@@ -203,7 +204,7 @@ static NSString *showcaseTime(double value) {
     UIImage *image=SGRNowPlayingArtwork(&uri,&identity);
     SGShownTrack *shown=SGShownTrackNow();
     if (image && shown.current && [shown.uri isEqual:uri]) {
-        [self showArtwork:image identity:identity];
+        if (_artwork!=image) [self showArtwork:image identity:identity];
         if (self.trackArtworkChanged) self.trackArtworkChanged(image,uri);
     }
 }
@@ -234,6 +235,7 @@ static NSString *showcaseTime(double value) {
     // The clip covers the field, and the hills move over it, which then holds still, as in the player.
     _field.motionHeld = state.isPaused || _motion != nil || _visualiser != nil;
     NSString *artURI=nil;
+    if (shown.current) SGRRefreshNowPlayingArtworkFromBar();
     UIImage *live=shown.current?SGRNowPlayingArtwork(&artURI,NULL):nil;
     if (live && [shown.uri isEqual:artURI]) {
         [self artworkChanged];
@@ -358,6 +360,7 @@ static NSArray<NSNumber *> *backdropChoices(void) {
 @property (nonatomic, strong) SGRPlayerContextPreview *contextPreview;
 @property (nonatomic, copy) NSArray<NSNumber *> *lastBackdrop;
 @property (nonatomic) BOOL coverFocusPending;
+@property (nonatomic, strong) NSTimer *artworkRetry;
 - (void)backgroundPicked;
 - (void)coverPicked;
 @end
@@ -418,6 +421,28 @@ static NSArray<NSNumber *> *backdropChoices(void) {
         [self.showcase reloadCover];
     }
 }
+
+// Only while this settings page is visible, check the normal mini-player image
+// again if its download finished without a layout or artwork notification.
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    [self.artworkRetry invalidate];
+    __weak SGRPlayerPage *weak=self;
+    // repeats: Spotify may set the mini-player image without a layout or artwork notification; ends when the settings page leaves its window.
+    self.artworkRetry=[NSTimer scheduledTimerWithTimeInterval:.75 repeats:YES block:^(NSTimer *timer) {
+        SGRPlayerPage *page=weak;
+        if (!page || !page.view.window) { [timer invalidate]; return; }
+        if (!SGShownTrackNow().current) return;
+        SGRRefreshNowPlayingArtworkFromBar();
+        [page.showcase artworkChanged];
+    }];
+    self.artworkRetry.tolerance=.075;
+    SGRRefreshNowPlayingArtworkFromBar(); [self.showcase artworkChanged];
+}
+- (void)viewWillDisappear:(BOOL)animated {
+    [super viewWillDisappear:animated]; [self.artworkRetry invalidate]; self.artworkRetry=nil;
+}
+- (void)dealloc { [_artworkRetry invalidate]; }
 
 - (void)backgroundPicked {
     [self.contextPreview selectMode:0];
