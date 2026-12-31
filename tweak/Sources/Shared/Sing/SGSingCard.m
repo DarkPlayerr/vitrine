@@ -329,7 +329,7 @@ static CGFloat height(float rms) {
 }
 - (void)refresh {
     if (_sample) {
-        _title.text = @"Paper Lanterns"; _artist.text = SGL(@"Visual preview, no audio");
+        _title.text = SGL(@"Karaoke"); _artist.text = SGL(@"Visual preview, no audio");
         _state.text = SGSingLevelText(_sampleLevel); _state.textColor = SGAccentMark();
         [_play setImage:[UIImage systemImageNamed:_samplePlaying ? @"pause.fill" : @"play.fill"
                         withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:19 weight:UIImageSymbolWeightBold]] forState:UIControlStateNormal];
