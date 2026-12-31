@@ -7,8 +7,8 @@
 #import "SGLiveActivityPreview.h"
 
 static const NSTimeInterval kStep = 3, kFade = 0.35;
-static const CGFloat kTop = 4, kBottom = 16;           // around the slice, inside the table's header
-static const CGFloat kCorner = 30, kDateTop = 16, kCardGap = 8, kCardInset = 12, kSliceBottom = 14;
+static const CGFloat kTop = 12, kBottom = 8;           // around the slice, inside the table's header
+static const CGFloat kCorner = 26, kDateTop = 10, kCardGap = 2, kCardInset = 10, kSliceBottom = 10;
 // iOS clips a lock screen Live Activity at this height, and the card here with it.
 static const CGFloat kClip = 160;
 
@@ -153,13 +153,13 @@ static UIView *cover(CGFloat side) {
 }
 
 // The widget's ProgressBar: SwiftUI's linear bar tinted white, held a little further on at each step.
-static UIView *progressBar(CGFloat share) {
+static UIView *progressBar(CGFloat share, UIColor *accent) {
     UIView *track = [UIView new];
     track.backgroundColor = dim(0.22);
     track.layer.cornerRadius = 2;
     pin(track, 4);
     UIView *fill = [UIView new];
-    fill.backgroundColor = UIColor.whiteColor;
+    fill.backgroundColor = accent;
     fill.layer.cornerRadius = 2;
     fill.translatesAutoresizingMaskIntoConstraints = NO;
     [track addSubview:fill];
@@ -319,7 +319,7 @@ static UIView *card(Look look, NSInteger step) {
     row.alignment = UIStackViewAlignmentCenter;
     NSMutableArray<UIView *> *rows = [NSMutableArray arrayWithObject:row];
     if (look.progress) {
-        [rows addObject:progressBar(0.3 + 0.06 * step)];
+        [rows addObject:progressBar(0.3 + 0.06 * step, accentOf(look))];
         rows.lastObject.tag = PartBar;
     }
     UIStackView *family = stack(rows, UILayoutConstraintAxisVertical, panel ? 6 : 10);
@@ -331,7 +331,7 @@ static UIView *card(Look look, NSInteger step) {
         background = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemMaterialDark]];
     } else {
         background = [UIView new];
-        background.backgroundColor = sampleTint();
+        background.backgroundColor = look.colors == SGLiveActivityColorsSpotify ? [UIColor colorWithRed:4./255 green:6./255 blue:16./255 alpha:1] : sampleTint();
     }
     background.layer.cornerRadius = 22;
     background.layer.cornerCurve = kCACornerCurveContinuous;
@@ -384,16 +384,10 @@ static NSString *stepName(NSInteger view, NSInteger step) {
     [self addSubview:_slice];
     // A dusk wallpaper, for the Plain card's material to have something to blur.
     _wallpaper = [CAGradientLayer layer];
-    _wallpaper.colors = @[(id)[UIColor colorWithRed:0.16 green:0.29 blue:0.48 alpha:1].CGColor,
-                          (id)[UIColor colorWithRed:0.34 green:0.22 blue:0.52 alpha:1].CGColor,
-                          (id)[UIColor colorWithRed:0.09 green:0.06 blue:0.17 alpha:1].CGColor];
-    _wallpaper.locations = @[@0, @0.45, @1];
+    _wallpaper.colors = @[(id)[UIColor colorWithRed:11./255 green:18./255 blue:41./255 alpha:1].CGColor, (id)[UIColor colorWithRed:16./255 green:25./255 blue:48./255 alpha:1].CGColor];
     [_slice.layer addSublayer:_wallpaper];
     _date = label(nil, font(17, UIFontWeightSemibold), dim(0.85), 1, NSTextAlignmentCenter);
-    UIFont *large = font(72, UIFontWeightSemibold);
-    // nil for a font the listener chose (Shared/Fonts/Fonts.x), which has no designs and stays as it is.
-    UIFontDescriptor *rounded = [large.fontDescriptor fontDescriptorWithDesign:UIFontDescriptorSystemDesignRounded];
-    _clock = label(nil, rounded ? [UIFont fontWithDescriptor:rounded size:72] : large, dim(0.9), 1, NSTextAlignmentCenter);
+    _clock = label(nil, font(78, UIFontWeightLight), dim(0.9), 1, NSTextAlignmentCenter);
     [_slice addSubview:_date];
     [_slice addSubview:_clock];
 
@@ -405,18 +399,23 @@ static NSString *stepName(NSInteger view, NSInteger step) {
     return self;
 }
 
-- (CGFloat)sliceHeight {
-    return kDateTop + ceil(_date.font.lineHeight) + ceil(_clock.font.lineHeight) + kCardGap + kClip + kSliceBottom;
+- (CGFloat)sliceHeightForWidth:(CGFloat)width {
+    // Match the compact lock-screen sample while keeping enough room for larger
+    // Dynamic Type and the full control-menu card. Fixed across demo steps.
+    CGFloat header = kDateTop + ceil(_date.font.lineHeight) + ceil(_clock.font.lineHeight) + kCardGap;
+    CGFloat cardRoom = UIContentSizeCategoryCompareToCategory(self.traitCollection.preferredContentSizeCategory, UIContentSizeCategoryExtraLarge) == NSOrderedDescending ? kClip : 126;
+    return MAX(round(width * .67), header + cardRoom + kSliceBottom);
 }
 
 - (CGSize)sizeThatFits:(CGSize)size {
-    return CGSizeMake(size.width, kTop + [self sliceHeight] + kBottom);
+    CGFloat width = MAX(1, size.width-self.layoutMargins.left-self.layoutMargins.right);
+    return CGSizeMake(size.width, kTop + [self sliceHeightForWidth:width] + kBottom);
 }
 
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGFloat inset = self.layoutMargins.left, width = self.bounds.size.width - inset - self.layoutMargins.right;
-    _slice.frame = CGRectMake(inset, kTop, width, [self sliceHeight]);
+    _slice.frame = CGRectMake(inset, kTop, width, [self sliceHeightForWidth:width]);
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
     _wallpaper.frame = _slice.bounds;
@@ -431,7 +430,7 @@ static NSString *stepName(NSInteger view, NSInteger step) {
     if (!card || width <= 0) return;
     CGSize fits = [card systemLayoutSizeFittingSize:CGSizeMake(width, UILayoutFittingCompressedSize.height)
                       withHorizontalFittingPriority:UILayoutPriorityRequired verticalFittingPriority:UILayoutPriorityFittingSizeLevel];
-    card.frame = CGRectMake(kCardInset, CGRectGetMaxY(_clock.frame) + kCardGap, width, MIN(kClip, ceil(fits.height)));
+    card.frame = CGRectMake(kCardInset, CGRectGetMaxY(_clock.frame) + kCardGap, width, MIN(MAX(1, _slice.bounds.size.height - CGRectGetMaxY(_clock.frame) - kCardGap - kSliceBottom), MIN(kClip, ceil(fits.height))));
 }
 
 - (Look)look {
