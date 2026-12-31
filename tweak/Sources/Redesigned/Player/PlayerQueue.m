@@ -301,9 +301,10 @@ static const NSInteger kPlayed = -1;
         SGRQueueView *view = weakSelf;
         if (!view || view->_list.hasInteractiveMovement) return;
         view->_needsLayoutAfterDrag = YES;
-        // Clear any reordering placeholder spacing immediately so no gap appears while controls return.
+        // Clear any reordering placeholder spacing synchronously before starting the return spring.
         [UIView performWithoutAnimation:^{
             [view->_list.collectionViewLayout invalidateLayout];
+            [view->_list layoutIfNeeded];
         }];
         if (view.window) SGRPlayerSetQueueControlsHidden(NO, YES);
         if (!SGRPlayerQueueControlsHidden()) [view setNeedsLayout];

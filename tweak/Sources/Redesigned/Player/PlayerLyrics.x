@@ -701,8 +701,10 @@ static NSArray<UIView *> *queueBottomControlViews(void) {
     NSMutableArray<UIView *> *views = [NSMutableArray array];
     UIView *stack = SGRFindByIdentifier(sg_host, @"npv.bottomStackView", &kStackKey);
     if (stack) {
-        NSArray<UIView *> *candidates = [stack isKindOfClass:UIStackView.class] ? ((UIStackView *)stack).arrangedSubviews : stack.subviews;
-        for (UIView *view in candidates) {
+        NSArray<UIView *> *arranged = [stack isKindOfClass:UIStackView.class] ? ((UIStackView *)stack).arrangedSubviews : nil;
+        for (UIView *view in stack.subviews) {
+            // SGRVolumeRow is placed as a non-arranged subview of npv.bottomStackView (PlayerVolume.m).
+            if (arranged && ![arranged containsObject:view] && !SGClassNamed(view.class, @"SGRVolumeRow")) continue;
             if (view == floating || [floating isDescendantOfView:view]) continue;
             if (view == info || [info isDescendantOfView:view]) continue;
             if (view == header || [header isDescendantOfView:view]) continue;
