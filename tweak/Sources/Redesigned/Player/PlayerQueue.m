@@ -131,12 +131,152 @@ static NSString *showOf(SPTPlayerTrack *episode) {
 // What played has no part of its own: it is not in Spotify's list of what comes.
 static const NSInteger kPlayed = -1;
 
+// Suppresses implicit CoreAnimation frame/bounds actions on CABackdropLayer and gradient edges.
+@interface SGQueueNoActionsDelegate : NSObject <CALayerDelegate>
+@end
+@implementation SGQueueNoActionsDelegate
+- (id<CAAction>)actionForLayer:(CALayer *)layer forKey:(NSString *)event { return (id<CAAction>)[NSNull null]; }
+@end
+
+// Exterior-only elevation shadow for a dragged row: sits strictly outside bounds so zero dark backing enters the blur.
+@interface SGRQueueDragShadowView : UIView
+@end
+@implementation SGRQueueDragShadowView {
+    CAGradientLayer *_top;
+    CAGradientLayer *_bottom;
+    SGQueueNoActionsDelegate *_noActions;
+    CGRect _lastBounds;
+}
+- (instancetype)initWithFrame:(CGRect)frame {
+    if (!(self = [super initWithFrame:frame])) return nil;
+    self.backgroundColor = UIColor.clearColor;
+    self.opaque = NO;
+    self.clipsToBounds = NO;
+    self.userInteractionEnabled = NO;
+    self.accessibilityElementsHidden = YES;
+    _noActions = [SGQueueNoActionsDelegate new];
+    _top = [CAGradientLayer layer];
+    _top.delegate = _noActions;
+    _top.colors = @[(id)UIColor.clearColor.CGColor, (id)[UIColor colorWithWhite:0 alpha:0.12].CGColor];
+    _bottom = [CAGradientLayer layer];
+    _bottom.delegate = _noActions;
+    _bottom.colors = @[(id)[UIColor colorWithWhite:0 alpha:0.16].CGColor, (id)UIColor.clearColor.CGColor];
+    [self.layer addSublayer:_top];
+    [self.layer addSublayer:_bottom];
+    _lastBounds = CGRectNull;
+    return self;
+}
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    CGRect b = self.bounds;
+    if (CGRectEqualToRect(b, _lastBounds)) return;
+    _lastBounds = b;
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    _top.frame = CGRectMake(0, -8.0, b.size.width, 8.0);
+    _bottom.frame = CGRectMake(0, b.size.height, b.size.width, 10.0);
+    [CATransaction commit];
+}
+- (void)dealloc {
+    _top.delegate = nil;
+    _bottom.delegate = nil;
+}
+@end
+
+// Live gaussian backdrop blur placed behind a dragged row (pure transparent blur without gray veil).
+@interface SGRQueueDragBlurView : UIView
+@end
+@implementation SGRQueueDragBlurView {
+    CALayer *_backdrop;
+    UIView *_content;
+    SGQueueNoActionsDelegate *_noActions;
+}
+- (instancetype)initWithFrame:(CGRect)frame {
+    if (!(self = [super initWithFrame:frame])) return nil;
+    self.backgroundColor = UIColor.clearColor;
+    self.opaque = NO;
+    self.userInteractionEnabled = NO;
+    self.accessibilityElementsHidden = YES;
+    self.clipsToBounds = YES;
+    self.layer.allowsGroupOpacity = NO;
+    self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    if (SGRReduceTransparency()) {
+        self.backgroundColor = [UIColor colorWithWhite:0.14 alpha:0.94];
+        return self;
+    }
+    Class backdropClass = NSClassFromString(@"CABackdropLayer");
+    id gaussian = SGFilterOfType(@"gaussianBlur");
+    if (backdropClass && gaussian) {
+        @try {
+            _noActions = [SGQueueNoActionsDelegate new];
+            CALayer *backdrop = [[backdropClass alloc] init];
+            backdrop.delegate = _noActions;
+            backdrop.frame = self.bounds;
+            backdrop.masksToBounds = YES;
+            backdrop.rasterizationScale = 1.0;
+            [gaussian setValue:@(16.0) forKey:@"inputRadius"];
+            @try {
+                [gaussian setValue:@YES forKey:@"inputNormalizeEdges"];
+            } @catch (__unused NSException *ignored) {}
+            backdrop.filters = @[gaussian];
+            SEL setScale = NSSelectorFromString(@"setScale:");
+            if ([backdrop respondsToSelector:setScale]) ((void (*)(id, SEL, double))objc_msgSend)(backdrop, setScale, 0.5);
+            [CATransaction begin];
+            [CATransaction setDisableActions:YES];
+            [self.layer addSublayer:backdrop];
+            [CATransaction commit];
+            _backdrop = backdrop;
+        } @catch (__unused NSException *e) {
+            [_backdrop removeFromSuperlayer];
+            _backdrop = nil;
+            _noActions = nil;
+        }
+    }
+    if (!_backdrop) {
+        UIVisualEffect *effect = nil;
+        Class glass = NSClassFromString(@"UIGlassEffect");
+        SEL makeGlass = NSSelectorFromString(@"effectWithStyle:");
+        BOOL clearGlass = glass && [glass respondsToSelector:makeGlass];
+        if (clearGlass) effect = ((UIVisualEffect *(*)(Class, SEL, NSInteger))objc_msgSend)(glass, makeGlass, 1);
+        if (!effect) effect = [UIBlurEffect effectWithStyle:UIBlurEffectStyleDark];
+        UIVisualEffectView *blur = [[UIVisualEffectView alloc] initWithEffect:effect];
+        blur.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+        blur.frame = self.bounds;
+        blur.alpha = clearGlass ? 1.0 : 0.65;
+        blur.userInteractionEnabled = NO;
+        [self addSubview:blur];
+        _content = blur;
+    }
+    return self;
+}
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    if (_backdrop) {
+        [CATransaction begin];
+        [CATransaction setDisableActions:YES];
+        _backdrop.frame = self.bounds;
+        [CATransaction commit];
+    }
+    _content.frame = self.bounds;
+}
+- (void)dealloc {
+    _backdrop.delegate = nil;
+}
+@end
+
 @interface SGRQueueCell : UICollectionViewListCell
 @property (nonatomic, copy) NSString *identifier;
 // Made when VoiceOver asks: what a row offers changes with its place, and a move fills no row anew.
 @property (nonatomic, copy) NSArray<UIAccessibilityCustomAction *> *(^actions)(void);
+- (void)setDragInteractive:(BOOL)interactive animated:(BOOL)animated;
+- (void)setDragStateActive:(BOOL)active animated:(BOOL)animated;
 @end
-@implementation SGRQueueCell
+@implementation SGRQueueCell {
+    SGRQueueDragShadowView *_dragShadow;
+    SGRQueueDragBlurView *_dragBlur;
+    NSUInteger _dragBackdropToken;
+    BOOL _dragInteractive, _dragStateActive, _dragBackdropVisible, _dragSavedClips, _dragPrevClips;
+}
 - (instancetype)initWithFrame:(CGRect)frame {
     if (!(self = [super initWithFrame:frame])) return nil;
     // Match Music.NowPlayingQueueCell: avoid group opacity/blending so UIKitCore drag glass stays clear.
@@ -146,6 +286,109 @@ static const NSInteger kPlayed = -1;
 }
 - (BOOL)_disableRasterizeInAnimations {
     return SGEnabled(SGRKeyPlayerQueueDragBlur);
+}
+- (void)setDragInteractive:(BOOL)interactive animated:(BOOL)animated {
+    _dragInteractive = interactive;
+    [self updateDragBackdropAnimated:animated];
+}
+- (void)setDragStateActive:(BOOL)active animated:(BOOL)animated {
+    _dragStateActive = active;
+    [self updateDragBackdropAnimated:animated];
+}
+- (void)layoutDragBackdrop {
+    CGRect b = self.bounds;
+    CGRect frame = b;
+    if (self.window) {
+        CGRect winInSelf = [self convertRect:self.window.bounds fromView:self.window];
+        if (!CGRectIsNull(winInSelf) && !CGRectIsInfinite(winInSelf)
+            && isfinite(winInSelf.origin.x) && isfinite(winInSelf.size.width)
+            && winInSelf.size.width >= b.size.width && winInSelf.size.width < 4096.0) {
+            frame.origin.x = winInSelf.origin.x;
+            frame.size.width = winInSelf.size.width;
+        }
+    }
+    _dragShadow.frame = frame;
+    _dragBlur.frame = frame;
+}
+- (void)updateDragBackdropAnimated:(BOOL)animated {
+    BOOL want = SGEnabled(SGRKeyPlayerQueueDragBlur) && (_dragInteractive || _dragStateActive);
+    if (want == _dragBackdropVisible && (!want || _dragBlur)) return;
+    _dragBackdropVisible = want;
+    NSUInteger token = ++_dragBackdropToken;
+    if (want) {
+        if (!_dragSavedClips) {
+            _dragSavedClips = YES;
+            _dragPrevClips = self.clipsToBounds;
+            self.clipsToBounds = NO;
+        }
+        if (!_dragShadow) {
+            _dragShadow = [[SGRQueueDragShadowView alloc] initWithFrame:self.bounds];
+            _dragShadow.alpha = 0;
+            [self insertSubview:_dragShadow atIndex:0];
+        }
+        if (!_dragBlur) {
+            _dragBlur = [[SGRQueueDragBlurView alloc] initWithFrame:self.bounds];
+            _dragBlur.alpha = 0;
+            [self insertSubview:_dragBlur atIndex:1];
+        }
+        _dragShadow.hidden = NO;
+        _dragBlur.hidden = NO;
+        [self sendSubviewToBack:_dragBlur];
+        [self sendSubviewToBack:_dragShadow];
+        [self layoutDragBackdrop];
+        void (^show)(void) = ^{
+            self->_dragShadow.alpha = 1.0;
+            self->_dragBlur.alpha = 1.0;
+        };
+        if (animated && !SGRReduceMotion()) {
+            [UIView animateWithDuration:0.18 delay:0 options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionCurveEaseOut
+                             animations:show completion:nil];
+        } else {
+            show();
+        }
+        return;
+    }
+    if (!_dragBlur && !_dragShadow) {
+        if (_dragSavedClips) {
+            self.clipsToBounds = _dragPrevClips;
+            _dragSavedClips = NO;
+        }
+        return;
+    }
+    __weak SGRQueueCell *weakSelf = self;
+    void (^hide)(void) = ^{
+        SGRQueueCell *cell = weakSelf;
+        if (!cell) return;
+        cell->_dragShadow.alpha = 0;
+        cell->_dragBlur.alpha = 0;
+    };
+    void (^done)(BOOL) = ^(BOOL finished) {
+        SGRQueueCell *cell = weakSelf;
+        if (!cell || cell->_dragBackdropToken != token || cell->_dragBackdropVisible) return;
+        cell->_dragShadow.hidden = YES;
+        cell->_dragBlur.hidden = YES;
+        if (cell->_dragSavedClips) {
+            cell.clipsToBounds = cell->_dragPrevClips;
+            cell->_dragSavedClips = NO;
+        }
+    };
+    if (animated && !SGRReduceMotion()) {
+        [UIView animateWithDuration:0.22 delay:0 options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionCurveEaseOut
+                         animations:hide completion:done];
+    } else {
+        hide();
+        done(YES);
+    }
+}
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    if (_dragBlur && !_dragBlur.hidden) [self layoutDragBackdrop];
+}
+- (void)prepareForReuse {
+    [super prepareForReuse];
+    _dragInteractive = NO;
+    _dragStateActive = NO;
+    if (_dragBackdropVisible || _dragBlur || _dragSavedClips) [self updateDragBackdropAnimated:NO];
 }
 - (NSArray<UIAccessibilityCustomAction *> *)accessibilityCustomActions { return self.actions(); }
 @end
@@ -195,34 +438,51 @@ static const NSInteger kPlayed = -1;
 @property (nonatomic, copy) dispatch_block_t interactiveMovementDidBegin;
 @property (nonatomic, copy) dispatch_block_t interactiveMovementDidEnd;
 @end
-@implementation SGRQueueList
+@implementation SGRQueueList {
+    NSUInteger _movementGeneration;
+    __weak SGRQueueCell *_draggedCell;
+}
 - (void)updateInteractiveMovementClipping {
     if (!SGEnabled(SGRKeyPlayerQueueDragBlur)) return;
     self.clipsToBounds = !_hasInteractiveMovement;
 }
 - (BOOL)beginInteractiveMovementForItemAtIndexPath:(NSIndexPath *)indexPath {
     BOOL began = [super beginInteractiveMovementForItemAtIndexPath:indexPath];
-    if (began && SGEnabled(SGRKeyPlayerQueueDragBlur)) {
+    if (began) {
+        _movementGeneration++;
         _hasInteractiveMovement = YES;
         [self updateInteractiveMovementClipping];
+        UICollectionViewCell *cell = [self cellForItemAtIndexPath:indexPath];
+        if ([cell isKindOfClass:SGRQueueCell.class]) {
+            _draggedCell = (SGRQueueCell *)cell;
+            [_draggedCell setDragInteractive:YES animated:!SGRReduceMotion()];
+        }
         if (_interactiveMovementDidBegin) _interactiveMovementDidBegin();
     }
     return began;
 }
 - (void)endInteractiveMovement {
     [super endInteractiveMovement];
-    if (!SGEnabled(SGRKeyPlayerQueueDragBlur) || !_hasInteractiveMovement) return;
+    if (!_hasInteractiveMovement) return;
+    NSUInteger generation = _movementGeneration;
     __weak SGRQueueList *weakSelf = self;
     dispatch_async(dispatch_get_main_queue(), ^{
         SGRQueueList *list = weakSelf;
-        if (!list) return;
+        if (!list || list->_movementGeneration != generation) return;
+        SGRQueueCell *cell = list->_draggedCell;
+        list->_draggedCell = nil;
+        [cell setDragInteractive:NO animated:!SGRReduceMotion()];
         list->_hasInteractiveMovement = NO;
         [list updateInteractiveMovementClipping];
         if (list->_interactiveMovementDidEnd) list->_interactiveMovementDidEnd();
     });
 }
 - (void)cancelInteractiveMovement {
-    if (SGEnabled(SGRKeyPlayerQueueDragBlur) && _hasInteractiveMovement) {
+    if (_hasInteractiveMovement) {
+        _movementGeneration++;
+        SGRQueueCell *cell = _draggedCell;
+        _draggedCell = nil;
+        [cell setDragInteractive:NO animated:self.window != nil && !SGRReduceMotion()];
         _hasInteractiveMovement = NO;
         [self updateInteractiveMovementClipping];
         [super cancelInteractiveMovement];
@@ -444,11 +704,15 @@ static const NSInteger kPlayed = -1;
     cell.configurationUpdateHandler = ^(UICollectionViewCell *shown, UICellConfigurationState *state) {
         UIBackgroundConfiguration *ground = UIBackgroundConfiguration.clearConfiguration;
         BOOL clearDrag = SGEnabled(SGRKeyPlayerQueueDragBlur);
+        BOOL dragging = state.cellDragState != UICellConfigurationDragStateNone;
         if (clearDrag && shown.backgroundView) shown.backgroundView.backgroundColor = UIColor.clearColor;
-        BOOL tint = state.isHighlighted || state.isSwiped || (!clearDrag && state.cellDragState != UICellConfigurationDragStateNone);
-        if (clearDrag && state.cellDragState != UICellConfigurationDragStateNone) tint = NO;
+        BOOL tint = state.isHighlighted || state.isSwiped || (!clearDrag && dragging);
+        if (clearDrag && dragging) tint = NO;
         if (tint) ground.backgroundColor = [UIColor colorWithWhite:1 alpha:0.1];
         shown.backgroundConfiguration = ground;
+        if ([shown isKindOfClass:SGRQueueCell.class]) {
+            [(SGRQueueCell *)shown setDragStateActive:dragging animated:!SGRReduceMotion()];
+        }
     };
     cell.accessibilityTraits |= UIAccessibilityTraitButton;
     cell.actions = ^{ return [weakSelf spokenFor:identifier] ?: @[]; };
