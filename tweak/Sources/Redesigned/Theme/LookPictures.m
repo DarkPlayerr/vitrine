@@ -2,6 +2,7 @@
 #import "Core/SGCore.h"
 #import "Settings/SGModPage.h"
 #import "AppLook.h"
+#import "Shared/PreviewArtwork/SGPreviewArtwork.h"
 
 // Hundredths of the card's width, down as well as across.
 static CGRect at(CGSize card, CGFloat x, CGFloat y, CGFloat w, CGFloat h) {
@@ -13,12 +14,13 @@ static void block(CGRect frame, UIColor *color, CGFloat corner) {
     [[UIBezierPath bezierPathWithRoundedRect:frame cornerRadius:corner] fill];
 }
 
-// A tiny original cover with layered color, rather than a flat swatch.
-// Use simple vector shapes so the five themes retain their real artwork treatment.
-static void sampleCover(CGRect box, UIColor *color, BOOL round, NSInteger variant) {
+// Use real example release art, retaining the theme’s own corner and overlay treatment.
+// The colored plate is only a network-failure fallback.
+static void sampleCover(CGRect box, UIColor *color, BOOL round, NSInteger variant, UIImage *artwork) {
     CGFloat r=round?box.size.width/2:box.size.width*.12;
     CGContextRef ctx=UIGraphicsGetCurrentContext(); CGContextSaveGState(ctx);
     [[UIBezierPath bezierPathWithRoundedRect:box cornerRadius:r] addClip];
+    if (artwork) { [artwork drawInRect:box]; CGContextRestoreGState(ctx); return; }
     block(box,[color colorWithAlphaComponent:.85],r);
     CGFloat w=box.size.width,h=box.size.height;
     block(CGRectMake(box.origin.x,box.origin.y+.59*h,w,.41*h),[UIColor colorWithWhite:0 alpha:.40],0);
@@ -40,7 +42,7 @@ static void miniatureSymbol(NSString *symbol, CGRect frame, UIColor *color, CGFl
     [image drawInRect:frame];
 }
 // Library in the look: its own backdrop and bars, drawn small.
-static UIImage *lookPicture(SGRLookKind kind, CGSize size) {
+static UIImage *lookPicture(SGRLookKind kind, CGSize size, NSArray *artworks) {
     SGRLook *look = SGRLookOfKind(kind);
     CGFloat foot = size.height / size.width * 100;
     UIImage *backdrop = look ? look.backdrop(size, NO) : nil;
@@ -63,7 +65,8 @@ static UIImage *lookPicture(SGRLookKind kind, CGSize size) {
         for (int i = 0; i < 4; i++) {
             CGFloat y = 26 + i * 19;
             CGRect cover = at(size, 8, y, 15, 15);
-            sampleCover(cover, SGColorRGB(covers[i].integerValue), look.round, i);
+            id art = artworks[i];
+            sampleCover(cover, SGColorRGB(covers[i].integerValue), look.round, i, [art isKindOfClass:UIImage.class] ? art : nil);
             if (look.round) [look.overCover(cover.size, 0) drawInRect:cover];
             block(at(size, 29, y + 3, i % 2 ? 34 : 44, 3.5), ink, 1);
             block(at(size, 29, y + 9, i % 2 ? 26 : 22, 2.5), dim, 1);
@@ -89,9 +92,30 @@ SGModRow *SGRLookRow(void) {
         NSInteger stored = SGInt(SGRKeyLook, SGRLookStandard);
         return stored >= 0 && stored < (NSInteger)choices.count ? stored : SGRLookStandard;
     };
+    NSString *dawn = @"https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/92/14/e3/9214e352-3322-3708-4903-cf5059c4985f/21UM1IM58861.rgb.jpg/300x300bb.jpg";
+    NSArray<NSString *> *urls = @[SGPreviewStarboyArtwork,SGPreviewAfterHoursArtwork,SGPreviewBeautyArtwork,dawn];
+    NSMutableArray *artworks = [NSMutableArray arrayWithCapacity:urls.count];
+    for (NSString *url in urls) [artworks addObject:SGPreviewCachedArtwork(url) ?: (id)NSNull.null];
+    __block NSUInteger generation = 0, pending = urls.count;
     SGModRow *row = SGPictureRow(@"Theme", choices, selected,
                                  ^(NSInteger index) { SGSetInt(SGRKeyLook, index); },
-                                 ^UIImage *(NSInteger index, CGSize size) { return lookPicture((SGRLookKind)index, size); });
+                                 ^UIImage *(NSInteger index, CGSize size) {
+                                     NSArray *snapshot;
+                                     @synchronized (artworks) { snapshot = [artworks copy]; }
+                                     return lookPicture((SGRLookKind)index, size, snapshot);
+                                 });
+    row.pictureState = ^NSString *{ return [NSString stringWithFormat:@"%lu",(unsigned long)generation]; };
+    __weak SGModRow *weakRow = row;
+    [urls enumerateObjectsUsingBlock:^(NSString *url, NSUInteger i, BOOL *stop) {
+        SGPreviewLoadArtwork(url, ^(UIImage *image) {
+            if (image) { @synchronized (artworks) { artworks[i] = image; } }
+            if (--pending == 0) {
+                generation++;
+                SGModRow *updated = weakRow;
+                if (updated) [NSNotificationCenter.defaultCenter postNotificationName:@"SGPictureRowArtworkDidLoad" object:updated];
+            }
+        });
+    }];
     row.value = ^NSString *{ return SGL(choices[(NSUInteger)selected()]); };
     row.pictureSize = CGSizeMake(88, 118);
     row.slowPicture = YES;

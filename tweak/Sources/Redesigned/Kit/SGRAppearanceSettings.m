@@ -6,6 +6,7 @@
 #import "SGRGlassLook.h"
 #import "SGRHeaderInfo.h"
 #import "SGRMiniatures.h"
+#import "Shared/PreviewArtwork/SGPreviewArtwork.h"
 #import "SGRSideways.h"
 #import "Redesigned/Theme/AppLook.h"
 
@@ -34,6 +35,7 @@ static NSInteger coverLook(void) {
 
 static SGModRow *coverRow(void) {
     NSArray<NSString *> *choices = @[@"Square", @"Full width", @"CD cover", @"Vinyl"];
+    __block UIImage *artwork = SGPreviewCachedArtwork(SGPreviewStarboyArtwork);
     SGModRow *row = SGPictureRow(@"Album and playlist covers", choices, ^NSInteger { return coverLook(); },
                                  ^(NSInteger index) {
         BOOL disc = index >= 2, vinyl = index == 3, fullBleed = index == 1;
@@ -42,7 +44,15 @@ static SGModRow *coverRow(void) {
         if (SGEnabled(SGRKeyFullBleedCovers) != fullBleed) SGSetEnabled(SGRKeyFullBleedCovers, fullBleed);
     }, ^UIImage *(NSInteger index, CGSize size) {
         SGRMiniature looks[] = {SGRMiniatureSquareCover, SGRMiniatureFullCover, SGRMiniatureDiscCover, SGRMiniatureVinylCover};
-        return SGRMiniatureImage(looks[index], size);
+        return SGRMiniatureImageWithArtwork(looks[index], size, artwork);
+    });
+    row.pictureState = ^NSString *{ return artwork ? @"cover" : @"placeholder"; };
+    __weak SGModRow *weakRow = row;
+    SGPreviewLoadArtwork(SGPreviewStarboyArtwork, ^(UIImage *image) {
+        if (!image || artwork == image) return;
+        artwork = image;
+        SGModRow *updated = weakRow;
+        if (updated) [NSNotificationCenter.defaultCenter postNotificationName:@"SGPictureRowArtworkDidLoad" object:updated];
     });
     row.pictureSize = CGSizeMake(72, 96);
     row.picturesLead = YES;
