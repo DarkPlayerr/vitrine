@@ -644,7 +644,7 @@ static CGRect headerMirrorRect(CGRect frame, CGFloat totalWidth, BOOL rtl) {
 
 - (NSString *)titleOf:(NSInteger)part {
     if (part == kPlayed) return SGL(@"Recently played");
-    if (part == SGQueuePartQueued) return SGL(@"Queued");
+    if (part == SGQueuePartQueued) return SGL(@"Queue");
     return part == SGQueuePartAutoplay ? SGL(@"Autoplay") : SGL(@"Continue playing");
 }
 
