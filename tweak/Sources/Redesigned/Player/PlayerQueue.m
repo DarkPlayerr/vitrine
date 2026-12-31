@@ -199,15 +199,254 @@ static const NSInteger kPlayed = -1;
     return self;
 }
 - (CGSize)sizeThatFits:(CGSize)size { return CGSizeMake(_control.bounds.size.width, 44); }
-// On the title's line, whose margins are 12 and 6.
 - (void)layoutSubviews {
     [super layoutSubviews];
-    _control.center = CGPointMake(CGRectGetMidX(self.bounds), CGRectGetMidY(self.bounds) + 3);
+    _control.center = CGPointMake(CGRectGetMidX(self.bounds), CGRectGetMidY(self.bounds));
 }
 // A touch beside the switch is given to the part of it that takes touches, which is not the UISwitch itself.
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
     return [self pointInside:point withEvent:event] ? [_control hitTest:CGPointMake(CGRectGetMidX(_control.bounds), CGRectGetMidY(_control.bounds)) withEvent:event] : nil;
 }
+@end
+
+static const CGFloat kHeaderTop = 10.0;       // keeps the first heading comfortably clear of the fade edge
+static const CGFloat kHeaderBottomTitle = 10.0;
+static const CGFloat kHeaderBottomSub = 8.0;
+static const CGFloat kHeaderSubGap = 1.0;
+static const CGFloat kHeaderIconGap = 5.0;
+
+static UIFont *headerTitleFont(void) {
+    return SGRFont(UIFontTextStyleBody, UIFontWeightSemibold, UIContentSizeCategoryAccessibilityLarge);
+}
+
+// Matches Apple Music's 13.5pt subtitle while preserving SGRFont's app font, Bold Text, and Dynamic Type scaling.
+static UIFont *headerSubtitleFont(void) {
+    UIFont *base = SGRFont(UIFontTextStyleSubheadline, UIFontWeightRegular, UIContentSizeCategoryAccessibilityLarge);
+    CGFloat scaled = round((base.pointSize * (13.5 / 15.0)) * 2.0) / 2.0;
+    return [base fontWithSize:scaled];
+}
+
+static UIColor *headerSubtitleColor(void) {
+    return [UIColor colorWithWhite:1.0 alpha:SGRIncreaseContrast() ? 0.80 : 0.55];
+}
+
+static UIColor *headerActionColor(BOOL highlighted) {
+    if (highlighted) return [UIColor colorWithWhite:1.0 alpha:0.35];
+    return [UIColor colorWithWhite:1.0 alpha:SGRIncreaseContrast() ? 0.80 : 0.65];
+}
+
+static CGRect headerMirrorRect(CGRect frame, CGFloat totalWidth, BOOL rtl) {
+    if (!rtl) return frame;
+    frame.origin.x = totalWidth - CGRectGetMaxX(frame);
+    return frame;
+}
+
+// Section header styled after Apple Music's queue headings: 17pt semibold title, 13.5pt plusL subtitle,
+// leading infinity glyph for Autoplay, and a 17pt regular plusL Clear action on the title line.
+@interface SGRQueueHeaderCell : UICollectionViewListCell
+@property (nonatomic, readonly) UILabel *titleLabel;
+@property (nonatomic, readonly) UILabel *subtitleLabel;
+@property (nonatomic, readonly) UIImageView *iconView;
+@property (nonatomic, readonly) UIButton *clearButton;
+@property (nonatomic, readonly) SGRQueueSwitch *autoplaySwitchWrap;
+@property (nonatomic) CGFloat margin;
+@property (nonatomic, copy) dispatch_block_t onClear;
+@property (nonatomic, copy) void (^onAutoplay)(BOOL on);
+- (void)configureTitle:(NSString *)title
+              subtitle:(NSString *)subtitle
+                  icon:(UIImage *)icon
+             showClear:(BOOL)showClear
+          showAutoplay:(BOOL)showAutoplay
+            autoplayOn:(BOOL)autoplayOn
+                margin:(CGFloat)margin
+                 large:(BOOL)large;
+@end
+
+@implementation SGRQueueHeaderCell {
+    BOOL _showIcon, _showSubtitle, _showClear, _showAutoplay, _large;
+}
+
+- (instancetype)initWithFrame:(CGRect)frame {
+    if (!(self = [super initWithFrame:frame])) return nil;
+    self.backgroundConfiguration = UIBackgroundConfiguration.clearConfiguration;
+    self.contentConfiguration = nil;
+    self.isAccessibilityElement = NO;
+    // Keep plusL subtitle/action blending straight onto the player background during fades.
+    self.layer.allowsGroupOpacity = NO;
+    self.contentView.layer.allowsGroupBlending = NO;
+
+    _iconView = [UIImageView new];
+    _iconView.contentMode = UIViewContentModeScaleAspectFit;
+    _iconView.hidden = YES;
+    _iconView.accessibilityElementsHidden = YES;
+    [self.contentView addSubview:_iconView];
+
+    _titleLabel = [UILabel new];
+    _titleLabel.textColor = SGRPrimary();
+    _titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+    _titleLabel.accessibilityTraits = UIAccessibilityTraitHeader;
+    [self.contentView addSubview:_titleLabel];
+
+    _subtitleLabel = [UILabel new];
+    _subtitleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+    _subtitleLabel.layer.compositingFilter = @"plusL";
+    _subtitleLabel.hidden = YES;
+    [self.contentView addSubview:_subtitleLabel];
+
+    _clearButton = [UIButton buttonWithType:UIButtonTypeCustom];
+    [_clearButton setTitle:SGL(@"Clear queue") forState:UIControlStateNormal];
+    _clearButton.contentHorizontalAlignment = UIControlContentHorizontalAlignmentRight;
+    _clearButton.layer.compositingFilter = @"plusL";
+    _clearButton.hidden = YES;
+    [_clearButton addTarget:self action:@selector(handleClear) forControlEvents:UIControlEventTouchUpInside];
+    [self.contentView addSubview:_clearButton];
+
+    _autoplaySwitchWrap = [SGRQueueSwitch new];
+    _autoplaySwitchWrap.hidden = YES;
+    [_autoplaySwitchWrap.control addTarget:self action:@selector(handleAutoplay:) forControlEvents:UIControlEventValueChanged];
+    [self.contentView addSubview:_autoplaySwitchWrap];
+    return self;
+}
+
+- (void)handleClear {
+    if (_onClear) _onClear();
+}
+
+- (void)handleAutoplay:(UISwitch *)sender {
+    if (_onAutoplay) _onAutoplay(sender.on);
+}
+
+- (void)configureTitle:(NSString *)title
+              subtitle:(NSString *)subtitle
+                  icon:(UIImage *)icon
+             showClear:(BOOL)showClear
+          showAutoplay:(BOOL)showAutoplay
+            autoplayOn:(BOOL)autoplayOn
+                margin:(CGFloat)margin
+                 large:(BOOL)large {
+    _margin = margin;
+    _large = large;
+    _showIcon = icon != nil;
+    _showSubtitle = subtitle.length > 0;
+    _showClear = showClear;
+    _showAutoplay = showAutoplay;
+
+    _iconView.image = icon;
+    _iconView.hidden = !_showIcon;
+
+    _titleLabel.font = headerTitleFont();
+    _titleLabel.textColor = SGRPrimary();
+    _titleLabel.text = title;
+    _titleLabel.numberOfLines = large ? 2 : 1;
+
+    _subtitleLabel.font = headerSubtitleFont();
+    _subtitleLabel.textColor = headerSubtitleColor();
+    _subtitleLabel.text = _showSubtitle ? subtitle : nil;
+    _subtitleLabel.numberOfLines = large ? 2 : 1;
+    _subtitleLabel.hidden = !_showSubtitle;
+
+    _clearButton.titleLabel.font = SGRFont(UIFontTextStyleBody, UIFontWeightRegular, UIContentSizeCategoryAccessibilityLarge);
+    [_clearButton setTitleColor:headerActionColor(NO) forState:UIControlStateNormal];
+    [_clearButton setTitleColor:headerActionColor(YES) forState:UIControlStateHighlighted];
+    _clearButton.hidden = !_showClear;
+
+    _autoplaySwitchWrap.hidden = !_showAutoplay;
+    if (_showAutoplay) _autoplaySwitchWrap.control.on = autoplayOn;
+
+    [self setNeedsLayout];
+}
+
+- (void)measureForWidth:(CGFloat)width
+              outTitleH:(CGFloat *)outTitleH
+                outSubH:(CGFloat *)outSubH
+            outTrailW:(CGFloat *)outTrailW
+               outIconW:(CGFloat *)outIconW
+               outIconH:(CGFloat *)outIconH {
+    CGFloat contentW = MAX(40.0, width - _margin * 2.0);
+    CGFloat trailW = 0.0;
+    if (_showClear) {
+        CGSize cs = [_clearButton sizeThatFits:CGSizeMake(contentW, 44.0)];
+        trailW = ceil(cs.width) + 12.0;
+    } else if (_showAutoplay) {
+        CGSize ss = [_autoplaySwitchWrap sizeThatFits:CGSizeMake(contentW, 44.0)];
+        trailW = ceil(ss.width) + 12.0;
+    }
+    CGFloat iconW = 0.0, iconH = 0.0;
+    if (_showIcon && _iconView.image) {
+        iconW = ceil(_iconView.image.size.width);
+        iconH = ceil(_iconView.image.size.height);
+    }
+    CGFloat titleW = MAX(40.0, contentW - trailW - (_showIcon ? (iconW + kHeaderIconGap) : 0.0));
+    CGFloat titleH = ceil([_titleLabel sizeThatFits:CGSizeMake(titleW, CGFLOAT_MAX)].height);
+    if (titleH < 1.0) titleH = ceil(_titleLabel.font.lineHeight);
+    CGFloat subH = 0.0;
+    if (_showSubtitle) {
+        CGFloat subW = _showAutoplay ? MAX(40.0, contentW - trailW) : contentW;
+        subH = ceil([_subtitleLabel sizeThatFits:CGSizeMake(subW, CGFLOAT_MAX)].height);
+    }
+    if (outTitleH) *outTitleH = titleH;
+    if (outSubH) *outSubH = subH;
+    if (outTrailW) *outTrailW = trailW;
+    if (outIconW) *outIconW = iconW;
+    if (outIconH) *outIconH = iconH;
+}
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    CGFloat w = self.contentView.bounds.size.width;
+    if (w < 1.0) return;
+    BOOL rtl = self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
+    CGFloat titleH = 0, subH = 0, trailW = 0, iconW = 0, iconH = 0;
+    [self measureForWidth:w outTitleH:&titleH outSubH:&subH outTrailW:&trailW outIconW:&iconW outIconH:&iconH];
+
+    CGFloat contentW = MAX(40.0, w - _margin * 2.0);
+    CGFloat titleLineMidY = kHeaderTop + ceil(_titleLabel.font.lineHeight) * 0.5;
+    CGFloat titleX = _margin;
+    if (_showIcon) {
+        _iconView.frame = headerMirrorRect(CGRectMake(_margin, titleLineMidY - iconH * 0.5, iconW, iconH), w, rtl);
+        titleX += iconW + kHeaderIconGap;
+    }
+    CGFloat titleW = MAX(40.0, contentW - trailW - (_showIcon ? (iconW + kHeaderIconGap) : 0.0));
+    _titleLabel.frame = headerMirrorRect(CGRectMake(titleX, kHeaderTop, titleW, titleH), w, rtl);
+
+    if (_showSubtitle) {
+        CGFloat subW = _showAutoplay ? MAX(40.0, contentW - trailW) : contentW;
+        CGFloat subY = kHeaderTop + titleH + kHeaderSubGap;
+        _subtitleLabel.frame = headerMirrorRect(CGRectMake(_margin, subY, subW, subH), w, rtl);
+    }
+
+    if (_showClear) {
+        CGFloat btnW = MAX(44.0, trailW - 12.0);
+        CGFloat btnH = 38.0;
+        _clearButton.contentHorizontalAlignment = rtl ? UIControlContentHorizontalAlignmentLeft : UIControlContentHorizontalAlignmentRight;
+        _clearButton.frame = headerMirrorRect(CGRectMake(w - _margin - btnW, titleLineMidY - btnH * 0.5, btnW, btnH), w, rtl);
+    } else if (_showAutoplay) {
+        CGSize ss = [_autoplaySwitchWrap sizeThatFits:CGSizeMake(contentW, 44.0)];
+        CGFloat swW = ceil(ss.width), swH = 38.0;
+        _autoplaySwitchWrap.frame = headerMirrorRect(CGRectMake(w - _margin - swW, titleLineMidY - swH * 0.5, swW, swH), w, rtl);
+    }
+}
+
+- (CGSize)sizeThatFits:(CGSize)size {
+    CGFloat w = size.width > 1.0 ? size.width : 320.0;
+    CGFloat titleH = 0, subH = 0;
+    [self measureForWidth:w outTitleH:&titleH outSubH:&subH outTrailW:NULL outIconW:NULL outIconH:NULL];
+    CGFloat h = kHeaderTop + titleH + (_showSubtitle ? (kHeaderSubGap + subH + kHeaderBottomSub) : kHeaderBottomTitle);
+    return CGSizeMake(w, ceil(h));
+}
+
+- (CGSize)systemLayoutSizeFittingSize:(CGSize)targetSize
+        withHorizontalFittingPriority:(UILayoutPriority)horizontalFittingPriority
+              verticalFittingPriority:(UILayoutPriority)verticalFittingPriority {
+    return [self sizeThatFits:targetSize];
+}
+
+- (void)prepareForReuse {
+    [super prepareForReuse];
+    _onClear = nil;
+    _onAutoplay = nil;
+}
+
 @end
 
 @interface SGRQueueView () <SGQueueEditPlayer, SGPlayerStateObserver, SGAutoplayObserver, UICollectionViewDelegate>
@@ -277,8 +516,8 @@ static const NSInteger kPlayed = -1;
     UICollectionViewCellRegistration *rows = [UICollectionViewCellRegistration registrationWithCellClass:SGRQueueCell.class
         configurationHandler:^(SGRQueueCell *cell, NSIndexPath *path, NSString *identifier) { [weakSelf fill:cell with:identifier]; }];
     UICollectionViewSupplementaryRegistration *headers = [UICollectionViewSupplementaryRegistration
-        registrationWithSupplementaryClass:UICollectionViewListCell.class elementKind:UICollectionElementKindSectionHeader
-        configurationHandler:^(UICollectionViewListCell *header, NSString *kind, NSIndexPath *path) { [weakSelf fillHeader:header at:path.section]; }];
+        registrationWithSupplementaryClass:SGRQueueHeaderCell.class elementKind:UICollectionElementKindSectionHeader
+        configurationHandler:^(SGRQueueHeaderCell *header, NSString *kind, NSIndexPath *path) { [weakSelf fillHeader:header at:path.section]; }];
     _source = [[UICollectionViewDiffableDataSource alloc] initWithCollectionView:_list cellProvider:^(UICollectionView *list, NSIndexPath *path, id identifier) {
         return [list dequeueConfiguredReusableCellWithRegistration:rows forIndexPath:path item:identifier];
     }];
@@ -306,7 +545,7 @@ static const NSInteger kPlayed = -1;
     NSCollectionLayoutSection *section = [NSCollectionLayoutSection sectionWithListConfiguration:list layoutEnvironment:environment];
     // They have no ground of their own, so rows would show through one that stayed.
     for (NSCollectionLayoutBoundarySupplementaryItem *header in section.boundarySupplementaryItems) header.pinToVisibleBounds = NO;
-    section.contentInsets = NSDirectionalEdgeInsetsMake(0, 0, 12, 0);
+    section.contentInsets = NSDirectionalEdgeInsetsMake(0, 0, 18, 0);
     return section;
 }
 
@@ -398,47 +637,35 @@ static const NSInteger kPlayed = -1;
     return part == SGQueuePartAutoplay ? SGL(@"Autoplay") : SGL(@"Continue playing");
 }
 
-- (void)fillHeader:(UICollectionViewListCell *)header at:(NSInteger)section {
+- (void)fillHeader:(SGRQueueHeaderCell *)header at:(NSInteger)section {
     NSInteger part = [self partAt:section];
     BOOL large = UIContentSizeCategoryIsAccessibilityCategory(self.traitCollection.preferredContentSizeCategory);
-    UIListContentConfiguration *content = UIListContentConfiguration.plainHeaderConfiguration;
-    content.text = [self titleOf:part];
-    content.textProperties.font = SGRFont(UIFontTextStyleTitle3, UIFontWeightSemibold, UIContentSizeCategoryAccessibilityLarge);
-    content.textProperties.color = SGRPrimary();
-    content.textProperties.numberOfLines = large ? 2 : 1;
-    id name = part == SGQueuePartComing ? SGPlayerState().contextMetadata[@"context_description"] : nil;
-    if ([name isKindOfClass:NSString.class] && [name length]) content.secondaryText = [NSString stringWithFormat:SGL(@"From %@"), name];
-    content.secondaryTextProperties.font = SGRFont(UIFontTextStyleSubheadline, UIFontWeightRegular, UIContentSizeCategoryAccessibilityLarge);
-    content.secondaryTextProperties.color = SGRSecondary();
-    content.secondaryTextProperties.numberOfLines = large ? 2 : 1;
-    content.textToSecondaryTextVerticalPadding = 1;
-    content.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(12, _margin, 6, _margin);
-    header.contentConfiguration = content;
-    header.backgroundConfiguration = UIBackgroundConfiguration.clearConfiguration;
-    header.accessibilityTraits = UIAccessibilityTraitHeader;
-    __weak SGRQueueView *weakSelf = self;
-    if (part == SGQueuePartAutoplay && _autoplay != SGAutoplayUnavailable) {
-        SGRQueueSwitch *end = [SGRQueueSwitch new];
-        end.control.on = _autoplay == SGAutoplayOn;
-        [end.control addAction:[UIAction actionWithHandler:^(UIAction *action) { [weakSelf setAutoplay:((UISwitch *)action.sender).on]; }]
-              forControlEvents:UIControlEventValueChanged];
-        [end sizeToFit];
-        _switch = end.control;
-        UICellAccessoryCustomView *trailing = [[UICellAccessoryCustomView alloc] initWithCustomView:end placement:UICellAccessoryPlacementTrailing];
-        trailing.maintainsFixedSize = YES;
-        trailing.reservedLayoutWidth = end.bounds.size.width;   // without it UIKit centers the switch where a glyph would stand
-        header.accessories = @[trailing];
-        return;
+    NSString *subtitle = nil;
+    if (part == SGQueuePartComing) {
+        id name = SGPlayerState().contextMetadata[@"context_description"];
+        if ([name isKindOfClass:NSString.class] && [name length]) subtitle = [NSString stringWithFormat:SGL(@"From %@"), name];
+    } else if (part == SGQueuePartAutoplay) {
+        subtitle = SGL(@"Similar music will keep playing");
     }
-    if (part != SGQueuePartQueued) { header.accessories = @[]; return; }
-    UIButtonConfiguration *look = UIButtonConfiguration.plainButtonConfiguration;
-    look.attributedTitle = [[NSAttributedString alloc] initWithString:SGL(@"Clear queue") attributes:@{
-        NSFontAttributeName: SGRFont(UIFontTextStyleSubheadline, UIFontWeightRegular, UIContentSizeCategoryAccessibilityLarge)}];
-    look.baseForegroundColor = SGRSecondary();
-    look.contentInsets = NSDirectionalEdgeInsetsMake(15, 12, 9, 0);   // on the title's line, whose margins are 12 and 6
-    UIButton *clear = [UIButton buttonWithConfiguration:look primaryAction:[UIAction actionWithHandler:^(UIAction *action) { [weakSelf clear]; }]];
-    UICellAccessoryCustomView *trailing = [[UICellAccessoryCustomView alloc] initWithCustomView:clear placement:UICellAccessoryPlacementTrailing];
-    header.accessories = @[trailing];
+    UIImage *icon = nil;
+    if (part == SGQueuePartAutoplay) {
+        UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:15.5 weight:UIImageSymbolWeightSemibold];
+        icon = [[UIImage systemImageNamed:@"infinity" withConfiguration:cfg] imageWithTintColor:SGRPrimary() renderingMode:UIImageRenderingModeAlwaysOriginal];
+    }
+    BOOL showAutoplay = (part == SGQueuePartAutoplay && _autoplay != SGAutoplayUnavailable);
+    BOOL showClear = (part == SGQueuePartQueued);
+    __weak SGRQueueView *weakSelf = self;
+    header.onClear = showClear ? ^{ [weakSelf clear]; } : nil;
+    header.onAutoplay = showAutoplay ? ^(BOOL on) { [weakSelf setAutoplay:on]; } : nil;
+    [header configureTitle:[self titleOf:part]
+                  subtitle:subtitle
+                      icon:icon
+                 showClear:showClear
+              showAutoplay:showAutoplay
+                autoplayOn:(_autoplay == SGAutoplayOn)
+                    margin:_margin
+                     large:large];
+    if (showAutoplay) _switch = header.autoplaySwitchWrap.control;
 }
 
 // The header that names the album or playlist, which can change while its section stays.
@@ -447,7 +674,7 @@ static const NSInteger kPlayed = -1;
 - (void)fillHeaderOf:(NSInteger)part {
     for (NSIndexPath *path in [_list indexPathsForVisibleSupplementaryElementsOfKind:UICollectionElementKindSectionHeader]) {
         if ([self partAt:path.section] != part) continue;
-        [self fillHeader:(UICollectionViewListCell *)[_list supplementaryViewForElementKind:UICollectionElementKindSectionHeader atIndexPath:path] at:path.section];
+        [self fillHeader:(SGRQueueHeaderCell *)[_list supplementaryViewForElementKind:UICollectionElementKindSectionHeader atIndexPath:path] at:path.section];
     }
 }
 
