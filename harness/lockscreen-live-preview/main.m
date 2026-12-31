@@ -51,7 +51,7 @@ static void pick(SGModRow *r, NSInteger index) {
     toggle(row(p,SGKeyLockScreenLyrics,nil),YES);
     check([((UILabel*)find(p.view,SGKeyLockScreenLyrics)).text isEqualToString:@"Across the quiet water"],@"lyrics row sample");
     toggle(row(p,SGKeyLockScreenArtistInTitle,nil),YES);
-    check([((UILabel*)find(p.view,SGKeyLockScreenArtistInTitle)).text containsString:@"The Quiet Harbor"],@"artist title");
+    check([((UILabel*)find(p.view,SGKeyLockScreenArtistInTitle)).text containsString:@"The Weeknd"],@"artist title");
     toggle(row(p,SGKeyLockScreenTranslation,nil),YES);
     check([((UILabel*)find(p.view,SGKeyLockScreenLyrics)).text isEqualToString:@"Sobre el agua tranquila"],@"translation");
     toggle(row(p,SGKeyHideLockScreenVideoLabel,nil),NO);
