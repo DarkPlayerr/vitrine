@@ -135,11 +135,9 @@ static const NSInteger kPlayed = -1;
 @implementation SGRQueueCell
 - (instancetype)initWithFrame:(CGRect)frame {
     if (!(self = [super initWithFrame:frame])) return nil;
-    if (SGEnabled(SGRKeyPlayerQueueDragBlur)) {
-        // Match Music.NowPlayingQueueCell: avoid group opacity/blending so UIKitCore drag glass stays clear.
-        self.layer.allowsGroupOpacity = NO;
-        self.contentView.layer.allowsGroupBlending = NO;
-    }
+    // Match Music.NowPlayingQueueCell: avoid group opacity/blending so UIKitCore drag glass stays clear.
+    self.layer.allowsGroupOpacity = NO;
+    self.contentView.layer.allowsGroupBlending = NO;
     return self;
 }
 - (BOOL)_disableRasterizeInAnimations {
@@ -279,6 +277,7 @@ static const NSInteger kPlayed = -1;
     BOOL _asking, _scrolled;
     BOOL _placing;                                            // the list moves by this view's hand
     BOOL _needsShowAfterDrag;                                 // defers snapshot updates until interactive movement ends
+    BOOL _dragHidMask;                                        // dropped _listWrap mask while dragBlur lifted a row
     SGAutoplay _autoplay;                                     // Spotify's setting as it is shown, unavailable for an episode
     BOOL _autoplayWasOff;                                     // since the list opened: its heading stays under the finger
     __weak UISwitch *_switch;
@@ -293,19 +292,14 @@ static const NSInteger kPlayed = -1;
     _played = @[];
     __weak SGRQueueView *weakSelf = self;
     _editor = [[SGQueueEditor alloc] initWithPlayer:self changed:^{ [weakSelf changed]; }];
-    BOOL dragBlur = SGEnabled(SGRKeyPlayerQueueDragBlur);
-    if (dragBlur) {
-        self.clipsToBounds = NO;
-        self.layer.allowsGroupBlending = NO;
-        self.layer.allowsGroupOpacity = NO;
-    }
+    self.clipsToBounds = NO;
+    self.layer.allowsGroupBlending = NO;
+    self.layer.allowsGroupOpacity = NO;
 
     _listWrap = [[UIView alloc] initWithFrame:self.bounds];
     _listWrap.clipsToBounds = YES;
-    if (dragBlur) {
-        _listWrap.layer.allowsGroupBlending = NO;
-        _listWrap.layer.allowsGroupOpacity = NO;
-    }
+    _listWrap.layer.allowsGroupBlending = NO;
+    _listWrap.layer.allowsGroupOpacity = NO;
     [self addSubview:_listWrap];
 
     UICollectionViewCompositionalLayout *layout = [[UICollectionViewCompositionalLayout alloc]
@@ -317,28 +311,32 @@ static const NSInteger kPlayed = -1;
     _list.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
     _list.prefetchingEnabled = NO;   // a row made ahead is not among the visible ones that a late cover or name is put in
     _list.delegate = self;
-    if (dragBlur) {
-        _list.layer.allowsGroupBlending = NO;
-        _list.layer.allowsGroupOpacity = NO;
-        _list.interactiveMovementDidBegin = ^{
-            SGRQueueView *view = weakSelf;
-            if (!view) return;
+    _list.layer.allowsGroupBlending = NO;
+    _list.layer.allowsGroupOpacity = NO;
+    _list.interactiveMovementDidBegin = ^{
+        SGRQueueView *view = weakSelf;
+        if (!view) return;
+        if (SGEnabled(SGRKeyPlayerQueueDragBlur)) {
             SGPlayFeedback(SGFeedbackGrab);
             // Drop the offscreen layer.mask compositing pass while UIKitCore lifts the row across the full width.
+            view->_dragHidMask = YES;
             view->_listWrap.layer.mask = nil;
             view->_listWrap.clipsToBounds = NO;
-        };
-        _list.interactiveMovementDidEnd = ^{
-            SGRQueueView *view = weakSelf;
-            if (!view || view->_list.hasInteractiveMovement) return;
+        }
+    };
+    _list.interactiveMovementDidEnd = ^{
+        SGRQueueView *view = weakSelf;
+        if (!view || view->_list.hasInteractiveMovement) return;
+        if (view->_dragHidMask) {
+            view->_dragHidMask = NO;
             view->_listWrap.layer.mask = view->_fade;
             view->_listWrap.clipsToBounds = YES;
-            if (view->_needsShowAfterDrag) {
-                view->_needsShowAfterDrag = NO;
-                [view show];
-            }
-        };
-    }
+        }
+        if (view->_needsShowAfterDrag) {
+            view->_needsShowAfterDrag = NO;
+            if (view.window) [view show];
+        }
+    };
     self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;   // its menu's too, on a phone in light mode
     SGRHideTopEdge(_list);
     [_list addGestureRecognizer:[SGRQueueHold new]];
@@ -435,11 +433,8 @@ static const NSInteger kPlayed = -1;
         else [weakSelf again:address];
     });
     now = NO;
-    BOOL dragBlur = SGEnabled(SGRKeyPlayerQueueDragBlur);
-    if (dragBlur) {
-        cell.layer.allowsGroupOpacity = NO;
-        cell.contentView.layer.allowsGroupBlending = NO;
-        if (cell.backgroundView) cell.backgroundView.backgroundColor = UIColor.clearColor;
+    if (SGEnabled(SGRKeyPlayerQueueDragBlur) && cell.backgroundView) {
+        cell.backgroundView.backgroundColor = UIColor.clearColor;
     }
     cell.contentConfiguration = content;
     cell.configurationUpdateHandler = ^(UICollectionViewCell *shown, UICellConfigurationState *state) {
@@ -454,14 +449,16 @@ static const NSInteger kPlayed = -1;
     cell.accessibilityTraits |= UIAccessibilityTraitButton;
     cell.actions = ^{ return [weakSelf spokenFor:identifier] ?: @[]; };
     if (played) {
-        cell.accessories = @[];
+        if (cell.accessories.count) cell.accessories = @[];
         return;
     }
-    UICellAccessoryReorder *handle = [UICellAccessoryReorder new];
-    handle.displayedState = UICellAccessoryDisplayedAlways;
-    handle.showsVerticalSeparator = NO;
-    handle.tintColor = SGRTertiary();
-    cell.accessories = @[handle];
+    if (!cell.accessories.count) {
+        UICellAccessoryReorder *handle = [UICellAccessoryReorder new];
+        handle.displayedState = UICellAccessoryDisplayedAlways;
+        handle.showsVerticalSeparator = NO;
+        handle.tintColor = SGRTertiary();
+        cell.accessories = @[handle];
+    }
 }
 
 // The menu's actions, and the handle's two.
@@ -600,7 +597,7 @@ static const NSInteger kPlayed = -1;
 }
 
 - (void)show {
-    if (SGEnabled(SGRKeyPlayerQueueDragBlur) && _list.hasInteractiveMovement) {
+    if (_list.hasInteractiveMovement) {
         _needsShowAfterDrag = YES;
         return;
     }
