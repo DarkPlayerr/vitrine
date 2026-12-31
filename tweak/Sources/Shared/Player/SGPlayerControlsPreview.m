@@ -18,6 +18,7 @@ static SGPreviewPart changedPart(SGPlayerPreviewState a, SGPlayerPreviewState b)
     return SGPreviewNone;
 }
 
+static NSString *const kDemoPlayerTitle=@"Night Drive", *const kDemoPlayerArtist=@"Mira Vale";
 static UIImageView *glyph(NSString *symbol) {
     UIImageView *image = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:symbol]];
     image.contentMode = UIViewContentModeScaleAspectFit;
@@ -66,12 +67,12 @@ static UILabel *text(NSString *title, UIColor *color) {
     [self.layer addSublayer:_backdrop];
 
     _artwork = [UIView new];
-    _artwork.backgroundColor = SGColorRGB(0x5274BD);
+    _artwork.backgroundColor = SGColorRGB(0xCF315F);
     _artwork.layer.cornerRadius = 7;
     _artwork.clipsToBounds = YES;
     _artwork.accessibilityIdentifier = @"preview-artwork";
     _record = [UIView new];
-    _record.backgroundColor = SGColorRGB(0x91B6ED);
+    _record.backgroundColor = SGColorRGB(0xEFA7CC);
     [_artwork addSubview:_record];
     [self addSubview:_artwork];
     _queueSample = [UIView new];
@@ -87,7 +88,7 @@ static UILabel *text(NSString *title, UIColor *color) {
     [self addSubview:_queueSample];
 
     UIColor *dim = [UIColor colorWithWhite:1 alpha:0.68];
-    _heading = text(@"Player preview", UIColor.whiteColor);
+    _heading = text(@"Player preview", UIColor.whiteColor); _heading.text=kDemoPlayerTitle;
     _artworkLabel = text(@"Artwork", dim);
     _lyrics = text(@"Lyrics line", UIColor.whiteColor);
     _lyrics.accessibilityIdentifier = @"preview-lyrics";
@@ -174,7 +175,7 @@ static UILabel *text(NSString *title, UIColor *color) {
     _state = next; _focus = part;
     BOOL queue = next.redesigned && next.queueInCover;
     _artwork.hidden = queue; _queueSample.hidden = !queue;
-    _artworkLabel.text = SGL(queue ? @"Queue" : @"Artwork");
+    _artworkLabel.text = queue ? SGL(@"Queue") : kDemoPlayerArtist;
     _lyrics.text = SGL(next.redesigned ? @"Lyrics line" : @"Lyrics preview");
     _lyrics.hidden = !next.lyrics; _quality.hidden = !next.quality;
     for (NSUInteger i = 0; i < 2; i++) _markers[i].hidden = !next.choruses;
@@ -182,14 +183,14 @@ static UILabel *text(NSString *title, UIColor *color) {
     _shuffle.hidden = !next.shuffle; _repeat.hidden = !next.repeat;
     _add.hidden = !next.add; _queue.hidden = !next.queue; _share.hidden = !next.share; _device.hidden = !next.device;
     _deviceName.hidden = !next.device || !next.deviceName;
-    UIColor *cover = SGColorRGB(0x91B6ED), *ordinary = UIColor.whiteColor;
+    UIColor *cover = SGColorRGB(0xEFA7CC), *ordinary = UIColor.whiteColor;
     for (UIImageView *button in @[_shuffle, _repeat, _add, _queue, _device]) button.tintColor = next.coverColor ? cover : ordinary;
     if (next.litDevice) _device.tintColor = SGAccentMark();
     // This is a representative public-symbol sample: no proprietary glyphs are drawn. The setting is still
     // reflected in the highlighted controls, not falsely presented as the exact host's icons.
     _buttons.accessibilityValue = next.spotifyIcons ? SGL(@"Spotify's icons") : nil;
-    UIColor *base = next.redesigned || next.artworkBackdrop ? SGColorRGB(0x26415F) : SGColorRGB(0x191919);
-    _backdrop.colors = @[(id)base.CGColor, (id)SGColorRGB(0x151B28).CGColor];
+    UIColor *base = next.redesigned || next.artworkBackdrop ? SGColorRGB(0x8B3E70) : SGColorRGB(0x191919);
+    _backdrop.colors = @[(id)base.CGColor, (id)SGColorRGB(0x443A59).CGColor];
     _artwork.layer.borderWidth = next.glassHeader ? 1 : 0;
     _artwork.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.5].CGColor;
     _outline.hidden = part == SGPreviewNone;
@@ -200,56 +201,53 @@ static UILabel *text(NSString *title, UIColor *color) {
     return part != SGPreviewNone;
 }
 
-- (CGSize)sizeThatFits:(CGSize)size { return CGSizeMake(size.width, _state.redesigned ? 202 : 162); }
+- (CGSize)sizeThatFits:(CGSize)size { return CGSizeMake(size.width, _state.redesigned ? 202 : 250); }
 
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGFloat width = self.bounds.size.width, height = self.bounds.size.height;
     if (width <= 0 || height <= 0) return;
-    CGFloat u = MIN(1, height / (_state.redesigned ? 202 : 162)), inset = 14, across = MAX(1, width - inset * 2);
-    CGFloat buttonsY = _state.redesigned ? 102 : 91, footerY = _state.redesigned ? 133 : 124;
-    CGFloat art = 44 * u, titleX = inset + art + 10;
-    BOOL mirrored = self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
-    CGRect (^position)(CGFloat, CGFloat, CGFloat, CGFloat) = ^CGRect(CGFloat x, CGFloat y, CGFloat w, CGFloat h) {
-        return CGRectMake(mirrored ? width - x - w : x, y * u, w, h * u);
+    CGFloat u=MIN(1,height/202), inset=MAX(5,width*.065), across=MAX(1,width-2*inset);
+    CGFloat art=MIN(across,height*.405);
+    CGFloat buttonsY=height*.84, footerY=height*.925;
+    BOOL mirrored=self.effectiveUserInterfaceLayoutDirection==UIUserInterfaceLayoutDirectionRightToLeft;
+    CGRect (^position)(CGFloat,CGFloat,CGFloat,CGFloat)=^CGRect(CGFloat x,CGFloat y,CGFloat w,CGFloat h) {
+        return CGRectMake(mirrored?width-x-w:x,y,w,h);
     };
-    _backdrop.frame = self.bounds;
-    _artwork.frame = _queueSample.frame = position(inset, 9, art, 44);
-    _record.frame = CGRectMake(art * 0.36, art * 0.12, art * 0.52, art * 0.52);
-    _record.layer.cornerRadius = CGRectGetWidth(_record.frame) / 2;
-    for (NSUInteger i = 0; i < _queueSample.subviews.count; i++) {
-        UIView *line = _queueSample.subviews[i];
-        line.frame = CGRectMake(5 * u, (6 + i * 8) * u, art * (i % 2 ? 0.5 : 0.72), 3 * u);
+    _backdrop.frame=self.bounds;
+    _artwork.frame=_queueSample.frame=position((width-art)/2,height*.13,art,art);
+    _record.frame=CGRectMake(art*.19,art*.19,art*.62,art*.62); _record.layer.cornerRadius=art*.31;
+    for (NSUInteger i=0;i<_queueSample.subviews.count;i++) {
+        UIView *line=_queueSample.subviews[i];
+        line.frame=CGRectMake(art*.1,art*(.15+i*.18),art*(i%2?.5:.72),MAX(2,art*.04));
     }
-    _heading.font = [UIFont boldSystemFontOfSize:15 * u];
-    _artworkLabel.font = _lyrics.font = [UIFont systemFontOfSize:12 * u weight:UIFontWeightMedium];
-    _quality.font = _deviceName.font = [UIFont systemFontOfSize:10 * u];
-    _heading.frame = position(titleX, 10, MAX(1, width - titleX - inset), 21);
-    _artworkLabel.frame = position(titleX, 31, MAX(1, width - titleX - inset), 18);
-    _lyrics.frame = position(inset, 58, across, 17);
-    _progress.frame = position(inset, 79, across, 4);
-    _progressFill.frame = CGRectMake(0, 0, across * 0.42, 4 * u);
-    for (NSUInteger i = 0; i < 2; i++) _markers[i].frame = CGRectMake(across * (i ? 0.74 : 0.33), 0, 3, 4 * u);
-    _quality.frame = position(inset, 85, across, 14);
-    _buttons.frame = position(inset, buttonsY, across, 26);
-    _footer.frame = position(inset + across * 0.16, footerY, across * 0.68, 18);
-    _deviceName.frame = position(inset + across * 0.5, 151, across * 0.5, 13);
-    _speaker.frame = position(inset, 172, 18 * u, 17);
-    _volumeTrack.frame = position(inset + 24, 178, MAX(1, across - 24), 4);
-    _volumeFill.frame = CGRectMake(0, 0, CGRectGetWidth(_volumeTrack.bounds) * 0.65, 4 * u);
-
-    CGRect focus = CGRectNull;
+    _heading.font=[UIFont systemFontOfSize:MAX(6,width*.055) weight:UIFontWeightSemibold];
+    _artworkLabel.font=_lyrics.font=[UIFont systemFontOfSize:MAX(6,width*.045) weight:UIFontWeightMedium];
+    _quality.font=_deviceName.font=[UIFont systemFontOfSize:MAX(6,width*.04)];
+    _heading.frame=position(inset,height*.57,across,height*.055);
+    _artworkLabel.frame=position(inset,height*.625,across,height*.045);
+    _lyrics.frame=position(inset,height*.67,across,height*.04);
+    _progress.frame=position(inset,height*.724,across,MAX(2,width*.014));
+    _progressFill.frame=CGRectMake(0,0,across*.42,_progress.bounds.size.height);
+    for(NSUInteger i=0;i<2;i++) _markers[i].frame=CGRectMake(across*(i?.74:.33),0,2,_progress.bounds.size.height);
+    _quality.frame=position(inset,height*.745,across,height*.042);
+    _buttons.frame=position(inset,buttonsY-height*.035,across,height*.065);
+    _footer.frame=position(inset,footerY-height*.025,across,height*.046);
+    _deviceName.frame=position(inset+across*.48,height*.95,across*.52,height*.037);
+    _speaker.frame=position(inset,height*.785,10*u,10*u);
+    _volumeTrack.frame=position(inset+14*u,height*.795,MAX(1,across-14*u),2*u);
+    _volumeFill.frame=CGRectMake(0,0,_volumeTrack.bounds.size.width*.65,_volumeTrack.bounds.size.height);
+    UIView *focused=nil;
     switch (_focus) {
-        case SGPreviewArtwork: focus = position(inset, 7, across, 48); break;
-        case SGPreviewLyrics: focus = position(inset, 56, across, 20); break;
-        case SGPreviewProgress: focus = position(inset, 77, across, 23); break;
-        case SGPreviewButtons: focus = position(inset, buttonsY - 2, across, 32); break;
-        case SGPreviewDevices: focus = position(inset, footerY - 2, across, _state.redesigned ? 34 : 24); break;
-        case SGPreviewFooter: focus = position(inset, footerY - 2, across, 24); break;
-        case SGPreviewVolume: focus = position(inset, 169, across, 22); break;
-        default: break;
+      case SGPreviewArtwork: focused=_artwork.hidden?_queueSample:_artwork; break;
+      case SGPreviewLyrics: focused=_lyrics; break;
+      case SGPreviewProgress: focused=_progress; break;
+      case SGPreviewButtons: focused=_buttons; break;
+      case SGPreviewDevices: case SGPreviewFooter: focused=_footer; break;
+      case SGPreviewVolume: focused=_volumeTrack; break;
+      default: break;
     }
-    if (!CGRectIsNull(focus)) _outline.frame = CGRectInset(focus, -4, -2);
+    if(focused) _outline.frame=CGRectInset(focused.frame,-3,-2);
 }
 @end
 
@@ -264,8 +262,8 @@ SGModRow *SGPlayerControlsPreviewRow(SGPlayerPreviewStateProvider provider) {
         preview.translatesAutoresizingMaskIntoConstraints = NO;
         [cell.contentView addSubview:preview];
         [NSLayoutConstraint activateConstraints:@[
-            [preview.leadingAnchor constraintEqualToAnchor:cell.contentView.leadingAnchor constant:12],
-            [preview.trailingAnchor constraintEqualToAnchor:cell.contentView.trailingAnchor constant:-12],
+            [preview.centerXAnchor constraintEqualToAnchor:cell.contentView.centerXAnchor],
+            [preview.widthAnchor constraintEqualToAnchor:preview.heightAnchor multiplier:.462],
             [preview.topAnchor constraintEqualToAnchor:cell.contentView.topAnchor constant:10],
             [preview.bottomAnchor constraintEqualToAnchor:cell.contentView.bottomAnchor constant:-10],
             [preview.heightAnchor constraintEqualToConstant:[preview sizeThatFits:CGSizeZero].height],

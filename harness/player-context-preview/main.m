@@ -150,7 +150,7 @@ static SGModPage *nativePage(void) {
             [self check:!part(preview, @"preview-device-name").hidden text:@"device-name sample follows the switch"];
             UIImageView *queueButton = (UIImageView *)part(preview, @"preview-queue-button");
             UIImageView *deviceButton = (UIImageView *)part(preview, @"preview-device");
-            [self check:[queueButton.tintColor isEqual:SGColorRGB(0x91B6ED)] && [deviceButton.tintColor isEqual:queueButton.tintColor]
+            [self check:[queueButton.tintColor isEqual:SGColorRGB(0xEFA7CC)] && [deviceButton.tintColor isEqual:queueButton.tintColor]
                         text:@"cover-color control sample and unlit device use the example cover color"];
             [self check:[part(preview, @"preview-buttons").accessibilityValue isEqualToString:@"Spotify's icons"]
                         text:@"icon preference is represented without copying proprietary glyphs"];
@@ -170,9 +170,9 @@ static SGModPage *nativePage(void) {
                 [self check:context.mode == 0 && page.demoBackground.window && !preview.window text:@"a background preference follows the background context"];
                 [self check:fabs(page.tableView.tableHeaderView.bounds.size.height - headerHeight) < 1 &&
                             fabs(page.tableView.contentOffset.y - offset) < 1 text:@"context selection keeps header height and scroll offset"];
-                UISegmentedControl *mode = (UISegmentedControl *)part(context, @"player-preview-mode");
-                mode.selectedSegmentIndex = 1; [mode sendActionsForControlEvents:UIControlEventValueChanged];
-                [self check:context.mode == 1 && preview.window && !preview.userInteractionEnabled text:@"manual selector opens noninteractive controls sample"];
+                [self check:part(context, @"player-preview-mode").hidden text:@"the preview does not show a redundant context selector"];
+                [context accessibilityActivate];
+                [self check:context.mode == 1 && preview.window && !preview.userInteractionEnabled text:@"tapping the sample opens the noninteractive controls scene"];
                 [page.tableView setContentOffset:CGPointMake(0, -page.tableView.adjustedContentInset.top) animated:NO];
                 [page.view layoutIfNeeded];
                 [self finish];

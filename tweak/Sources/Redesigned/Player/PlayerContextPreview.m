@@ -34,7 +34,14 @@ SGPlayerPreviewState SGRPlayerControlsPreviewState(void) {
     _selector.accessibilityLabel = SGL(@"Player preview");
     _selector.accessibilityIdentifier = @"player-preview-mode";
     [_selector addTarget:self action:@selector(modePicked) forControlEvents:UIControlEventValueChanged];
-    [self addSubview:_selector];
+    // The full-size segmented row in the old preview is not present in the
+    // reference. Keep manual context selection on the sample itself.
+    _selector.hidden=YES; [self addSubview:_selector];
+    self.backgroundColor=[UIColor colorWithWhite:.12 alpha:1];
+    self.layer.cornerRadius=26; self.layer.cornerCurve=kCACornerCurveContinuous; self.clipsToBounds=YES;
+    [self addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(toggleContext)]];
+    self.isAccessibilityElement=YES; self.accessibilityLabel=SGL(@"Player preview");
+    self.accessibilityTraits=UIAccessibilityTraitButton; self.accessibilityHint=SGL(@"Shows the next step");
     [self addSubview:_background];
     return self;
 }
@@ -63,11 +70,17 @@ SGPlayerPreviewState SGRPlayerControlsPreviewState(void) {
 }
 
 - (void)modePicked { [self selectMode:self.mode]; }
+- (void)toggleContext { [self selectMode:1-self.mode]; }
+- (BOOL)accessibilityActivate { [self toggleContext]; return YES; }
 
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGFloat width = self.bounds.size.width, height = self.bounds.size.height;
-    _selector.frame = CGRectMake(0, 0, width, 32);
-    _background.frame = _controls.frame = CGRectMake(0, 42, width, MAX(1, height - 42));
+    CGFloat phoneHeight=MAX(1,height-24), phoneWidth=MIN(width-16,phoneHeight*.462);
+    CGRect phone=CGRectMake((width-phoneWidth)/2,12,phoneWidth,phoneHeight);
+    _background.frame=_controls.frame=phone;
+    _background.layer.cornerRadius=_controls.layer.cornerRadius=phoneWidth*.12;
+    _background.layer.cornerCurve=_controls.layer.cornerCurve=kCACornerCurveContinuous;
+    _background.clipsToBounds=_controls.clipsToBounds=YES;
 }
 @end

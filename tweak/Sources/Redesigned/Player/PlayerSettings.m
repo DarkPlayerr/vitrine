@@ -45,9 +45,9 @@
 #import "Redesigned/Theme/PlayerSkin.h"
 
 // The card's height as a share of its width, kept between the two bounds.
-static const CGFloat kCardAspect = 0.5, kCardMinHeight = 168, kCardMaxHeight = 220;
+static const CGFloat kCardAspect = 0.93, kCardMinHeight = 245, kCardMaxHeight = 316;
 static const CGFloat kCardRadius = 26;   // continuous, the radius of the page's own cards and then some
-static const CGFloat kCardPadding = 16, kCoverSide = 64;
+
 
 @interface SGRPlayerShowcase : UIView <SGPlayerStateObserver>
 - (void)reloadTrack;
@@ -63,6 +63,7 @@ static const CGFloat kCardPadding = 16, kCoverSide = 64;
     UIImageView *_cover;
     SGMarqueeLabel *_title, *_artist;
     UIView *_progress, *_progressFill;
+    UIImageView *_demoGlyphs[9];
     CGFloat _position;
     UIImage *_artwork;   // the cover shown, nil while the placeholder is
     NSString *_artworkOf;   // the last track whose cover the card asked for
@@ -113,6 +114,11 @@ static const CGFloat kCardPadding = 16, kCoverSide = 64;
     _progressFill.backgroundColor = SGRPrimary();
     [_progress addSubview:_progressFill];
     [self addSubview:_progress];
+    NSArray<NSString *> *symbols=@[@"chevron.down",@"ellipsis",@"shuffle",@"backward.end.fill",@"play.fill",@"forward.end.fill",@"repeat",@"quote.bubble",@"list.bullet"];
+    for (NSUInteger i=0;i<symbols.count;i++) {
+        UIImageView *v=[[UIImageView alloc] initWithImage:[UIImage systemImageNamed:symbols[i]]];
+        v.contentMode=UIViewContentModeScaleAspectFit; v.tintColor=UIColor.whiteColor; [self addSubview:v]; _demoGlyphs[i]=v;
+    }
 
     [self readFonts];
     SGAddPlayerStateObserver(self);
@@ -271,19 +277,28 @@ static const CGFloat kCardPadding = 16, kCoverSide = 64;
     _motion.frame = bounds;
     _visualiser.frame = bounds;
 
-    CGRect cover = CGRectMake(kCardPadding, h - kCardPadding - kCoverSide, kCoverSide, kCoverSide);
-    _cover.bounds = (CGRect){CGPointZero, cover.size};   // not its frame: it is scaled
-    _cover.center = CGPointMake(CGRectGetMidX(cover), CGRectGetMidY(cover));
-    CGFloat x = _cover.hidden ? kCardPadding : CGRectGetMaxX(cover) + 12, width = w - kCardPadding - x;
-    CGFloat line = 4, titleHeight = ceil(_title.font.lineHeight), artistHeight = ceil(_artist.font.lineHeight);
-    CGFloat bottom = CGRectGetMaxY(cover);
-    _progress.frame = CGRectMake(x, bottom - line - 2, width, line);
-    _progress.layer.cornerRadius = line / 2;
-    _progressFill.frame = CGRectMake(0, 0, round(width * _position), line);
-    CGFloat textBottom = CGRectGetMinY(_progress.frame) - 10;
-    _artist.frame = CGRectMake(x, textBottom - artistHeight, width, artistHeight);
-    _title.frame = CGRectMake(x, CGRectGetMinY(_artist.frame) - titleHeight, width, titleHeight);
-    _fill.frame = CGRectMake(0, 0, w, CGRectGetMidY(_title.frame));   // faded out behind the words
+    CGFloat x=w*.065, width=MAX(1,w-2*x);
+    CGFloat art=MIN(width,h*.44);
+    CGRect cover=CGRectMake((w-art)/2,h*.174,art,art);
+    _cover.bounds=(CGRect){CGPointZero,cover.size}; _cover.center=CGPointMake(CGRectGetMidX(cover),CGRectGetMidY(cover));
+    _title.font=[UIFont systemFontOfSize:MAX(6,w*.053) weight:UIFontWeightSemibold];
+    _artist.font=[UIFont systemFontOfSize:MAX(6,w*.044)];
+    _title.frame=CGRectMake(x,h*.648,width,h*.04);
+    _artist.frame=CGRectMake(x,h*.686,width,h*.037);
+    CGFloat line=MAX(2,w*.013);
+    _progress.frame=CGRectMake(x,h*.747,width,line);
+    _progress.layer.cornerRadius=line/2;
+    _progressFill.frame=CGRectMake(0,0,round(width*_position),line);
+    _fill.frame=CGRectMake(0,0,w,h*.65);
+    CGFloat small=MAX(8,w*.07), large=MAX(14,w*.115);
+    _demoGlyphs[0].frame=CGRectMake(x,h*.056,small,small);
+    _demoGlyphs[1].frame=CGRectMake(w-x-small,h*.056,small,small);
+    for (NSUInteger i=0;i<5;i++) {
+        CGFloat cx=x+width*i/4, side=(i==0||i==4)?small:large;
+        _demoGlyphs[i+2].frame=CGRectMake(MIN(w-side-x, MAX(x,cx-side/2)),h*.84-side/2,side,side);
+    }
+    _demoGlyphs[7].frame=CGRectMake(x+w*.10,h*.93,small,small);
+    _demoGlyphs[8].frame=CGRectMake(w-x-w*.10-small,h*.93,small,small);
 }
 
 @end
@@ -330,7 +345,7 @@ static NSArray<NSNumber *> *backdropChoices(void) {
     CGFloat inset = self.tableView.layoutMargins.left;
     CGFloat cardWidth = MAX(1, width - inset - self.tableView.layoutMargins.right);
     CGFloat cardHeight = round(MIN(kCardMaxHeight, MAX(kCardMinHeight, cardWidth * kCardAspect)));
-    self.contextPreview.frame = CGRectMake(inset, 12, cardWidth, 42 + cardHeight);
+    self.contextPreview.frame = CGRectMake(inset, 12, cardWidth, cardHeight);
     return CGRectGetMaxY(self.contextPreview.frame);
 }
 
