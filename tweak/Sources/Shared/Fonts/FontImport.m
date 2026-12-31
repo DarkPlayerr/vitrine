@@ -298,25 +298,18 @@ static UIImage *tile(NSInteger index, CGSize size) {
             [plus drawAtPoint:CGPointMake((size.width - plus.size.width) / 2, (size.height - plus.size.height) / 2)];
             return;
         }
-        // The large sample uses the chosen bold face; the smaller numerals use its regular face. These are
-        // fixed glyph specimens rather than labels, and make weights and figures visible before choosing a font.
-        NSString *letters = @"Aa", *numbers = @"123";
-        CGFloat large = size.width * 0.43, small = size.width * 0.23;
-        NSDictionary *headline = @{NSFontAttributeName: choiceFont(index, large, YES), NSForegroundColorAttributeName: UIColor.whiteColor};
-        NSDictionary *caption = @{NSFontAttributeName: choiceFont(index, small, NO), NSForegroundColorAttributeName: [UIColor colorWithWhite:1 alpha:0.72]};
-        CGSize one = [letters sizeWithAttributes:headline], two = [numbers sizeWithAttributes:caption];
-        CGFloat gap = MAX(1, size.height * 0.025);
-        // Keep unusually wide faces inside their card rather than clipping the specimen.
-        CGFloat scale = MIN(1, MIN((size.width - 6) / MAX(1, MAX(one.width, two.width)), (size.height - 6 - gap) / MAX(1, one.height + two.height)));
-        if (scale < 1) {
-            headline = @{NSFontAttributeName: choiceFont(index, large * scale, YES), NSForegroundColorAttributeName: UIColor.whiteColor};
-            caption = @{NSFontAttributeName: choiceFont(index, small * scale, NO), NSForegroundColorAttributeName: [UIColor colorWithWhite:1 alpha:0.72]};
-            one = [letters sizeWithAttributes:headline];
-            two = [numbers sizeWithAttributes:caption];
+        // A single, optically centered regular-weight specimen like the
+        // full-size font picker. Compare typefaces rather than competing rows of text.
+        NSString *letters = @"Aa";
+        CGFloat sizePt = size.width * .38;
+        NSDictionary *attrs = @{NSFontAttributeName: choiceFont(index, sizePt, NO), NSForegroundColorAttributeName: UIColor.whiteColor};
+        CGSize measured = [letters sizeWithAttributes:attrs];
+        CGFloat scale=MIN(1, MIN((size.width-12)/MAX(1,measured.width),(size.height-8)/MAX(1,measured.height)));
+        if (scale<1) {
+            attrs=@{NSFontAttributeName: choiceFont(index,sizePt*scale,NO),NSForegroundColorAttributeName:UIColor.whiteColor};
+            measured=[letters sizeWithAttributes:attrs];
         }
-        CGFloat top = (size.height - one.height - two.height - gap) / 2;
-        [letters drawAtPoint:CGPointMake((size.width - one.width) / 2, top) withAttributes:headline];
-        [numbers drawAtPoint:CGPointMake((size.width - two.width) / 2, top + one.height + gap) withAttributes:caption];
+        [letters drawAtPoint:CGPointMake((size.width-measured.width)/2,(size.height-measured.height)/2) withAttributes:attrs];
     }];
 }
 

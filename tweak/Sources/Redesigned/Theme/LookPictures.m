@@ -13,6 +13,32 @@ static void block(CGRect frame, UIColor *color, CGFloat corner) {
     [[UIBezierPath bezierPathWithRoundedRect:frame cornerRadius:corner] fill];
 }
 
+// A tiny original cover with layered color, rather than a flat swatch.
+// Use simple vector shapes so the five themes retain their real artwork treatment.
+static void sampleCover(CGRect box, UIColor *color, BOOL round, NSInteger variant) {
+    CGFloat r=round?box.size.width/2:box.size.width*.12;
+    CGContextRef ctx=UIGraphicsGetCurrentContext(); CGContextSaveGState(ctx);
+    [[UIBezierPath bezierPathWithRoundedRect:box cornerRadius:r] addClip];
+    block(box,[color colorWithAlphaComponent:.85],r);
+    CGFloat w=box.size.width,h=box.size.height;
+    block(CGRectMake(box.origin.x,box.origin.y+.59*h,w,.41*h),[UIColor colorWithWhite:0 alpha:.40],0);
+    CGRect light=CGRectMake(box.origin.x+w*(variant%2?.15:.55),box.origin.y+.13*h,w*.29,w*.29);
+    block(light,[UIColor colorWithWhite:1 alpha:.72],w*.145);
+    UIColor *shadow=[UIColor colorWithWhite:0 alpha:.50];
+    UIBezierPath *ridge=[UIBezierPath bezierPath];
+    [ridge moveToPoint:CGPointMake(box.origin.x,CGRectGetMaxY(box))];
+    [ridge addLineToPoint:CGPointMake(box.origin.x,box.origin.y+h*.59)];
+    [ridge addLineToPoint:CGPointMake(box.origin.x+w*.38,box.origin.y+h*.28)];
+    [ridge addLineToPoint:CGPointMake(box.origin.x+w*.75,box.origin.y+h*.64)];
+    [ridge addLineToPoint:CGPointMake(CGRectGetMaxX(box),box.origin.y+h*.39)];
+    [ridge addLineToPoint:CGPointMake(CGRectGetMaxX(box),CGRectGetMaxY(box))];
+    [ridge closePath]; [shadow setFill]; [ridge fill];
+    CGContextRestoreGState(ctx);
+}
+static void miniatureSymbol(NSString *symbol, CGRect frame, UIColor *color, CGFloat weightSize) {
+    UIImage *image=[[UIImage systemImageNamed:symbol withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:weightSize weight:UIImageSymbolWeightMedium]] imageWithTintColor:color renderingMode:UIImageRenderingModeAlwaysOriginal];
+    [image drawInRect:frame];
+}
 // Library in the look: its own backdrop and bars, drawn small.
 static UIImage *lookPicture(SGRLookKind kind, CGSize size) {
     SGRLook *look = SGRLookOfKind(kind);
@@ -37,7 +63,7 @@ static UIImage *lookPicture(SGRLookKind kind, CGSize size) {
         for (int i = 0; i < 4; i++) {
             CGFloat y = 26 + i * 19;
             CGRect cover = at(size, 8, y, 15, 15);
-            block(cover, SGColorRGB(covers[i].integerValue), look.round ? cover.size.width / 2 : size.width * 0.02);
+            sampleCover(cover, SGColorRGB(covers[i].integerValue), look.round, i);
             if (look.round) [look.overCover(cover.size, 0) drawInRect:cover];
             block(at(size, 29, y + 3, i % 2 ? 34 : 44, 3.5), ink, 1);
             block(at(size, 29, y + 9, i % 2 ? 26 : 22, 2.5), dim, 1);
@@ -52,7 +78,7 @@ static UIImage *lookPicture(SGRLookKind kind, CGSize size) {
         }
         for (int i = 0; i < 4; i++) {
             UIColor *glyph = i == 0 ? look.chosenGlyph ?: SGColorRGB(0x1ED760) : look.barInk ?: UIColor.whiteColor;
-            block(at(size, 17.5 + i * 20.6, foot - 15.5, 5, 5), glyph, size.width * 0.012);
+            miniatureSymbol((@[@"house.fill",@"magnifyingglass",@"books.vertical.fill",@"plus"])[i], at(size, 16 + i * 20.6, foot - 16.2, 7.5, 7.5), glyph, size.width*.08);
         }
     }];
 }

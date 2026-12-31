@@ -286,7 +286,7 @@ static BOOL containsOptionValue(UITableViewCell *cell, NSString *value) {
     if (georgia != NSNotFound && avenir != NSNotFound) {
         NSData *first = UIImagePNGRepresentation(font.picture((NSInteger)georgia, CGSizeMake(64, 64)));
         NSData *second = UIImagePNGRepresentation(font.picture((NSInteger)avenir, CGSizeMake(64, 64)));
-        check(first.length && second.length && ![first isEqualToData:second], @"two font specimens show distinct letters and figures");
+        check(first.length && second.length && ![first isEqualToData:second], @"two font specimens show distinct centered letterforms");
         UIControl *chosen = [self pickOption:fontPath index:(NSInteger)georgia];
         check([font.value() isEqualToString:@"Georgia"] && (chosen.accessibilityTraits & UIAccessibilityTraitSelected) && font.preview.window,
               @"font card retains full live sample and selected name");
