@@ -65,20 +65,31 @@ static CGImageRef plate(BOOL sea) {
     band.contentsGravity = kCAGravityResize; [layer addSublayer:band];
     [self.layer addSublayer:layer]; return layer;
 }
+// Composite the crop and fade once into the same opaque color as the field.
+// This avoids a visible layer seam at the lower edge of the photo band.
+static UIImage *photoBand(UIImage *image,BOOL sea) {
+    if (!image.CGImage || image.size.width<=0 || image.size.height<=0) return nil;
+    CGSize size=CGSizeMake(448,156); UIColor *base=SGColorRGB(sea?0x05526C:0x714228);
+    UIGraphicsImageRendererFormat *format=[UIGraphicsImageRendererFormat preferredFormat]; format.scale=1; format.opaque=YES;
+    return [[[UIGraphicsImageRenderer alloc] initWithSize:size format:format] imageWithActions:^(UIGraphicsImageRendererContext *context){
+        [base setFill]; UIRectFill((CGRect){CGPointZero,size});
+        CGFloat scale=size.width/image.size.width, fullH=image.size.height*scale;
+        [image drawInRect:CGRectMake(0,-fullH*(sea?.58:.64),size.width,fullH)];
+        NSArray *colors=@[(id)[base colorWithAlphaComponent:.05].CGColor,(id)[base colorWithAlphaComponent:.30].CGColor,(id)base.CGColor];
+        CGFloat positions[]={0,.25,1}; CGColorSpaceRef space=CGColorSpaceCreateDeviceRGB();
+        CGGradientRef gradient=CGGradientCreateWithColors(space,(__bridge CFArrayRef)colors,positions);
+        CGContextDrawLinearGradient(context.CGContext,gradient,CGPointZero,CGPointMake(0,size.height*.68),kCGGradientDrawsAfterEndLocation);
+        CGGradientRelease(gradient); CGColorSpaceRelease(space);
+    }];
+}
 - (void)photoForLayer:(CALayer *)field sea:(BOOL)sea {
-    CALayer *photo=[CALayer layer]; photo.hidden=YES;
-    photo.contentsRect=CGRectMake(0,sea?.58:.64,1,sea?.42:.36);
-    photo.contentsGravity=kCAGravityResizeAspectFill;
+    CALayer *photo=[CALayer layer]; photo.hidden=YES; photo.contentsGravity=kCAGravityResize;
     [field addSublayer:photo];
-    CAGradientLayer *fade=[CAGradientLayer layer]; fade.hidden=YES;
-    UIColor *base=SGColorRGB(sea?0x05526C:0x714228);
-    fade.colors=@[(id)[base colorWithAlphaComponent:.05].CGColor,(id)[base colorWithAlphaComponent:.35].CGColor,(id)base.CGColor];
-    fade.locations=@[@0,@.40,@1]; [field addSublayer:fade];
-    __weak CALayer *weakPhoto=photo; __weak CAGradientLayer *weakFade=fade; __weak CALayer *fallback=field.sublayers.firstObject;
+    __weak CALayer *weakPhoto=photo; __weak CALayer *fallback=field.sublayers.firstObject;
     SGPreviewLoadArtwork(sea?kRadicalOptimism:kDuaPhoto,^(UIImage *image){
-        if (!image.CGImage) return;
+        UIImage *band=photoBand(image,sea); if (!band.CGImage) return;
         [CATransaction begin]; [CATransaction setDisableActions:YES];
-        weakPhoto.contents=(__bridge id)image.CGImage; weakPhoto.hidden=NO; weakFade.hidden=NO; fallback.hidden=YES;
+        weakPhoto.contents=(__bridge id)band.CGImage; weakPhoto.hidden=NO; fallback.hidden=YES;
         [CATransaction commit];
     });
 }
@@ -98,7 +109,7 @@ static CGImageRef plate(BOOL sea) {
     [super layoutSubviews];
     [CATransaction begin]; [CATransaction setDisableActions:YES];
     for (CALayer *layer in @[_warm,_cool]) {
-        layer.frame = self.bounds; CGRect band=CGRectMake(0,0,self.bounds.size.width,self.bounds.size.height*(_fadePhoto ? .39 : .53));
+        layer.frame = self.bounds; CGRect band=CGRectMake(0,0,self.bounds.size.width,self.bounds.size.height*(_fadePhoto ? .34 : .48));
         for (CALayer *part in layer.sublayers) part.frame=band;
     }
     [CATransaction commit];
