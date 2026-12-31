@@ -14,6 +14,8 @@ typedef SGPlayerPreviewState (^SGPlayerPreviewStateProvider)(void);
 - (instancetype)initWithProvider:(SGPlayerPreviewStateProvider)provider;
 // YES when a setting changed; the corresponding part is outlined. No player or audio operations.
 - (BOOL)refresh;
+// The redesigned page can supply the image its host already decoded; older requests cannot replace a newer track.
+- (void)showCurrentArtwork:(UIImage *)image forTrackURI:(NSString *)uri;
 @end
 
 // A single compact preview next to the native player's visibility settings.

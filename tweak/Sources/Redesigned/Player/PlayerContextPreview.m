@@ -12,7 +12,7 @@ SGPlayerPreviewState SGRPlayerControlsPreviewState(void) {
         .queueInCover = SGEnabled(SGRKeyPlayerQueue), .lyrics = SGEnabled(SGRKeyPlayerLyricLine),
         .quality = SGHidden(SGRKeyPlayerQuality), .choruses = SGEnabled(SGRKeyPlayerChoruses),
         .volume = SGEnabled(SGRKeyPlayerVolume), .shuffle = !SGHidden(SGRKeyPlayerHideShuffle),
-        .repeat = !SGHidden(SGRKeyPlayerHideRepeat), .add = YES, .queue = YES, .share = YES, .device = YES,
+        .repeat = !SGHidden(SGRKeyPlayerHideRepeat), .add = YES, .queue = YES, .share = NO, .device = YES,
         .deviceName = SGHidden(SGRKeyPlayerDeviceName), .litDevice = SGEnabled(SGRKeyPlayerLitDevice),
         .coverColor = SGHidden(SGRKeyPlayerFollowsCover), .spotifyIcons = SGHidden(SGRKeyPlayerSpotifyIcons),
     };

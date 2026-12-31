@@ -1,5 +1,7 @@
 #import "SGPlayerControlsPreview.h"
-#import "../PreviewArtwork/SGPreviewArtwork.h"
+#import "SGLastTrack.h"
+#import "PlayerState.h"
+#import <math.h>
 #import "Settings/SGModPage.h"
 #import "Settings/SGPageStyle.h"
 #import "Core/SGCore.h"
@@ -19,8 +21,22 @@ static SGPreviewPart changedPart(SGPlayerPreviewState a, SGPlayerPreviewState b)
     return SGPreviewNone;
 }
 
-static NSString *const kDemoPlayerTitle=@"King of the Jungle", *const kDemoPlayerArtist=@"Shanguy";
-static NSString *const kDemoPlayerArtwork=@"https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/61/c2/6c/61c26c47-cc11-5c06-6507-a1caaff88161/cover.jpg/600x600bb.jpg";
+static NSString *clockText(double seconds) {
+    NSInteger t=(NSInteger)MAX(0,floor(isfinite(seconds)?seconds:0));
+    return [NSString stringWithFormat:@"%ld:%02ld",(long)t/60,(long)t%60];
+}
+static UIColor *artworkColor(UIImage *image) {
+    if (!image.CGImage) return SGColorRGB(0xEFA7CC);
+    unsigned char rgba[4]={0}; CGColorSpaceRef space=CGColorSpaceCreateDeviceRGB();
+    CGContextRef ctx=CGBitmapContextCreate(rgba,1,1,8,4,space,kCGImageAlphaPremultipliedLast|kCGBitmapByteOrder32Big);
+    CGColorSpaceRelease(space);
+    if (!ctx) return SGColorRGB(0xEFA7CC);
+    CGContextSetInterpolationQuality(ctx,kCGInterpolationHigh);
+    CGContextDrawImage(ctx,CGRectMake(0,0,1,1),image.CGImage); CGContextRelease(ctx);
+    UIColor *rgb=[UIColor colorWithRed:rgba[0]/255. green:rgba[1]/255. blue:rgba[2]/255. alpha:1];
+    CGFloat h=0,s=0,b=0,a=1; [rgb getHue:&h saturation:&s brightness:&b alpha:&a];
+    return [UIColor colorWithHue:h saturation:MAX(.22,s) brightness:MAX(.45,b) alpha:1];
+}
 static UIImageView *glyph(NSString *symbol) {
     UIImageView *image = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:symbol]];
     image.contentMode = UIViewContentModeScaleAspectFit;
@@ -37,15 +53,20 @@ static UILabel *text(NSString *title, UIColor *color) {
     return label;
 }
 
+@interface SGPlayerControlsPreview () <SGPlayerStateObserver>
+@end
+
 @implementation SGPlayerControlsPreview {
     SGPlayerPreviewStateProvider _provider;
     SGPlayerPreviewState _state;
-    BOOL _read;
+    BOOL _read, _showQueue, _shownCurrent;
+    NSString *_trackURI; NSURL *_artworkURL;
+    CGFloat _position; UIColor *_coverColor;
     SGPreviewPart _focus;
     CAGradientLayer *_backdrop;
     UIView *_artwork, *_queueSample, *_progress, *_progressFill, *_markers[2], *_volumeTrack, *_volumeFill, *_outline;
-    UILabel *_source, *_heading, *_artworkLabel, *_lyrics, *_quality, *_deviceName;
-    UIImageView *_coverImage, *_down, *_more, *_shuffle, *_previous, *_play, *_next, *_repeat, *_add, *_queue, *_share, *_device, *_speaker;
+    UILabel *_source, *_heading, *_artworkLabel, *_lyrics, *_quality, *_deviceName, *_elapsed, *_remaining;
+    UIImageView *_coverImage, *_down, *_more, *_lyricButton, *_shuffle, *_previous, *_play, *_next, *_repeat, *_add, *_queue, *_share, *_device, *_speaker;
     UIStackView *_buttons, *_footer;
 }
 
@@ -76,10 +97,8 @@ static UILabel *text(NSString *title, UIColor *color) {
     _coverImage = [UIImageView new];
     _coverImage.contentMode = UIViewContentModeScaleAspectFill;
     _coverImage.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    _coverImage.image = SGPreviewCachedArtwork(kDemoPlayerArtwork);
+    _coverImage.accessibilityIdentifier = @"preview-track-cover";
     [_artwork addSubview:_coverImage];
-    __weak UIImageView *weakCover = _coverImage;
-    SGPreviewLoadArtwork(kDemoPlayerArtwork, ^(UIImage *image){ weakCover.image = image; });
     [self addSubview:_artwork];
     _queueSample = [UIView new];
     _queueSample.backgroundColor = [UIColor colorWithWhite:1 alpha:0.11];
@@ -94,12 +113,16 @@ static UILabel *text(NSString *title, UIColor *color) {
     [self addSubview:_queueSample];
 
     UIColor *dim = [UIColor colorWithWhite:1 alpha:0.68];
-    _source = text(@"Liked Songs", UIColor.whiteColor);
+    _source = text(@"Player", UIColor.whiteColor);
     _source.textAlignment = NSTextAlignmentCenter;
     _down = glyph(@"chevron.down"); _more = glyph(@"ellipsis");
+    for (UIImageView *button in @[_down,_more]) { button.backgroundColor=[UIColor colorWithWhite:0 alpha:.15]; button.contentMode=UIViewContentModeCenter; }
+    _elapsed=text(@"",dim); _remaining=text(@"",dim); _remaining.textAlignment=NSTextAlignmentRight;
+    _elapsed.accessibilityIdentifier=@"preview-elapsed"; _remaining.accessibilityIdentifier=@"preview-remaining";
+    [self addSubview:_elapsed]; [self addSubview:_remaining];
     [self addSubview:_source]; [self addSubview:_down]; [self addSubview:_more];
-    _heading = text(@"Player preview", UIColor.whiteColor); _heading.text=kDemoPlayerTitle;
-    _artworkLabel = text(@"Artwork", dim);
+    _heading = text(@"Not Playing", UIColor.whiteColor); _heading.accessibilityIdentifier=@"preview-track-title";
+    _artworkLabel = text(@"", dim); _artworkLabel.accessibilityIdentifier=@"preview-track-artist";
     _lyrics = text(@"Lyrics line", UIColor.whiteColor);
     _lyrics.accessibilityIdentifier = @"preview-lyrics";
     _quality = text(@"Streaming quality", dim);
@@ -122,14 +145,15 @@ static UILabel *text(NSString *title, UIColor *color) {
     [self addSubview:_progress];
 
     _shuffle = glyph(@"shuffle"); _shuffle.accessibilityIdentifier = @"preview-shuffle";
-    _previous = glyph(@"backward.end.fill");
-    _play = glyph(@"play.circle.fill");
-    _next = glyph(@"forward.end.fill");
+    _previous = glyph(@"backward.fill");
+    _play = glyph(@"play.fill"); _play.accessibilityIdentifier=@"preview-play";
+    _next = glyph(@"forward.fill");
     _repeat = glyph(@"repeat"); _repeat.accessibilityIdentifier = @"preview-repeat";
     _buttons = [[UIStackView alloc] initWithArrangedSubviews:@[_shuffle, _previous, _play, _next, _repeat]];
     _buttons.axis = UILayoutConstraintAxisHorizontal;
     _buttons.distribution = UIStackViewDistributionFillEqually;
-    _buttons.alignment = UIStackViewAlignmentFill;
+    _buttons.alignment = UIStackViewAlignmentCenter;
+    for (UIImageView *v in _buttons.arrangedSubviews) v.contentMode=UIViewContentModeCenter;
     _buttons.accessibilityIdentifier = @"preview-buttons";
     [self addSubview:_buttons];
 
@@ -137,9 +161,14 @@ static UILabel *text(NSString *title, UIColor *color) {
     _queue = glyph(@"list.bullet"); _queue.accessibilityIdentifier = @"preview-queue-button";
     _share = glyph(@"square.and.arrow.up"); _share.accessibilityIdentifier = @"preview-share";
     _device = glyph(@"hifispeaker"); _device.accessibilityIdentifier = @"preview-device";
-    _footer = [[UIStackView alloc] initWithArrangedSubviews:@[_add, _queue, _share, _device]];
+    _lyricButton=glyph(@"quote.bubble"); _lyricButton.accessibilityIdentifier=@"preview-lyrics-button";
+    BOOL redesigned = _provider && _provider().redesigned;
+    if (redesigned) [self addSubview:_add];
+    _footer = [[UIStackView alloc] initWithArrangedSubviews:redesigned ? @[_lyricButton,_device,_queue] : @[_add,_queue,_share,_device]];
     _footer.axis = UILayoutConstraintAxisHorizontal;
     _footer.distribution = UIStackViewDistributionFillEqually;
+    _footer.alignment=UIStackViewAlignmentCenter;
+    for (UIImageView *v in _footer.arrangedSubviews) v.contentMode=UIViewContentModeCenter;
     _footer.accessibilityIdentifier = @"preview-footer";
     [self addSubview:_footer];
 
@@ -158,10 +187,15 @@ static UILabel *text(NSString *title, UIColor *color) {
     _outline.userInteractionEnabled = NO;
     _outline.accessibilityIdentifier = @"preview-focus";
     [self addSubview:_outline];
+    _coverColor=SGColorRGB(0xEFA7CC);
     [self refresh];
+    SGAddPlayerStateObserver(self);
+    [self reloadTrack];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(prefsChanged:) name:NSUserDefaultsDidChangeNotification object:nil];
     return self;
 }
+
+- (void)dealloc { [NSNotificationCenter.defaultCenter removeObserver:self]; }
 
 - (void)prefsChanged:(NSNotification *)note {
     __weak typeof(self) weakSelf = self;
@@ -173,7 +207,7 @@ static UILabel *text(NSString *title, UIColor *color) {
 
 - (void)didMoveToWindow {
     [super didMoveToWindow];
-    if (self.window) [self refresh];
+    if (self.window) { [self refresh]; [self reloadTrack]; }
 }
 
 - (BOOL)refresh {
@@ -181,11 +215,12 @@ static UILabel *text(NSString *title, UIColor *color) {
     SGPlayerPreviewState next = _provider();
     SGPreviewPart part = _read ? changedPart(_state, next) : SGPreviewNone;
     if (_read && part == SGPreviewNone) return NO;
+    if (_read && next.queueInCover != _state.queueInCover) _showQueue=next.queueInCover;
     _read = YES;
     _state = next; _focus = part;
-    BOOL queue = next.redesigned && next.queueInCover;
+    BOOL queue = next.redesigned && next.queueInCover && _showQueue;
     _artwork.hidden = queue; _queueSample.hidden = !queue;
-    _artworkLabel.text = queue ? SGL(@"Queue") : kDemoPlayerArtist;
+
     _lyrics.text = SGL(next.redesigned ? @"Lyrics line" : @"Lyrics preview");
     _lyrics.hidden = !next.lyrics; _quality.hidden = !next.quality;
     for (NSUInteger i = 0; i < 2; i++) _markers[i].hidden = !next.choruses;
@@ -193,14 +228,11 @@ static UILabel *text(NSString *title, UIColor *color) {
     _shuffle.hidden = !next.shuffle; _repeat.hidden = !next.repeat;
     _add.hidden = !next.add; _queue.hidden = !next.queue; _share.hidden = !next.share; _device.hidden = !next.device;
     _deviceName.hidden = !next.device || !next.deviceName;
-    UIColor *cover = SGColorRGB(0xEFA7CC), *ordinary = UIColor.whiteColor;
-    for (UIImageView *button in @[_shuffle, _repeat, _add, _queue, _device]) button.tintColor = next.coverColor ? cover : ordinary;
-    if (next.litDevice) _device.tintColor = SGAccentMark();
+    [self applyTrackColors];
     // This is a representative public-symbol sample: no proprietary glyphs are drawn. The setting is still
     // reflected in the highlighted controls, not falsely presented as the exact host's icons.
     _buttons.accessibilityValue = next.spotifyIcons ? SGL(@"Spotify's icons") : nil;
-    UIColor *base = next.redesigned || next.artworkBackdrop ? SGColorRGB(0x8B3E70) : SGColorRGB(0x191919);
-    _backdrop.colors = @[(id)base.CGColor, (id)SGColorRGB(0x443A59).CGColor];
+
     _artwork.layer.borderWidth = next.glassHeader ? 1 : 0;
     _artwork.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.5].CGColor;
     _outline.hidden = part == SGPreviewNone;
@@ -211,6 +243,62 @@ static UILabel *text(NSString *title, UIColor *color) {
     return part != SGPreviewNone;
 }
 
+// PlayerState is the app's existing read-only observer. No playback command is sent by this preview.
+- (void)playerStateDidChange:(SPTPlayerState *)state { [self reloadTrack]; }
+- (void)playerStateDidReport:(SPTPlayerState *)state { if (self.window) [self updateProgress:state]; }
+- (void)applyTrackColors {
+    UIColor *cover=_coverColor ?: SGColorRGB(0xEFA7CC), *ordinary=UIColor.whiteColor;
+    for (UIImageView *button in @[_shuffle,_repeat,_add,_queue,_device]) button.tintColor=_state.coverColor?cover:ordinary;
+    if (_state.litDevice) _device.tintColor=SGAccentMark();
+    CGFloat h=0,s=0,b=0,a=1; [cover getHue:&h saturation:&s brightness:&b alpha:&a];
+    UIColor *base=_state.redesigned||_state.artworkBackdrop?[UIColor colorWithHue:h saturation:MAX(.25,s*.7) brightness:MAX(.24,b*.55) alpha:1]:SGColorRGB(0x191919);
+    UIColor *end=[UIColor colorWithHue:h saturation:s*.4 brightness:MAX(.12,b*.28) alpha:1];
+    _backdrop.colors=@[(id)base.CGColor,(id)end.CGColor];
+}
+- (void)updateProgress:(SPTPlayerState *)state {
+    double length=_shownCurrent?MAX(0,state.duration):0;
+    double elapsed=length>0?MIN(length,MAX(0,state.position)):0;
+    _position=length>0?elapsed/length:0;
+    _elapsed.text=clockText(elapsed); _remaining.text=[@"-" stringByAppendingString:clockText(length-elapsed)];
+    BOOL playing=_shownCurrent&&state.isPlaying&&!state.isPaused;
+    _play.image=[UIImage systemImageNamed:playing?@"pause.fill":@"play.fill"];
+    _play.accessibilityLabel=SGL(playing?@"Pause":@"Play");
+    _shuffle.alpha=state.options.shufflingContext?1:.75;
+    _repeat.alpha=(state.options.repeatingContext||state.options.repeatingTrack)?1:.75;
+    [self setNeedsLayout];
+}
+- (void)showCurrentArtwork:(UIImage *)image forTrackURI:(NSString *)uri {
+    SGShownTrack *shown=SGShownTrackNow();
+    if (!image||!uri.length||![shown.uri isEqual:uri]) return;
+    _trackURI=[uri copy]; _artworkURL=shown.artworkURL;
+    if (_coverImage.image!=image) { _coverImage.image=image; _coverColor=artworkColor(image); [self applyTrackColors]; }
+}
+- (void)reloadTrack {
+    SGShownTrack *shown=SGShownTrackNow();
+    SPTPlayerState *state=SGPlayerState();
+    _shownCurrent=shown.current;
+    _heading.text=shown.title.length?shown.title:SGL(@"Not Playing");
+    _artworkLabel.text=shown.artist ?: @"";
+    id source=shown.current?state.contextMetadata[@"context_description"]:nil;
+    _source.text=[source isKindOfClass:NSString.class]&&[source length]?source:SGL(@"Player");
+    [self updateProgress:state];
+    NSURL *url=shown.artworkURL; NSString *uri=shown.uri;
+    BOOL sameURI=(!_trackURI&&!uri)||[_trackURI isEqual:uri];
+    BOOL sameURL=(!_artworkURL&&!url)||[_artworkURL isEqual:url];
+    if (sameURI&&sameURL&&_coverImage.image) return;
+    if (!sameURI||!sameURL||!_coverImage.image) {
+        _trackURI=[uri copy]; _artworkURL=url;
+        _coverImage.image=SGPlaceholderArtwork(SGAccentMark());
+        _coverColor=SGColorRGB(0xEFA7CC); [self applyTrackColors];
+        if (!url) return;
+        __weak typeof(self) weak=self;
+        SGShownTrackArtwork(shown,^(UIImage *image){
+            SGPlayerControlsPreview *view=weak;
+            if (!view||!image||![view->_trackURI isEqual:uri]||![view->_artworkURL isEqual:url]) return;
+            view->_coverImage.image=image; view->_coverColor=artworkColor(image); [view applyTrackColors];
+        });
+    }
+}
 - (CGSize)sizeThatFits:(CGSize)size { return CGSizeMake(size.width, _state.redesigned ? 202 : 250); }
 
 - (void)layoutSubviews {
@@ -218,19 +306,21 @@ static UILabel *text(NSString *title, UIColor *color) {
     CGFloat width = self.bounds.size.width, height = self.bounds.size.height;
     if (width <= 0 || height <= 0) return;
     CGFloat u=MIN(1,height/202), inset=MAX(5,width*.065), across=MAX(1,width-2*inset);
-    CGFloat art=MIN(across,height*.405);
+    CGFloat art=MIN(across,height*.44);
     CGFloat buttonsY=height*.84, footerY=height*.925;
     BOOL mirrored=self.effectiveUserInterfaceLayoutDirection==UIUserInterfaceLayoutDirectionRightToLeft;
     CGRect (^position)(CGFloat,CGFloat,CGFloat,CGFloat)=^CGRect(CGFloat x,CGFloat y,CGFloat w,CGFloat h) {
         return CGRectMake(mirrored?width-x-w:x,y,w,h);
     };
     _backdrop.frame=self.bounds;
-    _artwork.frame=_queueSample.frame=position((width-art)/2,height*.16,art,art);
+    _artwork.frame=_queueSample.frame=position((width-art)/2,height*.174,art,art);
     _coverImage.frame=_artwork.bounds;
     _source.font=[UIFont systemFontOfSize:MAX(6,width*.047) weight:UIFontWeightSemibold];
     _source.frame=position(inset+across*.16,height*.055,across*.68,height*.055);
-    _down.frame=position(inset,height*.066,across*.10,height*.034);
-    _more.frame=position(inset+across*.9,height*.066,across*.10,height*.034);
+    CGFloat headerSide=width*.11;
+    _down.frame=position(inset,height*.056,headerSide,headerSide);
+    _more.frame=position(width-inset-headerSide,height*.056,headerSide,headerSide);
+    for (UIImageView *v in @[_down,_more]) { v.layer.cornerRadius=headerSide/2; v.preferredSymbolConfiguration=[UIImageSymbolConfiguration configurationWithPointSize:width*.042 weight:UIImageSymbolWeightMedium]; }
     for (NSUInteger i=0;i<_queueSample.subviews.count;i++) {
         UIView *line=_queueSample.subviews[i];
         line.frame=CGRectMake(art*.1,art*(.15+i*.18),art*(i%2?.5:.72),MAX(2,art*.04));
@@ -238,18 +328,28 @@ static UILabel *text(NSString *title, UIColor *color) {
     _heading.font=[UIFont systemFontOfSize:MAX(6,width*.055) weight:UIFontWeightSemibold];
     _artworkLabel.font=_lyrics.font=[UIFont systemFontOfSize:MAX(6,width*.045) weight:UIFontWeightMedium];
     _quality.font=_deviceName.font=[UIFont systemFontOfSize:MAX(6,width*.04)];
-    _heading.frame=position(inset,height*.60,across,height*.055);
-    _artworkLabel.frame=position(inset,height*.65,across,height*.045);
-    _lyrics.frame=position(inset,height*.695,across,height*.032);
-    _progress.frame=position(inset,height*.724,across,MAX(2,width*.014));
-    _progressFill.frame=CGRectMake(0,0,across*.42,_progress.bounds.size.height);
+    CGFloat titleWidth=_state.redesigned?across-width*.12:across;
+    _heading.frame=position(inset,height*.64,titleWidth,height*.042);
+    _artworkLabel.frame=position(inset,height*.682,titleWidth,height*.035);
+    if (_state.redesigned) { _add.frame=position(width-inset-width*.068,height*.658,width*.068,width*.068); }
+    _lyrics.frame=position(inset,height*.716,across,height*.026);
+    _progress.frame=position(inset,height*.749,across,MAX(2,width*.014));
+    _progressFill.frame=CGRectMake(0,0,across*_position,_progress.bounds.size.height);
     for(NSUInteger i=0;i<2;i++) _markers[i].frame=CGRectMake(across*(i?.74:.33),0,2,_progress.bounds.size.height);
-    _quality.frame=position(inset,height*.745,across,height*.042);
-    _buttons.frame=position(inset,buttonsY-height*.035,across,height*.065);
+    _elapsed.font=_remaining.font=[UIFont systemFontOfSize:MAX(5,width*.032)];
+    _elapsed.frame=position(inset,height*.764,across*.25,height*.026);
+    _remaining.frame=position(inset+across*.75,height*.764,across*.25,height*.026);
+    _quality.textAlignment=NSTextAlignmentCenter; _quality.frame=position(inset+across*.26,height*.764,across*.48,height*.031);
+    _buttons.frame=position(inset,buttonsY-height*.034,across,height*.068);
+    for (UIImageView *v in _buttons.arrangedSubviews) {
+        CGFloat points=(v==_shuffle||v==_repeat)?width*.061:v==_play?width*.10:width*.085;
+        v.preferredSymbolConfiguration=[UIImageSymbolConfiguration configurationWithPointSize:MAX(7,points) weight:UIImageSymbolWeightMedium];
+    }
     _footer.frame=position(inset,footerY-height*.025,across,height*.046);
+    for (UIImageView *v in _footer.arrangedSubviews) v.preferredSymbolConfiguration=[UIImageSymbolConfiguration configurationWithPointSize:MAX(7,width*.065) weight:UIImageSymbolWeightMedium];
     _deviceName.frame=position(inset+across*.48,height*.95,across*.52,height*.037);
-    _speaker.frame=position(inset,height*.785,10*u,10*u);
-    _volumeTrack.frame=position(inset+14*u,height*.795,MAX(1,across-14*u),2*u);
+    _speaker.frame=position(inset,height*.794,10*u,10*u);
+    _volumeTrack.frame=position(inset+14*u,height*.804,MAX(1,across-14*u),2*u);
     _volumeFill.frame=CGRectMake(0,0,_volumeTrack.bounds.size.width*.65,_volumeTrack.bounds.size.height);
     UIView *focused=nil;
     switch (_focus) {

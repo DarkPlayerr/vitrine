@@ -54,6 +54,7 @@ static const CGFloat kCardRadius = 26;   // continuous, the radius of the page's
 - (void)reloadBackgroundAnimated:(BOOL)animated;
 - (void)reloadCover;
 - (UIView *)coverPreviewPart;
+@property (nonatomic, copy) void (^trackArtworkChanged)(UIImage *image, NSString *uri);
 @end
 
 @implementation SGRPlayerShowcase {
@@ -62,9 +63,11 @@ static const CGFloat kCardRadius = 26;   // continuous, the radius of the page's
     UIView *_fill;   // the cover over the card's top with Full width, nil without
     UIImageView *_cover;
     SGMarqueeLabel *_title, *_artist;
+    UILabel *_source, *_elapsed, *_remaining;
     UIView *_progress, *_progressFill;
     UIImageView *_demoGlyphs[9];
     CGFloat _position;
+    BOOL _shownCurrent;
     UIImage *_artwork;   // the cover shown, nil while the placeholder is
     NSString *_artworkOf;   // the last track whose cover the card asked for
 }
@@ -114,10 +117,15 @@ static const CGFloat kCardRadius = 26;   // continuous, the radius of the page's
     _progressFill.backgroundColor = SGRPrimary();
     [_progress addSubview:_progressFill];
     [self addSubview:_progress];
-    NSArray<NSString *> *symbols=@[@"chevron.down",@"ellipsis",@"shuffle",@"backward.end.fill",@"play.fill",@"forward.end.fill",@"repeat",@"quote.bubble",@"list.bullet"];
+    _source=[UILabel new]; _source.textAlignment=NSTextAlignmentCenter; _source.textColor=UIColor.whiteColor; _source.adjustsFontSizeToFitWidth=YES;
+    _elapsed=[UILabel new]; _remaining=[UILabel new]; _remaining.textAlignment=NSTextAlignmentRight;
+    _elapsed.textColor=_remaining.textColor=SGRSecondary();
+    for (UILabel *label in @[_source,_elapsed,_remaining]) [self addSubview:label];
+    NSArray<NSString *> *symbols=@[@"chevron.down",@"ellipsis",@"shuffle",@"backward.fill",@"play.fill",@"forward.fill",@"repeat",@"quote.bubble",@"list.bullet"];
     for (NSUInteger i=0;i<symbols.count;i++) {
         UIImageView *v=[[UIImageView alloc] initWithImage:[UIImage systemImageNamed:symbols[i]]];
         v.contentMode=UIViewContentModeScaleAspectFit; v.tintColor=UIColor.whiteColor; [self addSubview:v]; _demoGlyphs[i]=v;
+        if (i<2) { v.backgroundColor=[UIColor colorWithWhite:0 alpha:.15]; v.contentMode=UIViewContentModeCenter; }
     }
 
     [self readFonts];
@@ -174,10 +182,30 @@ static const CGFloat kCardRadius = 26;   // continuous, the radius of the page's
     [self reloadTrack];
 }
 
+- (void)playerStateDidReport:(SPTPlayerState *)state { if (self.window) [self updateProgress:state]; }
+static NSString *showcaseTime(double value) {
+    NSInteger t=(NSInteger)MAX(0,floor(isfinite(value)?value:0));
+    return [NSString stringWithFormat:@"%ld:%02ld",(long)t/60,(long)t%60];
+}
+- (void)updateProgress:(SPTPlayerState *)state {
+    double length=_shownCurrent?MAX(0,state.duration):0;
+    double elapsed=length>0?MIN(length,MAX(0,state.position)):0;
+    _position=length>0?elapsed/length:0;
+    _elapsed.text=showcaseTime(elapsed); _remaining.text=[@"-" stringByAppendingString:showcaseTime(length-elapsed)];
+    _demoGlyphs[4].image=[UIImage systemImageNamed:_shownCurrent&&state.isPlaying&&!state.isPaused?@"pause.fill":@"play.fill"];
+    _demoGlyphs[2].hidden=SGHidden(SGRKeyPlayerHideShuffle); _demoGlyphs[6].hidden=SGHidden(SGRKeyPlayerHideRepeat);
+    _demoGlyphs[2].alpha=state.options.shufflingContext?1:.75;
+    _demoGlyphs[6].alpha=(state.options.repeatingContext||state.options.repeatingTrack)?1:.75;
+    [self setNeedsLayout];
+}
 - (void)artworkChanged {
-    NSString *identity = nil;
-    UIImage *image = SGRNowPlayingArtwork(NULL, &identity);
-    if (image) [self showArtwork:image identity:identity];
+    NSString *identity=nil,*uri=nil;
+    UIImage *image=SGRNowPlayingArtwork(&uri,&identity);
+    SGShownTrack *shown=SGShownTrackNow();
+    if (image && shown.current && [shown.uri isEqual:uri]) {
+        [self showArtwork:image identity:identity];
+        if (self.trackArtworkChanged) self.trackArtworkChanged(image,uri);
+    }
 }
 
 - (void)showArtwork:(UIImage *)image identity:(NSString *)identity {
@@ -199,12 +227,17 @@ static const CGFloat kCardRadius = 26;   // continuous, the radius of the page's
     SGShownTrack *shown = SGShownTrackNow();
     _title.text = shown.title ?: SGL(@"Not Playing");
     _artist.text = shown.artist ?: @"";
-    _position = shown.current && state.duration > 0 ? MIN(1, MAX(0, state.position / state.duration)) : 0;
+    _shownCurrent=shown.current;
+    id source=shown.current?state.contextMetadata[@"context_description"]:nil;
+    _source.text=[source isKindOfClass:NSString.class]&&[source length]?source:SGL(@"Player");
+    [self updateProgress:state];
     // The clip covers the field, and the hills move over it, which then holds still, as in the player.
     _field.motionHeld = state.isPaused || _motion != nil || _visualiser != nil;
-    if (shown.current && SGRNowPlayingArtwork(NULL, NULL)) {
+    NSString *artURI=nil;
+    UIImage *live=shown.current?SGRNowPlayingArtwork(&artURI,NULL):nil;
+    if (live && [shown.uri isEqual:artURI]) {
         [self artworkChanged];
-    } else if (!shown.current && shown.artworkURL) {
+    } else if (shown.artworkURL) {
         // The last track's cover, the placeholder until it comes.
         NSString *uri = shown.uri;
         if (![_artworkOf isEqualToString:uri]) [self showArtwork:nil identity:nil];
@@ -213,7 +246,10 @@ static const CGFloat kCardRadius = 26;   // continuous, the radius of the page's
         SGShownTrackArtwork(shown, ^(UIImage *image) {
             SGRPlayerShowcase *showcase = weakSelf;
             SGShownTrack *now = SGShownTrackNow();
-            if (image && !now.current && [now.uri isEqualToString:uri]) [showcase showArtwork:image identity:[@"last:" stringByAppendingString:uri]];
+            if (image && [now.uri isEqualToString:uri]) {
+                [showcase showArtwork:image identity:[@"preview:" stringByAppendingString:uri]];
+                if (showcase.trackArtworkChanged) showcase.trackArtworkChanged(image,uri);
+            }
         });
     } else {
         // Nothing ever played, or the playing track's cover still coming.
@@ -291,10 +327,16 @@ static const CGFloat kCardRadius = 26;   // continuous, the radius of the page's
     _progressFill.frame=CGRectMake(0,0,round(width*_position),line);
     _fill.frame=CGRectMake(0,0,w,h*.65);
     CGFloat small=MAX(8,w*.07), large=MAX(14,w*.115);
-    _demoGlyphs[0].frame=CGRectMake(x,h*.056,small,small);
-    _demoGlyphs[1].frame=CGRectMake(w-x-small,h*.056,small,small);
+    CGFloat headerSide=w*.11;
+    _demoGlyphs[0].frame=CGRectMake(x,h*.056,headerSide,headerSide);
+    _demoGlyphs[1].frame=CGRectMake(w-x-headerSide,h*.056,headerSide,headerSide);
+    for (NSUInteger i=0;i<2;i++) { _demoGlyphs[i].layer.cornerRadius=headerSide/2; _demoGlyphs[i].preferredSymbolConfiguration=[UIImageSymbolConfiguration configurationWithPointSize:w*.042 weight:UIImageSymbolWeightMedium]; }
+    _source.font=[UIFont systemFontOfSize:MAX(6,w*.047) weight:UIFontWeightSemibold];
+    _source.frame=CGRectMake(x+width*.16,h*.055,width*.68,h*.055);
+    _elapsed.font=_remaining.font=[UIFont systemFontOfSize:MAX(5,w*.032)];
+    _elapsed.frame=CGRectMake(x,h*.764,width*.34,h*.026); _remaining.frame=CGRectMake(x+width*.66,h*.764,width*.34,h*.026);
     for (NSUInteger i=0;i<5;i++) {
-        CGFloat cx=x+width*i/4, side=(i==0||i==4)?small:large;
+        CGFloat cx=x+width*(i+.5)/5, side=(i==0||i==4)?small:large;
         _demoGlyphs[i+2].frame=CGRectMake(MIN(w-side-x, MAX(x,cx-side/2)),h*.84-side/2,side,side);
     }
     _demoGlyphs[7].frame=CGRectMake(x+w*.10,h*.93,small,small);
@@ -328,6 +370,9 @@ static NSArray<NSNumber *> *backdropChoices(void) {
     self.contextPreview = [[SGRPlayerContextPreview alloc] initWithBackground:self.showcase provider:^SGPlayerPreviewState {
         return SGRPlayerControlsPreviewState();
     }];
+    __weak SGPlayerControlsPreview *controls=self.contextPreview.controls;
+    self.showcase.trackArtworkChanged=^(UIImage *artwork,NSString *uri){ [controls showCurrentArtwork:artwork forTrackURI:uri]; };
+    [self.showcase reloadTrack];
     __weak SGRPlayerShowcase *showcase = self.showcase;
     self.contextPreview.backgroundShown = ^{
         [showcase reloadTrack];

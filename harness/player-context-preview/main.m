@@ -8,6 +8,8 @@
 #import "Redesigned/Player/PlayerQuality.h"
 #import "Native/Player/NowPlaying.h"
 
+extern void SGFixtureShowTrack(NSString *title,NSString *artist,UIColor *color,BOOL playing,double elapsed);
+
 static UIView *part(UIView *view, NSString *identifier) {
     if ([view.accessibilityIdentifier isEqualToString:identifier]) return view;
     for (UIView *child in view.subviews) { UIView *v = part(child, identifier); if (v) return v; }
@@ -175,6 +177,18 @@ static SGModPage *nativePage(void) {
                 [self check:context.mode == 1 && preview.window && !preview.userInteractionEnabled text:@"tapping the sample opens the noninteractive controls scene"];
                 [page.tableView setContentOffset:CGPointMake(0, -page.tableView.adjustedContentInset.top) animated:NO];
                 [page.view layoutIfNeeded];
+                SGFixtureShowTrack(@"Paper Lantern",@"Fixture Artist",UIColor.systemBlueColor,YES,60);
+                UIImage *first=((UIImageView *)part(preview,@"preview-track-cover")).image;
+                [self check:[((UILabel *)part(preview,@"preview-track-title")).text isEqual:@"Paper Lantern"] &&
+                            [((UILabel *)part(preview,@"preview-track-artist")).text isEqual:@"Fixture Artist"] &&
+                            [((UILabel *)part(preview,@"preview-elapsed")).text isEqual:@"1:00"] &&
+                            [part(preview,@"preview-play").accessibilityLabel isEqual:@"Pause"] text:@"current track metadata, progress and play state are live"];
+                SGFixtureShowTrack(@"Morning Glass",@"Second Fixture",UIColor.systemOrangeColor,NO,12);
+                [self check:[((UILabel *)part(preview,@"preview-track-title")).text isEqual:@"Morning Glass"] &&
+                            [((UILabel *)part(preview,@"preview-track-artist")).text isEqual:@"Second Fixture"] &&
+                            ((UIImageView *)part(preview,@"preview-track-cover")).image!=first &&
+                            [((UILabel *)part(preview,@"preview-elapsed")).text isEqual:@"0:12"] &&
+                            [part(preview,@"preview-play").accessibilityLabel isEqual:@"Play"] text:@"changing the current fixture updates artwork, title, time and glyph without playback"];
                 [self finish];
             });
         });
