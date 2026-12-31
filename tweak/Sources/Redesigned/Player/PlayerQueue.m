@@ -325,7 +325,8 @@ static const NSInteger kPlayed = -1;
 }
 - (void)updateDragBackdropAnimated:(BOOL)animated {
     BOOL want = SGEnabled(SGRKeyPlayerQueueDragBlur) && (_dragInteractive || _dragStateActive);
-    if (want == _dragBackdropVisible && (!want || _dragBlur)) return;
+    BOOL settled = want ? (_dragBlur != nil) : (animated || (!_dragSavedClips && (!_dragBlur || _dragBlur.hidden) && (!_dragShadow || _dragShadow.hidden)));
+    if (want == _dragBackdropVisible && settled) return;
     _dragBackdropVisible = want;
     NSUInteger token = ++_dragBackdropToken;
     if (want) {
@@ -458,10 +459,6 @@ static const NSInteger kPlayed = -1;
     NSInteger _draggedSection;
     BOOL _hasDraggedSection;
 }
-- (void)updateInteractiveMovementClipping {
-    if (!SGEnabled(SGRKeyPlayerQueueDragBlur)) return;
-    self.clipsToBounds = !_hasInteractiveMovement;
-}
 - (BOOL)beginInteractiveMovementForItemAtIndexPath:(NSIndexPath *)indexPath {
     if (!indexPath || indexPath.section < 0 || indexPath.section >= [self numberOfSections]) return NO;
     BOOL began = [super beginInteractiveMovementForItemAtIndexPath:indexPath];
@@ -470,7 +467,6 @@ static const NSInteger kPlayed = -1;
         _hasInteractiveMovement = YES;
         _draggedSection = indexPath.section;
         _hasDraggedSection = YES;
-        [self updateInteractiveMovementClipping];
         UICollectionViewCell *cell = [self cellForItemAtIndexPath:indexPath];
         if ([cell isKindOfClass:SGRQueueCell.class]) {
             _draggedCell = (SGRQueueCell *)cell;
@@ -519,7 +515,6 @@ static const NSInteger kPlayed = -1;
         list->_hasInteractiveMovement = NO;
         list->_hasDraggedSection = NO;
         list->_draggedSection = NSNotFound;
-        [list updateInteractiveMovementClipping];
         if (list->_interactiveMovementDidEnd) list->_interactiveMovementDidEnd();
     });
 }
@@ -532,7 +527,6 @@ static const NSInteger kPlayed = -1;
         _hasInteractiveMovement = NO;
         _hasDraggedSection = NO;
         _draggedSection = NSNotFound;
-        [self updateInteractiveMovementClipping];
         [super cancelInteractiveMovement];
         if (_interactiveMovementDidEnd) _interactiveMovementDidEnd();
         return;
@@ -630,10 +624,9 @@ static const NSInteger kPlayed = -1;
         if (!view) return;
         if (SGEnabled(SGRKeyPlayerQueueDragBlur)) {
             SGPlayFeedback(SGFeedbackGrab);
-            // Drop the offscreen layer.mask compositing pass while UIKitCore lifts the row across the full width.
+            // Drop the offscreen layer.mask compositing pass while keeping rectilinear clipping on _listWrap.
             view->_dragHidMask = YES;
             view->_listWrap.layer.mask = nil;
-            view->_listWrap.clipsToBounds = NO;
         }
     };
     _list.interactiveMovementDidEnd = ^{
@@ -642,7 +635,6 @@ static const NSInteger kPlayed = -1;
         if (view->_dragHidMask) {
             view->_dragHidMask = NO;
             view->_listWrap.layer.mask = view->_fade;
-            view->_listWrap.clipsToBounds = YES;
         }
         if (view->_needsShowAfterDrag) {
             view->_needsShowAfterDrag = NO;
