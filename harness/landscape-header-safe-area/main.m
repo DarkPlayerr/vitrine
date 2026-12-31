@@ -72,10 +72,15 @@ BOOL SGRRightToLeft(UIView*v){return v.effectiveUserInterfaceLayoutDirection==UI
         for (NSArray<NSNumber*> *edges in @[@[@0,@0],@[@59,@0],@[@0,@59],@[@62,@28],@[@28,@62]]) {
             UIEdgeInsets safe=UIEdgeInsetsMake(0,edges[0].doubleValue,21,edges[1].doubleValue);
             for (NSNumber *dir in @[@NO,@YES]) {
-                SGRSidewaysQueueFrames q=SGRSidewaysQueueFramesFor(size,safe,dir.boolValue);
+                CGFloat details=round(size.width*.495), art=MIN(size.height,round(details*.93));
+                SGRSidewaysQueueFrames q=SGRSidewaysQueueFramesFor(size,safe,art,details,dir.boolValue);
                 CGRect allowed=UIEdgeInsetsInsetRect((CGRect){CGPointZero,size},safe);
-                BOOL ok=CGRectContainsRect(allowed,q.artwork)&&CGRectContainsRect(allowed,q.title)&&CGRectContainsRect(allowed,q.caption)&&CGRectContainsRect(allowed,q.heading)&&CGRectContainsRect(allowed,q.done)&&CGRectContainsRect(allowed,q.list);
-                ok=ok&&!CGRectIntersectsRect(q.artwork,q.list)&&!CGRectIntersectsRect(q.caption,q.list)&&!CGRectIntersectsRect(q.heading,q.done)&&!CGRectIntersectsRect(q.done,q.list)&&q.done.size.height>=44&&q.done.size.width>=44&&q.list.size.width>=260&&q.list.size.height>=200&&fabs(q.artwork.size.width-q.artwork.size.height)<.5;
+                CGRect heading=CGRectOffset(q.heading,q.pane.origin.x,q.pane.origin.y);
+                CGRect done=CGRectOffset(q.done,q.pane.origin.x,q.pane.origin.y);
+                CGRect list=CGRectOffset(q.list,q.pane.origin.x,q.pane.origin.y);
+                CGRect cover=CGRectMake(0,0,art,size.height);
+                BOOL ok=CGRectContainsRect(allowed,heading)&&CGRectContainsRect(allowed,done)&&CGRectContainsRect(allowed,list);
+                ok=ok&&!CGRectIntersectsRect(cover,q.pane)&&!CGRectIntersectsRect(heading,done)&&!CGRectIntersectsRect(done,list)&&done.size.height>=44&&done.size.width>=44&&list.size.width>=240&&list.size.height>=200;
                 total++;pass+=ok;[lines addObject:[NSString stringWithFormat:@"%@ queue %.0f×%.0f safe %.0f/%.0f %@",ok?@"PASS":@"FAIL",size.width,size.height,safe.left,safe.right,dir.boolValue?@"RTL":@"LTR"]];
             }
         }

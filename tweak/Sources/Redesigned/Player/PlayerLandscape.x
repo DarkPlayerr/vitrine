@@ -208,9 +208,8 @@ static id<SPTPlayer> player(void) {
     SGRGlyphButton *_lyricsButton, *_route, *_queue;
     UILabel *_routeName;
     UIView *_queuePane;
-    CGRect _coverHome, _queueCoverTarget;
     BOOL _queuePresented, _queueClosing;
-    UILabel *_queueTitle, *_queueArtist, *_queueHeading;
+    UILabel *_queueHeading;
     SGRGlyphButton *_queueDone;
     SGRQueueView *_queueList;
     UIView *_stage;                  // the lines' own view: the karaoke view dims every sibling it has
@@ -433,7 +432,7 @@ static id<SPTPlayer> player(void) {
 
 // The volume row after what it stands in: as it comes back it has iOS look for a volume in sight (PlayerVolume.m).
 - (void)fadeControls {
-    _controls.alpha = [self linesOverControls] ? 0 : 1;
+    _controls.alpha = [self linesOverControls] || (_queuePresented && !_sides.two) ? 0 : 1;
     _volume.alpha = _controls.alpha;
 }
 
@@ -452,6 +451,8 @@ static id<SPTPlayer> player(void) {
     if (two == _sides.two) return;
     _cover.framed = _sides.two;
     [self fadeControls];
+    [self showButtons:!_alone];
+    _stage.alpha = _lines && !_queuePresented ? 1 : 0;
     if (_alone) [self setAlone:NO];
     [self holdLine];
     [self runProgress];
@@ -541,9 +542,9 @@ static id<SPTPlayer> player(void) {
 
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
-    [self layoutSidewaysQueue];
     if (_sides.two) {
         [self layOutSides];
+        [self layoutSidewaysQueue];
         return;
     }
     CGFloat width = self.view.bounds.size.width, height = self.view.bounds.size.height, rows = MIN(height, kTallest);
@@ -562,6 +563,7 @@ static id<SPTPlayer> player(void) {
     _volume.frame = CGRectMake(left, row(kVolumeRow) - kVolumeHeight / 2, column, kVolumeHeight);
     [self placeFoot:round(height - (1 - kFootRow) * rows) left:left right:right];
     [self placeStage];
+    [self layoutSidewaysQueue];
 }
 
 - (void)placeStage {
@@ -664,8 +666,6 @@ static id<SPTPlayer> player(void) {
         [self showJump:_next symbol:episode ? @"goforward.15" : @"forward.fill" label:episode ? @"Forward 15 seconds" : @"Next track"];
     }
     _scrubber.userInteractionEnabled = ![uri hasPrefix:@"spotify:ad:"];
-    _queueTitle.text = _title.text;
-    _queueArtist.text = _artist.text;
     [self holdField];
     [self showModes];
     [self readAdd];
@@ -887,30 +887,22 @@ static id<SPTPlayer> player(void) {
 
 #pragma mark - queue in the landscape window
 
-// Both screens share one cover. Never replace a full-bleed picture with a second
-// image (which can even be an older/newer frame of the artwork).
+// The artwork always has the standard player's geometry, even while the
+// trailing column is replaced by the queue.
 - (void)placeCoverAt:(CGRect)home {
-    _coverHome = home;
-    CGRect target = _queuePresented ? _queueCoverTarget : home;
-    if (!CGRectEqualToRect(_cover.frame, target)) _cover.frame = target;
+    if (!CGRectEqualToRect(_cover.frame, home)) _cover.frame = home;
 }
 
 - (void)layoutSidewaysQueue {
     if (!_queuePane) return;
-    _queuePane.frame = self.view.bounds;
     UIEdgeInsets safe = self.view.safeAreaInsets, win = self.view.window.safeAreaInsets;
     safe = UIEdgeInsetsMake(MAX(safe.top,win.top),MAX(safe.left,win.left),MAX(safe.bottom,win.bottom),MAX(safe.right,win.right));
-    SGRSidewaysQueueFrames frames = SGRSidewaysQueueFramesFor(_queuePane.bounds.size,safe,SGRRightToLeft(self.view));
-    _queueCoverTarget = frames.artwork;
-    _queueTitle.frame = frames.title;
-    _queueArtist.frame = frames.caption;
+    CGFloat detailsStart = _sides.two ? _sides.lines - SGKaraokeMargin : round(self.view.bounds.size.width * kColumnLeft);
+    SGRSidewaysQueueFrames frames = SGRSidewaysQueueFramesFor(self.view.bounds.size,safe,CGRectGetMaxX(_cover.frame),detailsStart,SGRRightToLeft(self.view));
+    _queuePane.frame = frames.pane;
     _queueHeading.frame = frames.heading;
     _queueDone.frame = frames.done;
     _queueList.frame = frames.list;
-}
-
-- (void)colorSidewaysQueue {
-    if (_queuePane) _queuePane.backgroundColor = _field.solidBlack ? UIColor.blackColor : (_field.fieldColor ?: UIColor.blackColor);
 }
 
 - (BOOL)openSidewaysQueue {
@@ -921,23 +913,7 @@ static id<SPTPlayer> player(void) {
     [self wake];
     _queuePane = [UIView new];
     _queuePane.accessibilityViewIsModal = YES;
-    [self colorSidewaysQueue];
-    _queueTitle = [UILabel new];
-    _queueTitle.font = SGRFont(UIFontTextStyleTitle3,UIFontWeightSemibold,UIContentSizeCategoryExtraExtraLarge);
-    _queueTitle.textColor = UIColor.whiteColor;
-    _queueTitle.text = _title.text;
-    _queueTitle.textAlignment = NSTextAlignmentCenter;
-    _queueTitle.numberOfLines = 2;
-    _queueTitle.lineBreakMode = NSLineBreakByTruncatingTail;
-    _queueTitle.adjustsFontSizeToFitWidth = YES;
-    _queueTitle.minimumScaleFactor = .75;
-    [_queuePane addSubview:_queueTitle];
-    _queueArtist = [UILabel new];
-    _queueArtist.font = SGRFont(UIFontTextStyleSubheadline,UIFontWeightRegular,UIContentSizeCategoryExtraExtraLarge);
-    _queueArtist.textColor = SGRSecondary();
-    _queueArtist.text = _artist.text;
-    _queueArtist.textAlignment = NSTextAlignmentCenter;
-    [_queuePane addSubview:_queueArtist];
+    _queuePane.clipsToBounds = YES;
     _queueHeading = [UILabel new];
     _queueHeading.text = SGL(@"Queue");
     _queueHeading.font = SGRFont(UIFontTextStyleTitle2,UIFontWeightBold,UIContentSizeCategoryExtraExtraLarge);
@@ -955,12 +931,12 @@ static id<SPTPlayer> player(void) {
     [_queueList layoutIfNeeded];
     _queuePane.alpha = 0;
     [self.view addSubview:_queuePane];
-    [self.view bringSubviewToFront:_cover];
     [_queueList setNeedsLayout];
     [_queueList layoutIfNeeded];
     id<SGRLandscapeQueueEntrance> entrance = (id)_queueList;
-    if ([entrance respondsToSelector:@selector(beginEntranceAfterDelay:)]) [entrance beginEntranceAfterDelay:0];
-    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(colorSidewaysQueue) name:SGRFieldColorChangedNotification object:_field];
+    // Give the right pane a head start; the ordered row entrance then remains
+    // visible over the panel's fade, rather than finishing in its hidden stage.
+    if ([entrance respondsToSelector:@selector(beginEntranceAfterDelay:)]) [entrance beginEntranceAfterDelay:SGRReduceMotion() ? 0 : .10];
     [self setSidewaysQueuePresented:YES];
     [self restartRest];
     UIAccessibilityPostNotification(UIAccessibilityScreenChangedNotification,_queueHeading);
@@ -973,24 +949,21 @@ static id<SPTPlayer> player(void) {
     UIView *pane = _queuePane;
     BOOL reduced = SGRReduceMotion();
     NSTimeInterval duration = reduced ? .15 : .32;
-    void (^move)(void) = ^{
-        [self placeCoverAt:self->_coverHome];
-        [self->_cover setQueueCard:presented duration:reduced ? 0 : duration];
-        [self->_cover layoutIfNeeded];
-    };
-    if (reduced) [UIView performWithoutAnimation:move];
     [UIView animateWithDuration:duration delay:0
                        options:UIViewAnimationOptionCurveEaseInOut | UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction
                     animations:^{
-        if (!reduced) move();
+        // The real field and cover stay mounted and unchanged. Only the
+        // controls/lyrics on this side give way to the new contents.
+        [self fadeControls];
+        [self showButtons:!self->_alone];
+        self->_stage.alpha = self->_lines && !presented ? 1 : 0;
         pane.alpha = presented ? 1 : 0;
     } completion:^(BOOL finished) {
         if (presented || pane != self->_queuePane || self->_queuePresented) return;
         [pane removeFromSuperview];
-        [self.view insertSubview:self->_cover aboveSubview:self->_field];
         self->_queuePane = nil;
         self->_queueList = nil;
-        self->_queueTitle = self->_queueArtist = self->_queueHeading = nil;
+        self->_queueHeading = nil;
         self->_queueDone = nil;
         self->_queueClosing = NO;
         [self restartRest];
@@ -1001,7 +974,6 @@ static id<SPTPlayer> player(void) {
 - (void)closeSidewaysQueue {
     if (!_queuePane || _queueClosing) return;
     _queueClosing = YES;
-    [NSNotificationCenter.defaultCenter removeObserver:self name:SGRFieldColorChangedNotification object:_field];
     [self setSidewaysQueuePresented:NO];
     SGLog(@"redesign player: landscape queue closed");
 }
@@ -1030,7 +1002,7 @@ static id<SPTPlayer> player(void) {
     [self runProgress];
     [self showModes];
     void (^change)(void) = ^{
-        stage.alpha = lines ? 1 : 0;
+        stage.alpha = lines && !self->_queuePresented ? 1 : 0;
         [self fadeControls];
         [self showButtons:YES];
         [view setNeedsLayout];
@@ -1061,12 +1033,13 @@ static id<SPTPlayer> player(void) {
 
 - (void)showButtons:(BOOL)shown {
     // Keeping the title (Player.h), the title and the artist stay over the lines.
+    BOOL replaced = _queuePresented && !_sides.two;
     NSArray<UIView *> *fading = @[_refuse, _add, _more, _lyricsButton, _route, _routeName, _queue];
-    if (SGRLyricsHideMode() != SGRLyricsHideControls) fading = [fading arrayByAddingObject:_head];
-    for (UIView *view in fading) view.alpha = shown ? 1 : 0;
+    for (UIView *view in fading) view.alpha = shown && !replaced ? 1 : 0;
+    _head.alpha = !replaced && (shown || SGRLyricsHideMode() == SGRLyricsHideControls) ? 1 : 0;
     // Its own mark of whether there are lyrics to open, over the alpha just written.
     if (shown && !_lyricsButton.enabled) _lyricsButton.enabled = NO;
-    _lyrics.extrasHidden = !shown;
+    _lyrics.extrasHidden = !shown || _queuePresented;
 }
 
 - (void)setAlone:(BOOL)alone {

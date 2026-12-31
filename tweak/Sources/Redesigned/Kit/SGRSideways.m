@@ -177,24 +177,19 @@ void SGRForgetSideways(UIView *header, void (^forget)(void)) {
 }
 
 
-SGRSidewaysQueueFrames SGRSidewaysQueueFramesFor(CGSize size, UIEdgeInsets safe, BOOL rtl) {
-    CGFloat l = safe.left + 16, r = size.width - safe.right - 16;
+SGRSidewaysQueueFrames SGRSidewaysQueueFramesFor(CGSize size, UIEdgeInsets safe, CGFloat artworkEnd, CGFloat detailsStart, BOOL rtl) {
+    // Leave the original artwork untouched. The queue's controls align with
+    // the player's detail column, with a little room for their margins.
+    CGFloat edge = MIN(size.width, MAX(artworkEnd, detailsStart - 16));
+    CGFloat l = MAX(edge + 12, safe.left + 16) - edge, r = size.width - safe.right - 16 - edge;
     CGFloat t = safe.top + 6, b = size.height - safe.bottom - 8;
     CGFloat width = MAX(0, r-l), height = MAX(0, b-t);
-    CGFloat pictureColumn = floor(width * .36), gap = 20;
-    CGFloat picture = MAX(0, MIN(pictureColumn-8, height-86));
-    CGFloat columnX = rtl ? r-pictureColumn : l;
-    CGFloat listX = rtl ? l : l+pictureColumn+gap;
-    CGFloat listW = MAX(0, width-pictureColumn-gap);
-    CGFloat artworkY = MAX(t, t+floor((height-picture-68)/2));
-    CGFloat doneX = rtl ? listX : listX+MAX(0,listW-54);
-    CGFloat headingX = rtl ? listX+54 : listX+18;
+    CGFloat doneX = rtl ? l : l+MAX(0,width-54);
+    CGFloat headingX = rtl ? l+54 : l+10;
     return (SGRSidewaysQueueFrames){
-        .artwork = CGRectMake(columnX+floor((pictureColumn-picture)/2),artworkY,picture,picture),
-        .title = CGRectMake(columnX,artworkY+picture+10,pictureColumn,42),
-        .caption = CGRectMake(columnX,artworkY+picture+52,pictureColumn,20),
-        .heading = CGRectMake(headingX,t,MAX(0,listW-72),44),
+        .pane = CGRectMake(edge, 0, MAX(0,size.width-edge), size.height),
+        .heading = CGRectMake(headingX,t,MAX(0,width-64),44),
         .done = CGRectMake(doneX,t,54,44),
-        .list = CGRectMake(listX,t+44,listW,MAX(0,height-44))
+        .list = CGRectMake(l,t+44,width,MAX(0,height-44))
     };
 }

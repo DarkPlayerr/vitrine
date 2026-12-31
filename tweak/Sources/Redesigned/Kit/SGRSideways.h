@@ -63,6 +63,7 @@ CGFloat SGRSidewaysCornerSide(UIView *page);
 extern const CGFloat SGRSidewaysCornerTop;
 
 
-// The queue's two panes inside the landscape player's own window, avoiding the physical safe areas.
-typedef struct { CGRect artwork, title, caption, heading, done, list; } SGRSidewaysQueueFrames;
-SGRSidewaysQueueFrames SGRSidewaysQueueFramesFor(CGSize size, UIEdgeInsets safe, BOOL rtl);
+// The queue replaces the player's trailing column, never its original artwork.
+// `pane` is in the player's coordinates; the content rects are local to it.
+typedef struct { CGRect pane, heading, done, list; } SGRSidewaysQueueFrames;
+SGRSidewaysQueueFrames SGRSidewaysQueueFramesFor(CGSize size, UIEdgeInsets safe, CGFloat artworkEnd, CGFloat detailsStart, BOOL rtl);
