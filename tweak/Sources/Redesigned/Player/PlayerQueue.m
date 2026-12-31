@@ -264,7 +264,7 @@ static CGRect headerMirrorRect(CGRect frame, CGFloat totalWidth, BOOL rtl) {
 @end
 
 @implementation SGRQueueHeaderCell {
-    BOOL _showIcon, _showSubtitle, _showClear, _showAutoplay, _large;
+    BOOL _showIcon, _showSubtitle, _showClear, _showAutoplay;
 }
 
 - (instancetype)initWithFrame:(CGRect)frame {
@@ -321,7 +321,6 @@ static CGRect headerMirrorRect(CGRect frame, CGFloat totalWidth, BOOL rtl) {
                 margin:(CGFloat)margin
                  large:(BOOL)large {
     _margin = margin;
-    _large = large;
     _showIcon = icon != nil;
     _showSubtitle = subtitle.length > 0;
     _showClear = showClear;
