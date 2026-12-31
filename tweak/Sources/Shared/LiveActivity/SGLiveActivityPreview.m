@@ -5,6 +5,7 @@
 #import "Core/SGCore.h"
 #import "LiveActivity.h"
 #import "SGLiveActivityPreview.h"
+#import "Shared/PreviewArtwork/SGPreviewArtwork.h"
 
 static const NSTimeInterval kStep = 3, kFade = 0.35;
 static const CGFloat kTop = 12, kBottom = 8;           // around the slice, inside the table's header
@@ -38,13 +39,15 @@ static CGFloat styleSize(UIFontTextStyle style) {
 #define kCaption2 styleSize(UIFontTextStyleCaption2)
 static UIFont *font(CGFloat size, UIFontWeight weight) { return [UIFont systemFontOfSize:size weight:weight]; }
 
-static NSString *const kTitle = @"Paper Lanterns", *const kArtist = @"The Quiet Harbor";
+static NSString *const kTitle = @"Starboy", *const kArtist = @"The Weeknd, Daft Punk";
+static NSString *const kQuietArtist = @"The Quiet Harbor";
 static NSString *const kQuietTitle = @"Low Tide (Interlude)";
 typedef struct { __unsafe_unretained NSString *line, *next, *translation; } Line;
+// Original illustration text for the settings demo, not lyrics from Starboy.
 static const Line kLines[] = {
-    {@"We hung our wishes on paper lanterns", @"and watched them drift across the bay", @"Colgamos nuestros deseos en farolillos de papel"},
-    {@"and watched them drift across the bay", @"Every light a little promise", @"y los vimos flotar por la bahía"},
-    {@"Every light a little promise", @"the morning couldn't take away", @"Cada luz, una pequeña promesa"},
+    {@"Neon on the water", @"A quiet street at dawn", @"Neón sobre el agua"},
+    {@"A quiet street at dawn", @"Little sparks in motion", @"Una calle tranquila al alba"},
+    {@"Little sparks in motion", @"A spark before the sun", @"Pequeñas chispas en movimiento"},
 };
 static const NSInteger kLineCount = 3;
 static NSString *const kQueue[][2] = {
@@ -121,34 +124,18 @@ static UIView *filled(UIView *content, UIColor *fill, CGFloat corner, CGFloat he
     return box;
 }
 
-// The made-up cover: a dusk over the bay, coral into plum, with a lantern low in it.
-static UIImage *coverImage(void) {
-    static UIImage *image;
-    if (image) return image;
-    CGFloat side = 104;
-    image = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(side, side)] imageWithActions:^(UIGraphicsImageRendererContext *context) {
-        CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
-        NSArray *colors = @[(id)[UIColor colorWithRed:0.94 green:0.54 blue:0.36 alpha:1].CGColor,
-                            (id)[UIColor colorWithRed:0.42 green:0.17 blue:0.44 alpha:1].CGColor];
-        CGGradientRef gradient = CGGradientCreateWithColors(space, (__bridge CFArrayRef)colors, NULL);
-        CGContextDrawLinearGradient(context.CGContext, gradient, CGPointZero, CGPointMake(side, side), 0);
-        CGGradientRelease(gradient);
-        CGColorSpaceRelease(space);
-        [[UIColor colorWithRed:1 green:0.86 blue:0.55 alpha:0.9] setFill];
-        [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(side * 0.38, side * 0.5, side * 0.24, side * 0.28)] fill];
-        [[UIColor colorWithWhite:0 alpha:0.25] setFill];
-        UIRectFill(CGRectMake(0, side * 0.82, side, side * 0.18));
-    }];
-    return image;
-}
-
+// The actual release artwork, loaded asynchronously and shared by each widget step.
 static UIView *cover(CGFloat side) {
-    UIImageView *view = [[UIImageView alloc] initWithImage:coverImage()];
+    UIImageView *view = [[UIImageView alloc] initWithImage:SGPreviewCachedArtwork(SGPreviewStarboyArtwork)];
+    view.backgroundColor = [UIColor colorWithWhite:.1 alpha:1];
+    view.contentMode = UIViewContentModeScaleAspectFill;
     view.layer.cornerRadius = side / 6;
     view.layer.cornerCurve = kCACornerCurveContinuous;
     view.clipsToBounds = YES;
     [view.widthAnchor constraintEqualToConstant:side].active = YES;
     pin(view, side);
+    __weak UIImageView *weakView=view;
+    SGPreviewLoadArtwork(SGPreviewStarboyArtwork,^(UIImage *artwork){ if(artwork) weakView.image=artwork; });
     return view;
 }
 
@@ -215,14 +202,14 @@ static UIView *lyricsView(Look look, NSInteger step) {
     // track in the lines' size.
     if (look.withoutLyrics == SGLiveActivityWithoutLyricsNote) {
         UIStackView *note = stack(@[label(kQuietTitle, font(kHeadline, UIFontWeightSemibold), UIColor.whiteColor, 1, edge),
-                                    label(kArtist, font(kSubheadline, UIFontWeightMedium), dim(0.6), 1, edge),
+                                    label(kQuietArtist, font(kSubheadline, UIFontWeightMedium), dim(0.6), 1, edge),
                                     label(@"No synced lyrics for this song", font(kCaption, UIFontWeightMedium), dim(0.6), 1, edge)],
                                   UILayoutConstraintAxisVertical, 2);
         [note setCustomSpacing:6 afterView:note.arrangedSubviews[1]];
         return note;
     }
     return stack(@[label(kQuietTitle, lineFont(look), UIColor.whiteColor, 1, edge),
-                   label(kArtist, font(kSubheadline, UIFontWeightMedium), dim(0.6), 1, edge)],
+                   label(kQuietArtist, font(kSubheadline, UIFontWeightMedium), dim(0.6), 1, edge)],
                  UILayoutConstraintAxisVertical, 2);
 }
 
@@ -309,22 +296,40 @@ static UIView *card(Look look, NSInteger step) {
     BOOL panel = look.view == SGLiveActivityPanel;
     UIView *content = look.view == SGLiveActivityLyrics ? lyricsView(look, step) : panel ? panelView(look, step) : queueView();
     content.tag = PartWords;
-    NSMutableArray<UIView *> *top = [NSMutableArray array];
-    if (look.artwork && !panel) {
-        [top addObject:cover(52)];
-        top.lastObject.tag = PartCover;
+    NSMutableArray<UIView *> *rows = [NSMutableArray array];
+    BOOL lyricSample = look.view == SGLiveActivityLyrics && step < kLineCount;
+    if (lyricSample) {
+        NSMutableArray<UIView *> *header = [NSMutableArray array];
+        if(look.artwork) { UIView *art=cover(22); art.tag=PartCover; [header addObject:art]; }
+        UILabel *track=label(nil,font(kCaption,UIFontWeightRegular),UIColor.whiteColor,1,NSTextAlignmentNatural);
+        track.attributedText=trackLine(kTitle,kArtist,kCaption);
+        track.adjustsFontSizeToFitWidth=YES; track.minimumScaleFactor=.75;
+        [header addObject:track];
+        [rows addObject:stack(header,UILayoutConstraintAxisHorizontal,6)];
+        [rows addObject:content];
+    } else {
+        NSMutableArray<UIView *> *top = [NSMutableArray array];
+        if (look.artwork && !panel) {
+            [top addObject:cover(52)]; top.lastObject.tag = PartCover;
+        }
+        [top addObject:content];
+        UIStackView *row = stack(top, UILayoutConstraintAxisHorizontal, 12);
+        row.alignment = UIStackViewAlignmentCenter; [rows addObject:row];
     }
-    [top addObject:content];
-    UIStackView *row = stack(top, UILayoutConstraintAxisHorizontal, 12);
-    row.alignment = UIStackViewAlignmentCenter;
-    NSMutableArray<UIView *> *rows = [NSMutableArray arrayWithObject:row];
     if (look.progress) {
-        [rows addObject:progressBar(0.3 + 0.06 * step, accentOf(look))];
-        rows.lastObject.tag = PartBar;
+        UIView *bar = progressBar(0.3 + 0.06 * step, accentOf(look));
+        if(lyricSample) {
+            UILabel *remaining=label(@"-2:30",font(kCaption2,UIFontWeightRegular),dim(.65),1,NSTextAlignmentRight);
+            UIStackView *progressRow=stack(@[bar,remaining],UILayoutConstraintAxisHorizontal,8);
+            progressRow.alignment=UIStackViewAlignmentCenter;
+            [remaining setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+            bar=progressRow;
+        }
+        bar.tag=PartBar; [rows addObject:bar];
     }
-    UIStackView *family = stack(rows, UILayoutConstraintAxisVertical, panel ? 6 : 10);
+    UIStackView *family = stack(rows, UILayoutConstraintAxisVertical, lyricSample ? 4 : panel ? 6 : 10);
     family.layoutMarginsRelativeArrangement = YES;
-    family.directionalLayoutMargins = panel ? NSDirectionalEdgeInsetsMake(8, 12, 8, 12) : NSDirectionalEdgeInsetsMake(12, 16, 12, 16);
+    family.directionalLayoutMargins = lyricSample ? NSDirectionalEdgeInsetsMake(8, 12, 8, 12) : panel ? NSDirectionalEdgeInsetsMake(8, 12, 8, 12) : NSDirectionalEdgeInsetsMake(12, 16, 12, 16);
 
     UIView *background;
     if (look.colors == SGLiveActivityColorsPlain) {
