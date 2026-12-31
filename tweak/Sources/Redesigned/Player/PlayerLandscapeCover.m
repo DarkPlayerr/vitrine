@@ -15,11 +15,22 @@ static const CGFloat kFadeFrom = 0.55;
 @interface SGRLandscapeCover () <SGPlayerStateObserver>
 @end
 
+// A view-backed mask participates in the same UIView frame animation as the cover;
+// an independently laid-out CALayer otherwise jumps to its final size on the first frame.
+@interface SGRLandscapeCoverMask : UIView
+@end
+@implementation SGRLandscapeCoverMask
++ (Class)layerClass { return CAGradientLayer.class; }
+@end
+
 static char kShadowKey;
 
 @implementation SGRLandscapeCover {
     UIImageView *_still;
+    SGRLandscapeCoverMask *_mask;
     CAGradientLayer *_fade;
+    NSArray *_edgeColors, *_cardColors;
+    BOOL _queueCard;
     UIView *_clip;
     NSURL *_file;
     AVQueuePlayer *_player;
@@ -35,7 +46,8 @@ static char kShadowKey;
     _still.clipsToBounds = YES;
     [self addSubview:_still];
     // Eased at both ends: a straight ramp shows a line where it starts.
-    _fade = [CAGradientLayer layer];
+    _mask = [SGRLandscapeCoverMask new];
+    _fade = (CAGradientLayer *)_mask.layer;
     _fade.startPoint = CGPointMake(0, 0.5);
     _fade.endPoint = CGPointMake(1, 0.5);
     NSMutableArray *colors = [NSMutableArray new], *stops = [NSMutableArray new];
@@ -44,9 +56,13 @@ static char kShadowKey;
         [colors addObject:(id)[UIColor colorWithWhite:0 alpha:1 - t * t * (3 - 2 * t)].CGColor];
         [stops addObject:@(kFadeFrom + (1 - kFadeFrom) * t)];
     }
-    _fade.colors = colors;
+    _edgeColors = [colors copy];
+    NSMutableArray *opaque = [NSMutableArray arrayWithCapacity:colors.count];
+    for (NSUInteger i = 0; i < colors.count; i++) [opaque addObject:(id)UIColor.blackColor.CGColor];
+    _cardColors = [opaque copy];
+    _fade.colors = _edgeColors;
     _fade.locations = stops;
-    self.layer.mask = _fade;
+    self.maskView = _mask;
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
     [center addObserver:self selector:@selector(pictureChanged) name:SGRNowPlayingArtworkDidChangeNotification object:nil];
     [center addObserver:self selector:@selector(pictureChanged) name:SGRPlayerMotionDidChangeNotification object:nil];
@@ -64,14 +80,34 @@ static char kShadowKey;
 
 - (void)setFramed:(BOOL)framed {
     _framed = framed;
-    self.layer.mask = framed ? nil : _fade;
+    self.maskView = framed ? nil : _mask;
     SGRShadowPlateIn(self, &kShadowKey).hidden = !framed;
+    [self setNeedsLayout];
+}
+
+- (void)setQueueCard:(BOOL)card duration:(NSTimeInterval)duration {
+    if (_queueCard == card) return;
+    _queueCard = card;
+    NSArray *from = ((CAGradientLayer *)_fade.presentationLayer).colors ?: _fade.colors;
+    NSArray *to = card ? _cardColors : _edgeColors;
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    _fade.colors = to;
+    [CATransaction commit];
+    if (duration > 0 && !_framed) {
+        CABasicAnimation *fade = [CABasicAnimation animationWithKeyPath:@"colors"];
+        fade.fromValue = from;
+        fade.toValue = to;
+        fade.duration = duration;
+        fade.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+        [_fade addAnimation:fade forKey:@"queueEdge"];
+    } else [_fade removeAnimationForKey:@"queueEdge"];
     [self setNeedsLayout];
 }
 
 - (void)layoutSubviews {
     [super layoutSubviews];
-    CGFloat radius = _framed ? SGRPlayerCoverRadius() : 0;
+    CGFloat radius = _queueCard ? SGRRadiusArtwork : (_framed ? SGRPlayerCoverRadius() : 0);
     if (_framed) {
         SGRShadowPlate *shadow = SGRShadowPlateIn(self, &kShadowKey);
         if (shadow.cornerRadius != radius) shadow.cornerRadius = radius;
@@ -82,10 +118,10 @@ static char kShadowKey;
         picture.layer.cornerCurve = kCACornerCurveContinuous;
     }
     _still.frame = self.bounds;
+    _mask.frame = self.bounds;
+    _clip.frame = self.bounds;
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
-    _fade.frame = self.bounds;
-    _clip.frame = self.bounds;
     _clip.layer.sublayers.firstObject.frame = _clip.bounds;
     [CATransaction commit];
 }

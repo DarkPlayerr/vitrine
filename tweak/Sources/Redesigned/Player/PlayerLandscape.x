@@ -71,6 +71,50 @@ static UIWindow *sg_window;
 // Shut from the screen: turning the phone again does not reopen it until it has stood upright.
 static BOOL sg_shut;
 
+// The native now-playing presentation asks for orientations before the appearance callback that announces the
+// player. Keep its presentation in the app's landscape scene until our own window takes over. The snapshot is
+// made before presenting the native player, not after its first (possibly upright) layout.
+static __weak UIViewController *sg_nativePresentation;
+static __weak UIWindowScene *sg_nativeScene;
+static UIView *sg_beforeNative;
+static BOOL sg_nativeOpening;
+
+static BOOL canKeepSide(UIWindowScene *scene) {
+    return SGRAppTurns() && scene && UIInterfaceOrientationIsLandscape(scene.interfaceOrientation)
+        && !SGRWideBothWays(scene.coordinateSpace.bounds.size) && UIDevice.currentDevice.orientation != UIDeviceOrientationPortrait
+        && !sg_shut && SGEnabled(SGRKeyLyricsLandscape) && !SGRPlayerVideoShowing();
+}
+
+BOOL SGRNativePlayerKeepsSide(UIWindow *window) {
+    return window && sg_nativePresentation && window.windowScene == sg_nativeScene && (sg_nativeOpening || sg_window)
+        && canKeepSide(sg_nativeScene);
+}
+
+BOOL SGRNativePlayerPresentation(UIViewController *controller) {
+    UIViewController *native = sg_nativePresentation;
+    if (!native) return NO;
+    // A native container can defer its orientation answer to its own now-playing child. A separately
+    // presented controller has no such parent chain, so it never inherits the claim.
+    for (UIViewController *current = controller; current; current = current.parentViewController) {
+        if (current == native) return YES;
+    }
+    return NO;
+}
+
+static BOOL nativePlayerInside(UIViewController *controller) {
+    if (SGClassNamed(controller.class, @"NowPlaying_ViewPageImpl") ||
+        (SGClassNamed(controller.class, @"NowPlaying_ViewImpl") && SGClassEndsWith(controller.class, @"NowPlayingViewController"))) return YES;
+    for (UIViewController *child in controller.childViewControllers) if (nativePlayerInside(child)) return YES;
+    return NO;
+}
+
+static void clearNativeHandoff(void) {
+    sg_nativeOpening = NO;
+    sg_nativePresentation = nil;
+    sg_nativeScene = nil;
+    sg_beforeNative = nil;
+}
+
 // Opaque once shown: the player under it holds its lines, field and visualizer still until it goes.
 static void coverWith(UIWindow *window) {
     if (window && window == sg_window && window.alpha >= 1) SGRSetCoveringWindow(window);
@@ -124,6 +168,12 @@ static id<SPTPlayer> player(void) {
 
 #pragma mark - the screen
 
+// A queue with row-entry choreography (the quick-controls variant) waits for its host to start
+// that choreography after attachment. The basic queue has no hidden/prepared cells.
+@protocol SGRLandscapeQueueEntrance <NSObject>
+- (void)beginEntranceAfterDelay:(NSTimeInterval)delay;
+@end
+
 @interface SGRLandscapeLyricsController : UIViewController <SGPlayerStateObserver, UIGestureRecognizerDelegate>
 @end
 
@@ -144,7 +194,8 @@ static id<SPTPlayer> player(void) {
     SGRGlyphButton *_lyricsButton, *_route, *_queue;
     UILabel *_routeName;
     UIView *_queuePane;
-    UIImageView *_queueArtwork;
+    CGRect _coverHome, _queueCoverTarget;
+    BOOL _queuePresented, _queueClosing;
     UILabel *_queueTitle, *_queueArtist, *_queueHeading;
     SGRGlyphButton *_queueDone;
     SGRQueueView *_queueList;
@@ -410,7 +461,7 @@ static id<SPTPlayer> player(void) {
 // The rows under the cover, on their side of a wide screen.
 - (void)layOutSides {
     CGFloat left = _sides.column, column = _sides.cover, right = left + column, foot = _sides.coverTop + column;
-    _cover.frame = CGRectMake(left, _sides.coverTop, column, column);
+    [self placeCoverAt:CGRectMake(left, _sides.coverTop, column, column)];
     [self placeHead:foot + SGRSideHead left:left right:right];
     [self placeBar:foot + SGRSideBar left:left right:right];
     [self placePlay:foot + (_volume ? SGRSidePlay : SGRSidePlayAlone) left:left right:right];
@@ -489,7 +540,7 @@ static id<SPTPlayer> player(void) {
     // not change size as the screen turns.
     BOOL upright = [self upright];
     CGFloat tall = upright ? width : height, picture = MIN(tall, round((upright ? height : width) * kColumnLeft * kCoverShare));
-    _cover.frame = CGRectMake(0, 0, picture, tall);
+    [self placeCoverAt:CGRectMake(0, 0, picture, tall)];
 
     [self placeHead:_lines ? round(kLinesHeadRow * rows) : row(kHeadRow) - (_line && SGRPlayerLyricLineWanted() ? kLineLift : 0) left:left right:right];
     [self placeBar:row(kBarRow) left:left right:right];
@@ -560,7 +611,6 @@ static id<SPTPlayer> player(void) {
     NSString *identity = nil;
     UIImage *art = SGRNowPlayingArtwork(NULL, &identity);
     if (art) [_field setArtwork:art identity:identity animated:YES];
-    if (_queueArtwork) _queueArtwork.image = art;
     [self showModes];
 }
 
@@ -820,19 +870,26 @@ static id<SPTPlayer> player(void) {
 
 #pragma mark - queue in the landscape window
 
+// Both screens share one cover. Never replace a full-bleed picture with a second
+// image (which can even be an older/newer frame of the artwork).
+- (void)placeCoverAt:(CGRect)home {
+    _coverHome = home;
+    CGRect target = _queuePresented ? _queueCoverTarget : home;
+    if (!CGRectEqualToRect(_cover.frame, target)) _cover.frame = target;
+}
+
 - (void)layoutSidewaysQueue {
     if (!_queuePane) return;
     _queuePane.frame = self.view.bounds;
     UIEdgeInsets safe = self.view.safeAreaInsets, win = self.view.window.safeAreaInsets;
     safe = UIEdgeInsetsMake(MAX(safe.top,win.top),MAX(safe.left,win.left),MAX(safe.bottom,win.bottom),MAX(safe.right,win.right));
     SGRSidewaysQueueFrames frames = SGRSidewaysQueueFramesFor(_queuePane.bounds.size,safe,SGRRightToLeft(self.view));
-    _queueArtwork.frame = frames.artwork;
+    _queueCoverTarget = frames.artwork;
     _queueTitle.frame = frames.title;
     _queueArtist.frame = frames.caption;
     _queueHeading.frame = frames.heading;
     _queueDone.frame = frames.done;
     _queueList.frame = frames.list;
-    if (_queuePane.superview == self.view) [self.view bringSubviewToFront:_queuePane];
 }
 
 - (void)colorSidewaysQueue {
@@ -848,13 +905,6 @@ static id<SPTPlayer> player(void) {
     _queuePane = [UIView new];
     _queuePane.accessibilityViewIsModal = YES;
     [self colorSidewaysQueue];
-    _queueArtwork = [UIImageView new];
-    _queueArtwork.image = SGRNowPlayingArtwork(NULL,NULL);
-    _queueArtwork.backgroundColor = [UIColor colorWithWhite:1 alpha:.06];
-    _queueArtwork.contentMode = UIViewContentModeScaleAspectFill;
-    _queueArtwork.clipsToBounds = YES;
-    _queueArtwork.layer.cornerRadius = 10;
-    [_queuePane addSubview:_queueArtwork];
     _queueTitle = [UILabel new];
     _queueTitle.font = SGRFont(UIFontTextStyleTitle3,UIFontWeightSemibold,UIContentSizeCategoryExtraExtraLarge);
     _queueTitle.textColor = UIColor.whiteColor;
@@ -882,28 +932,60 @@ static id<SPTPlayer> player(void) {
     _queueList.sidewaysPresentation = YES;
     _queueList.margin = 4;
     [_queuePane addSubview:_queueList];
-    // Lay out before subscribing to the queue so that its initial row measurements have the actual viewport.
+    // Attach with the final viewport. Row providers may answer synchronously from
+    // didMoveToWindow. Never depend on a scroll/layout callback to reveal those rows.
     [self layoutSidewaysQueue];
+    [_queueList layoutIfNeeded];
+    _queuePane.alpha = 0;
     [self.view addSubview:_queuePane];
-    [self layoutSidewaysQueue];
+    [self.view bringSubviewToFront:_cover];
+    [_queueList setNeedsLayout];
+    [_queueList layoutIfNeeded];
+    id<SGRLandscapeQueueEntrance> entrance = (id)_queueList;
+    if ([entrance respondsToSelector:@selector(beginEntranceAfterDelay:)]) [entrance beginEntranceAfterDelay:0];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(colorSidewaysQueue) name:SGRFieldColorChangedNotification object:_field];
+    [self setSidewaysQueuePresented:YES];
     [self restartRest];
     UIAccessibilityPostNotification(UIAccessibilityScreenChangedNotification,_queueHeading);
     SGLog(@"redesign player: queue in the landscape window");
     return YES;
 }
 
+- (void)setSidewaysQueuePresented:(BOOL)presented {
+    _queuePresented = presented;
+    UIView *pane = _queuePane;
+    BOOL reduced = SGRReduceMotion();
+    NSTimeInterval duration = reduced ? .15 : .32;
+    void (^move)(void) = ^{
+        [self placeCoverAt:self->_coverHome];
+        [self->_cover setQueueCard:presented duration:reduced ? 0 : duration];
+        [self->_cover layoutIfNeeded];
+    };
+    if (reduced) [UIView performWithoutAnimation:move];
+    [UIView animateWithDuration:duration delay:0
+                       options:UIViewAnimationOptionCurveEaseInOut | UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction
+                    animations:^{
+        if (!reduced) move();
+        pane.alpha = presented ? 1 : 0;
+    } completion:^(BOOL finished) {
+        if (presented || pane != self->_queuePane || self->_queuePresented) return;
+        [pane removeFromSuperview];
+        [self.view insertSubview:self->_cover aboveSubview:self->_field];
+        self->_queuePane = nil;
+        self->_queueList = nil;
+        self->_queueTitle = self->_queueArtist = self->_queueHeading = nil;
+        self->_queueDone = nil;
+        self->_queueClosing = NO;
+        [self restartRest];
+        UIAccessibilityPostNotification(UIAccessibilityScreenChangedNotification,self->_queue);
+    }];
+}
+
 - (void)closeSidewaysQueue {
-    if (!_queuePane) return;
+    if (!_queuePane || _queueClosing) return;
+    _queueClosing = YES;
     [NSNotificationCenter.defaultCenter removeObserver:self name:SGRFieldColorChangedNotification object:_field];
-    [_queuePane removeFromSuperview];
-    _queuePane = nil;
-    _queueList = nil;
-    _queueArtwork = nil;
-    _queueTitle = _queueArtist = _queueHeading = nil;
-    _queueDone = nil;
-    [self restartRest];
-    UIAccessibilityPostNotification(UIAccessibilityScreenChangedNotification,_queue);
+    [self setSidewaysQueuePresented:NO];
     SGLog(@"redesign player: landscape queue closed");
 }
 
@@ -1081,11 +1163,17 @@ static void reveal(UIWindow *window) {
     SGRAnimate(SGRMotionFade, ^{ window.alpha = 1; }, ^(BOOL finished) { coverWith(window); });
 }
 
-// Over an app on its side the screen comes up in front of a picture of it: Spotify's window turns upright for its player at
-// once, which would show through the fade.
+// Fade over the app as it was before presentation, rather than over a partially opened native player.
 static void riseOverApp(UIWindow *window, UIWindowScene *scene) {
-    UIView *picture = [scene.screen snapshotViewAfterScreenUpdates:NO], *screen = window.rootViewController.view;
-    [window insertSubview:picture atIndex:0];
+    UIView *picture = sg_nativeScene == scene ? sg_beforeNative : nil;
+    sg_beforeNative = nil;
+    if (!picture) picture = [scene.screen snapshotViewAfterScreenUpdates:NO];
+    UIView *screen = window.rootViewController.view;
+    if (picture) {
+        picture.frame = window.bounds;
+        picture.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        [window insertSubview:picture atIndex:0];
+    }
     window.alpha = 1;
     screen.alpha = 0;
     SGRAnimate(SGRMotionFade, ^{ screen.alpha = 1; }, ^(BOOL finished) {
@@ -1148,10 +1236,16 @@ static UIWindow *giveKeyBack(UIWindowScene *scene, UIWindow *from) {
 }
 
 static UIWindowScene *appScene(void) {
+    if (sg_nativeOpening && sg_nativeScene) return sg_nativeScene;
+    UIWindowScene *playerScene = SGRPlayerSpotifyView().window.windowScene;
+    if (playerScene) return playerScene;
+    UIWindowScene *foreground = nil;
     for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
-        if ([scene isKindOfClass:UIWindowScene.class]) return (UIWindowScene *)scene;
+        if (![scene isKindOfClass:UIWindowScene.class]) continue;
+        if (scene.activationState == UISceneActivationStateForegroundActive) return (UIWindowScene *)scene;
+        if (scene.activationState == UISceneActivationStateForegroundInactive) foreground = (UIWindowScene *)scene;
     }
-    return nil;
+    return foreground;
 }
 
 void SGRPlayerShowLandscape(BOOL show) {
@@ -1186,6 +1280,7 @@ void SGRPlayerShowLandscape(BOOL show) {
     } else if (!show && sg_window) {
         UIWindow *window = sg_window;
         sg_window = nil;
+        clearNativeHandoff();
         SGRSetCoveringWindow(nil);
         window.userInteractionEnabled = NO;
         // A sheet up over the lines (a line's meanings) goes with them, or it would be left on a hidden window.
@@ -1257,9 +1352,38 @@ static void orientationChanged(void) {
 
 // Something of Spotify's came up in a window under the screen: a device picker, the queue, an alert.
 %hook UIViewController
+// UIKit may consult the presented controller's own answer before the app hears that its player is opening.
+- (UIInterfaceOrientationMask)supportedInterfaceOrientations {
+    if (SGRNativePlayerPresentation((UIViewController *)self) && canKeepSide(sg_nativeScene) &&
+        (sg_nativeOpening || sg_window)) return UIInterfaceOrientationMaskLandscape;
+    return %orig;
+}
+
+- (UIInterfaceOrientation)preferredInterfaceOrientationForPresentation {
+    if (SGRNativePlayerPresentation((UIViewController *)self) && canKeepSide(sg_nativeScene) &&
+        (sg_nativeOpening || sg_window)) return sg_nativeScene.interfaceOrientation;
+    return %orig;
+}
+
 - (void)presentViewController:(UIViewController *)presented animated:(BOOL)animated completion:(void (^)(void))completion {
+    UIWindow *source = ((UIViewController *)self).viewIfLoaded.window;
+    UIWindowScene *scene = source.windowScene;
+    BOOL opens = source && source.windowLevel == UIWindowLevelNormal && !sg_window && !sg_nativeOpening &&
+        !SGPlayerIsOpen() && canKeepSide(scene) && nativePlayerInside(presented);
+    if (opens) {
+        sg_nativePresentation = presented;
+        sg_nativeScene = scene;
+        sg_nativeOpening = YES;
+        sg_beforeNative = [source snapshotViewAfterScreenUpdates:NO];
+        SGLog(@"redesign player: keeping its landscape scene through native presentation");
+        // Failed/aborted presentations have no appearance callback. Never keep a stale orientation claim.
+        __weak UIViewController *asked = presented;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            if (asked && asked == sg_nativePresentation && !SGPlayerIsOpen() && !sg_window) clearNativeHandoff();
+        });
+    }
     %orig;
-    if (!sg_window || SGRSystemMenuHolds(presented)) return;
+    if (opens || !sg_window || SGRSystemMenuHolds(presented)) return;
     // Where it came up, not where it was asked for: the ⋯ menu takes Spotify's sheet into an unseen window of its own.
     UIWindow *window = presented.presentingViewController.viewIfLoaded.window;
     if (window && window != sg_window && window.windowLevel == UIWindowLevelNormal) SGRPlayerShowLandscape(NO);
@@ -1298,7 +1422,21 @@ static void orientationChanged(void) {
         // The phone may have turned while the player was on its way up.
         [center addObserverForName:SGPlayerTransitionEndedNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
             if (closedOntoTurningApp()) sg_shut = NO;
-            dispatch_async(dispatch_get_main_queue(), ^{ followPlayer(); });
+            dispatch_async(dispatch_get_main_queue(), ^{
+                followPlayer();
+                // Once the native operation finishes, only a real sideways window may keep the claim. This also
+                // covers a canceled interaction, a video, or any native sheet that prevented us from opening.
+                if (sg_nativeOpening) {
+                    if (sg_window) sg_nativeOpening = NO;
+                    else {
+                        UIViewController *native = sg_nativePresentation;
+                        UIViewController *root = native.viewIfLoaded.window.rootViewController;
+                        clearNativeHandoff();
+                        [native setNeedsUpdateOfSupportedInterfaceOrientations];
+                        [root setNeedsUpdateOfSupportedInterfaceOrientations];
+                    }
+                }
+            });
         }];
         // From an app on its side it comes up at once, over Spotify's opening of an upright player.
         if (SGRAppTurns()) [center addObserverForName:SGPlayerTransitionNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
