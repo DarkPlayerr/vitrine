@@ -559,11 +559,13 @@ static const NSInteger kPlayed = -1;
             if (firstAttrs && lastAttrs) {
                 CGFloat minY = CGRectGetMidY(firstAttrs.frame);
                 CGFloat maxY = CGRectGetMidY(lastAttrs.frame);
-                if (minY > maxY) { CGFloat swap = minY; minY = maxY; maxY = swap; }
-                targetPosition.y = MIN(MAX(targetPosition.y, minY), maxY);
-            } else if (firstAttrs) {
+                if (isfinite(minY) && isfinite(maxY) && isfinite(targetPosition.y)) {
+                    if (minY > maxY) { CGFloat swap = minY; minY = maxY; maxY = swap; }
+                    targetPosition.y = MIN(MAX(targetPosition.y, minY), maxY);
+                }
+            } else if (firstAttrs && isfinite(CGRectGetMidY(firstAttrs.frame)) && isfinite(targetPosition.y)) {
                 targetPosition.y = MAX(targetPosition.y, CGRectGetMidY(firstAttrs.frame));
-            } else if (lastAttrs) {
+            } else if (lastAttrs && isfinite(CGRectGetMidY(lastAttrs.frame)) && isfinite(targetPosition.y)) {
                 targetPosition.y = MIN(targetPosition.y, CGRectGetMidY(lastAttrs.frame));
             }
             // Keep lifted rows locked horizontally so full-width drag blur never drifts sideways.
@@ -670,6 +672,7 @@ static const NSInteger kPlayed = -1;
     BOOL _asking, _scrolled;
     BOOL _placing;                                            // the list moves by this view's hand
     BOOL _needsShowAfterDrag;                                 // defers snapshot updates until interactive movement ends
+    BOOL _needsSettleAfterDrag;                               // defers inset/offset settle until interactive movement ends
     BOOL _dragHidMask;                                        // dropped _listWrap mask while dragBlur lifted a row
     SGAutoplay _autoplay;                                     // Spotify's setting as it is shown, unavailable for an episode
     BOOL _autoplayWasOff;                                     // since the list opened: its heading stays under the finger
@@ -728,6 +731,10 @@ static const NSInteger kPlayed = -1;
         if (view->_needsShowAfterDrag) {
             view->_needsShowAfterDrag = NO;
             if (view.window) [view show];
+        }
+        if (view->_needsSettleAfterDrag) {
+            view->_needsSettleAfterDrag = NO;
+            [view setNeedsLayout];
         }
     };
     self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;   // its menu's too, on a phone in light mode
@@ -1131,6 +1138,11 @@ static const NSInteger kPlayed = -1;
     [CATransaction commit];
     _empty.font = SGRFont(UIFontTextStyleBody, UIFontWeightRegular, UIContentSizeCategoryAccessibilityExtraLarge);
     _empty.frame = CGRectInset(bounds, _margin, 0);
+    if (_list.hasInteractiveMovement) {
+        _needsSettleAfterDrag = YES;
+        _placing = NO;
+        return;
+    }
     [self settle];
 }
 
@@ -1283,6 +1295,10 @@ static BOOL lacks(SPTPlayerTrack *track) {
 // taller than it had guessed.
 - (void)scrollViewDidScroll:(UIScrollView *)scroll {
     if (_placing) return;
+    if (_list.hasInteractiveMovement) {
+        _needsSettleAfterDrag = YES;
+        return;
+    }
     if (scroll.isTracking || scroll.isDecelerating || fabs(scroll.contentSize.height - _height) < 0.5) { _scrolled = YES; return; }
     _height = scroll.contentSize.height;
     [self setNeedsLayout];
