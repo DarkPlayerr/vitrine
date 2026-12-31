@@ -46,6 +46,7 @@
 #import "SGRLyricLine.h"
 #import "PlayerChorus.h"
 #import "PlayerLandscape.h"
+#import "PlayerQueue.h"
 #import "PlayerSides.h"
 
 // The trailing column, as shares of the screen's width, and the rows on it, as shares of its height. A screen taller
@@ -142,6 +143,11 @@ static id<SPTPlayer> player(void) {
     UIControl *_volume;              // nil when the volume row is switched off
     SGRGlyphButton *_lyricsButton, *_route, *_queue;
     UILabel *_routeName;
+    UIView *_queuePane;
+    UIImageView *_queueArtwork;
+    UILabel *_queueTitle, *_queueArtist, *_queueHeading;
+    SGRGlyphButton *_queueDone;
+    SGRQueueView *_queueList;
     UIView *_stage;                  // the lines' own view: the karaoke view dims every sibling it has
     SGRKaraokeView *_lyrics;         // made the first time they are open, and kept
     BOOL _lines;                     // the lyrics are on the column
@@ -298,6 +304,7 @@ static id<SPTPlayer> player(void) {
     _routeName.isAccessibilityElement = NO;
     [view addSubview:_routeName];
     _queue = [self button:@"list.bullet" size:kFootSize label:@"Queue" in:view tap:^(SGRLandscapeLyricsController *screen) {
+        if ([screen openSidewaysQueue]) return;
         UIControl *queue = spotifyControl(@"QueueButtonNowPlaying", &kQueueKey);
         if (queue) SGRActivate(queue);
         else SGOpenSpotifyURI([NSURL URLWithString:@"spotify:now-playing:queue"]);   // the AI DJ's player has no button of Spotify's
@@ -469,6 +476,7 @@ static id<SPTPlayer> player(void) {
 
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
+    [self layoutSidewaysQueue];
     if (_sides.two) {
         [self layOutSides];
         return;
@@ -552,6 +560,7 @@ static id<SPTPlayer> player(void) {
     NSString *identity = nil;
     UIImage *art = SGRNowPlayingArtwork(NULL, &identity);
     if (art) [_field setArtwork:art identity:identity animated:YES];
+    if (_queueArtwork) _queueArtwork.image = art;
     [self showModes];
 }
 
@@ -566,6 +575,7 @@ static id<SPTPlayer> player(void) {
 
 - (void)playerStateDidChange:(SPTPlayerState *)state {
     if (!state) return;
+    if (_queuePane && !SGRPlayerQueueAvailable()) [self closeSidewaysQueue];
     state = SGPlayerVoiceShown(state);
     BOOL voice = SGPlayerVoice();
     NSString *uri = SGURIString(state.track.URI);
@@ -590,6 +600,8 @@ static id<SPTPlayer> player(void) {
         [self showJump:_next symbol:episode ? @"goforward.15" : @"forward.fill" label:episode ? @"Forward 15 seconds" : @"Next track"];
     }
     _scrubber.userInteractionEnabled = ![uri hasPrefix:@"spotify:ad:"];
+    _queueTitle.text = _title.text;
+    _queueArtist.text = _artist.text;
     [self holdField];
     [self showModes];
     [self readAdd];
@@ -606,6 +618,7 @@ static id<SPTPlayer> player(void) {
 
 // Every report: a seek, repeat, and playback moved to another device, which the change above says nothing of.
 - (void)playerStateDidReport:(SPTPlayerState *)state {
+    if (_queuePane && !SGRPlayerQueueAvailable()) [self closeSidewaysQueue];
     [self showProgress];
     [self showModes];
     [self showRoute];
@@ -800,8 +813,98 @@ static id<SPTPlayer> player(void) {
 
 // VoiceOver's two-finger scrub.
 - (BOOL)accessibilityPerformEscape {
-    [self turnBack];
+    if (_queuePane) [self closeSidewaysQueue];
+    else [self turnBack];
     return YES;
+}
+
+#pragma mark - queue in the landscape window
+
+- (void)layoutSidewaysQueue {
+    if (!_queuePane) return;
+    _queuePane.frame = self.view.bounds;
+    UIEdgeInsets safe = self.view.safeAreaInsets, win = self.view.window.safeAreaInsets;
+    safe = UIEdgeInsetsMake(MAX(safe.top,win.top),MAX(safe.left,win.left),MAX(safe.bottom,win.bottom),MAX(safe.right,win.right));
+    SGRSidewaysQueueFrames frames = SGRSidewaysQueueFramesFor(_queuePane.bounds.size,safe,SGRRightToLeft(self.view));
+    _queueArtwork.frame = frames.artwork;
+    _queueTitle.frame = frames.title;
+    _queueArtist.frame = frames.caption;
+    _queueHeading.frame = frames.heading;
+    _queueDone.frame = frames.done;
+    _queueList.frame = frames.list;
+    if (_queuePane.superview == self.view) [self.view bringSubviewToFront:_queuePane];
+}
+
+- (void)colorSidewaysQueue {
+    if (_queuePane) _queuePane.backgroundColor = _field.solidBlack ? UIColor.blackColor : (_field.fieldColor ?: UIColor.blackColor);
+}
+
+- (BOOL)openSidewaysQueue {
+    if (_queuePane) return YES;
+    // Keep Spotify's own DJ/Jam/unsupported-host route. For ordinary queues, present the already supported
+    // real queue component inside this window; its orientation never changes as a result of presentation.
+    if (!SGRPlayerQueueAvailable()) return NO;
+    [self wake];
+    _queuePane = [UIView new];
+    _queuePane.accessibilityViewIsModal = YES;
+    [self colorSidewaysQueue];
+    _queueArtwork = [UIImageView new];
+    _queueArtwork.image = SGRNowPlayingArtwork(NULL,NULL);
+    _queueArtwork.backgroundColor = [UIColor colorWithWhite:1 alpha:.06];
+    _queueArtwork.contentMode = UIViewContentModeScaleAspectFill;
+    _queueArtwork.clipsToBounds = YES;
+    _queueArtwork.layer.cornerRadius = 10;
+    [_queuePane addSubview:_queueArtwork];
+    _queueTitle = [UILabel new];
+    _queueTitle.font = SGRFont(UIFontTextStyleTitle3,UIFontWeightSemibold,UIContentSizeCategoryExtraExtraLarge);
+    _queueTitle.textColor = UIColor.whiteColor;
+    _queueTitle.text = _title.text;
+    _queueTitle.textAlignment = NSTextAlignmentCenter;
+    _queueTitle.numberOfLines = 2;
+    _queueTitle.lineBreakMode = NSLineBreakByTruncatingTail;
+    _queueTitle.adjustsFontSizeToFitWidth = YES;
+    _queueTitle.minimumScaleFactor = .75;
+    [_queuePane addSubview:_queueTitle];
+    _queueArtist = [UILabel new];
+    _queueArtist.font = SGRFont(UIFontTextStyleSubheadline,UIFontWeightRegular,UIContentSizeCategoryExtraExtraLarge);
+    _queueArtist.textColor = SGRSecondary();
+    _queueArtist.text = _artist.text;
+    _queueArtist.textAlignment = NSTextAlignmentCenter;
+    [_queuePane addSubview:_queueArtist];
+    _queueHeading = [UILabel new];
+    _queueHeading.text = SGL(@"Queue");
+    _queueHeading.font = SGRFont(UIFontTextStyleTitle2,UIFontWeightBold,UIContentSizeCategoryExtraExtraLarge);
+    _queueHeading.textColor = UIColor.whiteColor;
+    _queueHeading.accessibilityTraits = UIAccessibilityTraitHeader;
+    [_queuePane addSubview:_queueHeading];
+    _queueDone = [self button:@"xmark" size:20 label:@"Done" in:_queuePane tap:^(SGRLandscapeLyricsController *screen) { [screen closeSidewaysQueue]; }];
+    _queueList = [SGRQueueView new];
+    _queueList.sidewaysPresentation = YES;
+    _queueList.margin = 4;
+    [_queuePane addSubview:_queueList];
+    // Lay out before subscribing to the queue so that its initial row measurements have the actual viewport.
+    [self layoutSidewaysQueue];
+    [self.view addSubview:_queuePane];
+    [self layoutSidewaysQueue];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(colorSidewaysQueue) name:SGRFieldColorChangedNotification object:_field];
+    [self restartRest];
+    UIAccessibilityPostNotification(UIAccessibilityScreenChangedNotification,_queueHeading);
+    SGLog(@"redesign player: queue in the landscape window");
+    return YES;
+}
+
+- (void)closeSidewaysQueue {
+    if (!_queuePane) return;
+    [NSNotificationCenter.defaultCenter removeObserver:self name:SGRFieldColorChangedNotification object:_field];
+    [_queuePane removeFromSuperview];
+    _queuePane = nil;
+    _queueList = nil;
+    _queueArtwork = nil;
+    _queueTitle = _queueArtist = _queueHeading = nil;
+    _queueDone = nil;
+    [self restartRest];
+    UIAccessibilityPostNotification(UIAccessibilityScreenChangedNotification,_queue);
+    SGLog(@"redesign player: landscape queue closed");
 }
 
 #pragma mark - the lyrics
@@ -900,7 +1003,7 @@ static id<SPTPlayer> player(void) {
 - (void)restartRest {
     [_rest invalidate];
     _rest = nil;
-    if (![self linesOverControls] || _alone || _touching || SGRLyricsHideMode() == SGRLyricsHideOff || SGPlayerState().isPaused || SGKeepsControlsUp()
+    if (_queuePane || ![self linesOverControls] || _alone || _touching || SGRLyricsHideMode() == SGRLyricsHideOff || SGPlayerState().isPaused || SGKeepsControlsUp()
         || UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return;
     __weak SGRLandscapeLyricsController *weakSelf = self;
     _rest = [NSTimer scheduledTimerWithTimeInterval:kLandscapeRest repeats:NO block:^(NSTimer *timer) {
@@ -933,6 +1036,7 @@ static id<SPTPlayer> player(void) {
 
 // A touch on Sing's mic is the mic's, and one on a line that seeks is the line's: neither brings the buttons back.
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)recognizer shouldReceiveTouch:(UITouch *)touch {
+    if (_queuePane && [touch.view isDescendantOfView:_queuePane]) return NO;
     // Over the lines alone a touch on the title only brings the buttons back.
     if (recognizer.view == _head) return !_alone;
     // The swipe down: on the lines a finger scrolls.

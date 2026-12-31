@@ -67,6 +67,19 @@ BOOL SGRRightToLeft(UIView*v){return v.effectiveUserInterfaceLayoutDirection==UI
             }
         }
     }
+    for (NSArray<NSNumber*> *dims in @[@[@667,@375],@[@736,@414],@[@874,@402],@[@932,@430],@[@1024,@768]]) {
+        CGSize size=CGSizeMake(dims[0].doubleValue,dims[1].doubleValue);
+        for (NSArray<NSNumber*> *edges in @[@[@0,@0],@[@59,@0],@[@0,@59],@[@62,@28],@[@28,@62]]) {
+            UIEdgeInsets safe=UIEdgeInsetsMake(0,edges[0].doubleValue,21,edges[1].doubleValue);
+            for (NSNumber *dir in @[@NO,@YES]) {
+                SGRSidewaysQueueFrames q=SGRSidewaysQueueFramesFor(size,safe,dir.boolValue);
+                CGRect allowed=UIEdgeInsetsInsetRect((CGRect){CGPointZero,size},safe);
+                BOOL ok=CGRectContainsRect(allowed,q.artwork)&&CGRectContainsRect(allowed,q.title)&&CGRectContainsRect(allowed,q.caption)&&CGRectContainsRect(allowed,q.heading)&&CGRectContainsRect(allowed,q.done)&&CGRectContainsRect(allowed,q.list);
+                ok=ok&&!CGRectIntersectsRect(q.artwork,q.list)&&!CGRectIntersectsRect(q.caption,q.list)&&!CGRectIntersectsRect(q.heading,q.done)&&!CGRectIntersectsRect(q.done,q.list)&&q.done.size.height>=44&&q.done.size.width>=44&&q.list.size.width>=260&&q.list.size.height>=200&&fabs(q.artwork.size.width-q.artwork.size.height)<.5;
+                total++;pass+=ok;[lines addObject:[NSString stringWithFormat:@"%@ queue %.0f×%.0f safe %.0f/%.0f %@",ok?@"PASS":@"FAIL",size.width,size.height,safe.left,safe.right,dir.boolValue?@"RTL":@"LTR"]];
+            }
+        }
+    }
     // The previous symmetric margin with a 110 pt trailing inset was 76 pt; the old text crossed into the safe region.
     UIEdgeInsets asym=UIEdgeInsetsMake(0,0,0,110);
     CGFloat oldEdge=(667-MIN(672,667-asym.left-asym.right))/2+16;

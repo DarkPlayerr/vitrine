@@ -175,3 +175,26 @@ void SGRForgetSideways(UIView *header, void (^forget)(void)) {
     // An album's header has its height back only late in the turn.
     [header.window.rootViewController.transitionCoordinator animateAlongsideTransition:nil completion:^(id<UIViewControllerTransitionCoordinatorContext> context) { again(); }];
 }
+
+
+SGRSidewaysQueueFrames SGRSidewaysQueueFramesFor(CGSize size, UIEdgeInsets safe, BOOL rtl) {
+    CGFloat l = safe.left + 16, r = size.width - safe.right - 16;
+    CGFloat t = safe.top + 6, b = size.height - safe.bottom - 8;
+    CGFloat width = MAX(0, r-l), height = MAX(0, b-t);
+    CGFloat pictureColumn = floor(width * .36), gap = 20;
+    CGFloat picture = MAX(0, MIN(pictureColumn-8, height-86));
+    CGFloat columnX = rtl ? r-pictureColumn : l;
+    CGFloat listX = rtl ? l : l+pictureColumn+gap;
+    CGFloat listW = MAX(0, width-pictureColumn-gap);
+    CGFloat artworkY = MAX(t, t+floor((height-picture-68)/2));
+    CGFloat doneX = rtl ? listX : listX+MAX(0,listW-54);
+    CGFloat headingX = rtl ? listX+54 : listX+18;
+    return (SGRSidewaysQueueFrames){
+        .artwork = CGRectMake(columnX+floor((pictureColumn-picture)/2),artworkY,picture,picture),
+        .title = CGRectMake(columnX,artworkY+picture+10,pictureColumn,42),
+        .caption = CGRectMake(columnX,artworkY+picture+52,pictureColumn,20),
+        .heading = CGRectMake(headingX,t,MAX(0,listW-72),44),
+        .done = CGRectMake(doneX,t,54,44),
+        .list = CGRectMake(listX,t+44,listW,MAX(0,height-44))
+    };
+}

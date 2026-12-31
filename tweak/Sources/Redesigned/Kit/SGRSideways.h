@@ -61,3 +61,8 @@ void SGRForgetSideways(UIView *header, void (^forget)(void));
 // UIKit puts the navigation bar's back button sideways.
 CGFloat SGRSidewaysCornerSide(UIView *page);
 extern const CGFloat SGRSidewaysCornerTop;
+
+
+// The queue's two panes inside the landscape player's own window, avoiding the physical safe areas.
+typedef struct { CGRect artwork, title, caption, heading, done, list; } SGRSidewaysQueueFrames;
+SGRSidewaysQueueFrames SGRSidewaysQueueFramesFor(CGSize size, UIEdgeInsets safe, BOOL rtl);
