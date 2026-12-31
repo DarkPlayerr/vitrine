@@ -369,13 +369,18 @@ static NSString *stepName(NSInteger view, NSInteger step) {
     UIView *_slice;
     CAGradientLayer *_wallpaper;
     UILabel *_date, *_clock;
-    UIView *_card;
+    UIView *_card, *_island;
+    UISegmentedControl *_scene;
     NSTimer *_timer;
     NSInteger _view, _step;
 }
 
 - (instancetype)initWithFrame:(CGRect)frame {
     if (!(self = [super initWithFrame:frame])) return nil;
+    _scene = [[UISegmentedControl alloc] initWithItems:@[SGL(@"Lock screen"), SGL(@"Dynamic Island")]];
+    _scene.selectedSegmentIndex = 0; _scene.accessibilityIdentifier = @"live-preview-scene";
+    [_scene addTarget:self action:@selector(changeScene) forControlEvents:UIControlEventValueChanged];
+    [self addSubview:_scene];
     _slice = [UIView new];
     _slice.layer.cornerRadius = kCorner;
     _slice.layer.cornerCurve = kCACornerCurveContinuous;
@@ -398,9 +403,9 @@ static NSString *stepName(NSInteger view, NSInteger step) {
     [_slice addSubview:_clock];
 
     _view = -1;
-    [self addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(advance)]];
-    self.isAccessibilityElement = YES;
-    self.accessibilityLabel = SGL(@"Preview of the Live Activity on the lock screen");
+    [_slice addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(advance)]];
+    _slice.isAccessibilityElement = YES;
+    _slice.accessibilityLabel = SGL(@"Preview of the Live Activity on the lock screen");
     [self reload];
     return self;
 }
@@ -410,13 +415,14 @@ static NSString *stepName(NSInteger view, NSInteger step) {
 }
 
 - (CGSize)sizeThatFits:(CGSize)size {
-    return CGSizeMake(size.width, kTop + [self sliceHeight] + kBottom);
+    return CGSizeMake(size.width, kTop + 40 + [self sliceHeight] + kBottom);
 }
 
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGFloat inset = self.layoutMargins.left, width = self.bounds.size.width - inset - self.layoutMargins.right;
-    _slice.frame = CGRectMake(inset, kTop, width, [self sliceHeight]);
+    _scene.frame = CGRectMake(inset, kTop, width, 32);
+    _slice.frame = CGRectMake(inset, kTop + 40, width, [self sliceHeight]);
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
     _wallpaper.frame = _slice.bounds;
@@ -424,6 +430,8 @@ static NSString *stepName(NSInteger view, NSInteger step) {
     _date.frame = CGRectMake(0, kDateTop, width, ceil(_date.font.lineHeight));
     _clock.frame = CGRectMake(0, CGRectGetMaxY(_date.frame), width, ceil(_clock.font.lineHeight));
     [self placeCard:_card];
+    CGFloat iw = MAX(0, width - 24);
+    _island.frame = CGRectMake(12, 12, iw, MAX(0, _slice.bounds.size.height - 24));
 }
 
 - (void)placeCard:(UIView *)card {
@@ -458,7 +466,26 @@ static NSString *stepName(NSInteger view, NSInteger step) {
     [self show];
 }
 
+- (void)showSetting:(NSString *)key {
+    NSInteger view = SGInt(SGKeyLiveActivityView, SGLiveActivityLyrics);
+    if (view < SGLiveActivityLyrics || view > SGLiveActivityPanel) view = SGLiveActivityLyrics;
+    if (view != _view) { _view = view; _step = 0; }
+    if (_view == SGLiveActivityLyrics) {
+        if ([key isEqualToString:SGKeyLiveActivityWithoutLyrics]) _step = kLineCount;
+        else if ([key isEqualToString:SGKeyLiveActivityTranslation] || [key isEqualToString:SGKeyLiveActivityTextSize] ||
+                 [key isEqualToString:SGKeyLiveActivityAlignment]) _step = 0;
+    }
+    [self show];
+    if (_timer) _timer.fireDate = [NSDate dateWithTimeIntervalSinceNow:kStep];
+}
+- (void)changeScene { [self show]; }
 - (UIView *)partFor:(NSString *)key {
+    if (_scene.selectedSegmentIndex == 1) {
+        if ([key isEqualToString:SGKeyLiveActivityArtwork]) return [_island viewWithTag:PartCover];
+        if ([key isEqualToString:SGKeyLiveActivityColors]) return _island;
+        if ([key isEqualToString:SGKeyLiveActivityTranslation]) return [_island viewWithTag:PartTranslation];
+        return [_island viewWithTag:PartWords];
+    }
     BOOL words = _view == SGLiveActivityLyrics;
     if ([key isEqualToString:SGKeyLiveActivityColors]) return _card;
     if ([key isEqualToString:SGKeyLiveActivityArtwork]) return [_card viewWithTag:PartCover];
@@ -469,6 +496,7 @@ static NSString *stepName(NSInteger view, NSInteger step) {
 }
 
 - (void)advance {
+    if (_scene.selectedSegmentIndex == 1) return;
     _step = (_step + 1) % stepsIn(_view);
     [self show];
 }
@@ -485,14 +513,63 @@ static NSString *stepName(NSInteger view, NSInteger step) {
                             stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
     _clock.text = [formatter stringFromDate:now];
 
+    BOOL island = _scene.selectedSegmentIndex == 1;
+    _date.hidden = _clock.hidden = island;
+    [_island removeFromSuperview]; _island = nil;
+    if (island) {
+        [_card removeFromSuperview]; _card = nil;
+        Look look = [self look];
+        UIColor *accent = accentOf(look);
+        UIView *badge = look.artwork ? cover(22) : symbol(@"music.note", 18, UIFontWeightMedium, accent);
+        if (look.artwork) badge.tag = PartCover;
+        UIImageView *ring = symbol(@"circle.lefthalf.filled", 18, UIFontWeightMedium, accent);
+        UIStackView *small = stack(@[badge, ring], UILayoutConstraintAxisHorizontal, 60);
+        small.alignment = UIStackViewAlignmentCenter;
+        UIView *compact = [UIView new]; pin(compact, 48);
+        UIView *pill = filled(small, UIColor.blackColor, 24, 48, 12);
+        pill.translatesAutoresizingMaskIntoConstraints = NO; [compact addSubview:pill];
+        [NSLayoutConstraint activateConstraints:@[
+            [pill.centerXAnchor constraintEqualToAnchor:compact.centerXAnchor],
+            [pill.topAnchor constraintEqualToAnchor:compact.topAnchor],
+            [pill.widthAnchor constraintLessThanOrEqualToAnchor:compact.widthAnchor],
+            [pill.widthAnchor constraintEqualToConstant:162]
+        ]];
+        UIStackView *top = stack(@[symbol(@"music.note", 20, UIFontWeightMedium, accent),
+                                    symbol(@"waveform", 20, UIFontWeightMedium, accent)], UILayoutConstraintAxisHorizontal, 0);
+        top.distribution = UIStackViewDistributionEqualSpacing;
+        UIView *expanded = look.view == SGLiveActivityLyrics ? lyricsView(look, _step) :
+                           look.view == SGLiveActivityQueue ? queueView() :
+                           label([NSString stringWithFormat:@"%@ · %@", kTitle, kArtist], font(14, UIFontWeightSemibold), UIColor.whiteColor, 1, NSTextAlignmentNatural);
+        expanded.tag = PartWords;
+        UIStackView *expandedContent = stack(@[top, expanded], UILayoutConstraintAxisVertical, 8);
+        expandedContent.layoutMarginsRelativeArrangement = YES;
+        expandedContent.layoutMargins = UIEdgeInsetsMake(12, 16, 12, 16);
+        expandedContent.backgroundColor = UIColor.blackColor;
+        expandedContent.layer.cornerRadius = 28;
+        _island = stack(@[label(SGL(@"Compact"), font(12, UIFontWeightMedium), dim(.8), 1, NSTextAlignmentCenter), compact,
+                          label(SGL(@"Expanded"), font(12, UIFontWeightMedium), dim(.8), 1, NSTextAlignmentCenter), expandedContent],
+                         UILayoutConstraintAxisVertical, 8);
+        [(UIStackView *)_island setAlignment:UIStackViewAlignmentFill];
+        [(UIStackView *)_island setDistribution:UIStackViewDistributionFill];
+        // An empty spacer absorbs remaining height without distorting the compact or expanded representation.
+        [(UIStackView *)_island addArrangedSubview:[UIView new]];
+        [_slice addSubview:_island];
+        _slice.accessibilityLabel = SGL(@"Dynamic Island"); _slice.accessibilityTraits = UIAccessibilityTraitImage;
+        _slice.accessibilityValue = SGL(SGEnabled(SGKeyLiveActivityArtwork) ? @"Artwork" : @"Off");
+        _slice.accessibilityHint = nil; _slice.accessibilityCustomActions = nil; self.accessibilityValue = _slice.accessibilityValue;
+        [self setNeedsLayout]; return;
+    }
+    _slice.accessibilityLabel = SGL(@"Preview of the Live Activity on the lock screen");
     UIView *old = _card;
     _card = card([self look], _step);
     [self placeCard:_card];
     NSInteger steps = stepsIn(_view);
     self.accessibilityValue = stepName(_view, _step);
-    self.accessibilityTraits = steps > 1 ? UIAccessibilityTraitButton : UIAccessibilityTraitNone;
-    self.accessibilityHint = steps > 1 ? SGL(@"Shows the next step") : nil;
-    if (!old || !self.window) {
+    _slice.accessibilityValue = self.accessibilityValue;
+    _slice.accessibilityTraits = steps > 1 ? UIAccessibilityTraitButton : UIAccessibilityTraitNone;
+    _slice.accessibilityHint = steps > 1 ? SGL(@"Shows the next step") : nil;
+    _slice.accessibilityCustomActions = steps > 1 ? @[[[UIAccessibilityCustomAction alloc] initWithName:SGL(@"Shows the next step") target:self selector:@selector(accessibilityActivate)]] : nil;
+    if (!old || !self.window || UIAccessibilityIsReduceMotionEnabled()) {
         [old removeFromSuperview];
         [_slice addSubview:_card];
         return;
@@ -506,7 +583,7 @@ static NSString *stepName(NSInteger view, NSInteger step) {
 }
 
 - (BOOL)accessibilityActivate {
-    if (stepsIn(_view) < 2) return NO;
+    if (_scene.selectedSegmentIndex == 1 || stepsIn(_view) < 2) return NO;
     [self advance];
     UIAccessibilityPostNotification(UIAccessibilityLayoutChangedNotification, nil);
     return YES;
@@ -542,7 +619,7 @@ static NSString *stepName(NSInteger view, NSInteger step) {
 
 - (void)tick {
     if (!self.window || UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return;
-    if (UIAccessibilityIsReduceMotionEnabled() || stepsIn(_view) < 2) return;
+    if (_scene.selectedSegmentIndex == 1 || UIAccessibilityIsReduceMotionEnabled() || stepsIn(_view) < 2) return;
     [self advance];
 }
 
