@@ -42,6 +42,7 @@
 #import "Shared/Sing/Sing.h"
 #import "Shared/VitrineDJ/VitrineDJ.h"
 #import "Redesigned/ContextMenu/ContextMenu.h"
+#import "Redesigned/NowPlayingBar/NowPlayingBar.h"
 #import "Player.h"
 #import "SGRLyricLine.h"
 #import "PlayerChorus.h"
@@ -78,6 +79,13 @@ static __weak UIViewController *sg_nativePresentation;
 static __weak UIWindowScene *sg_nativeScene;
 static UIView *sg_beforeNative;
 static BOOL sg_nativeOpening;
+static CGRect sg_nativeCard;
+static CGFloat sg_nativeCardRadius;
+static CGSize sg_nativeSize;
+static UIInterfaceOrientation sg_nativeSide;
+static __weak UIView *sg_nativePageSnapshot;
+static UIView *sg_nativeMiniSnapshot;
+static BOOL sg_nativeCollapseRequested;
 
 static BOOL canKeepSide(UIWindowScene *scene) {
     return SGRAppTurns() && scene && UIInterfaceOrientationIsLandscape(scene.interfaceOrientation)
@@ -113,6 +121,12 @@ static void clearNativeHandoff(void) {
     sg_nativePresentation = nil;
     sg_nativeScene = nil;
     sg_beforeNative = nil;
+    sg_nativeCard = CGRectNull;
+    sg_nativeSize = CGSizeZero;
+    sg_nativeSide = UIInterfaceOrientationUnknown;
+    sg_nativePageSnapshot = nil;
+    sg_nativeMiniSnapshot = nil;
+    sg_nativeCollapseRequested = NO;
 }
 
 // Opaque once shown: the player under it holds its lines, field and visualizer still until it goes.
@@ -858,7 +872,10 @@ static id<SPTPlayer> player(void) {
 // has (followPlayer).
 - (void)draggedDown:(UIPanGestureRecognizer *)pan {
     if (pan.state != UIGestureRecognizerStateEnded || [pan velocityInView:self.view].y < 0) return;
-    if ([pan translationInView:self.view].y > kCloseDrag) [closeControl() sendActionsForControlEvents:UIControlEventTouchUpInside];
+    if ([pan translationInView:self.view].y > kCloseDrag) {
+        sg_nativeCollapseRequested = YES;
+        [closeControl() sendActionsForControlEvents:UIControlEventTouchUpInside];
+    }
 }
 
 // VoiceOver's two-finger scrub.
@@ -1163,10 +1180,90 @@ static void reveal(UIWindow *window) {
     SGRAnimate(SGRMotionFade, ^{ window.alpha = 1; }, ^(BOOL finished) { coverWith(window); });
 }
 
-// Fade over the app as it was before presentation, rather than over a partially opened native player.
+// A panel emerges from the exact rounded mini-player card, with its own continuous
+// extent (rather than a second full-screen crossfade inside Spotify's transition).
+// The same cubic path works in either orientation, regardless of tab bar state.
+static const NSTimeInterval kLandscapePlayerExpansion = .44;
+
+static CGPathRef playerPanelPath(CGRect rect, CGFloat radius) {
+    // Keep an identical command sequence even at radius zero so Core Animation
+    // interpolates each corner continuously, rather than switching to a sharp rect.
+    CGFloat x = CGRectGetMinX(rect), y = CGRectGetMinY(rect), r = CGRectGetMaxX(rect), b = CGRectGetMaxY(rect);
+    CGFloat a = MIN(radius, MIN(CGRectGetWidth(rect), CGRectGetHeight(rect)) / 2);
+    CGFloat k = a * .55228475;
+    CGMutablePathRef path = CGPathCreateMutable();
+    CGPathMoveToPoint(path, NULL, x + a, y);
+    CGPathAddLineToPoint(path, NULL, r - a, y);
+    CGPathAddCurveToPoint(path, NULL, r - a + k, y, r, y + a - k, r, y + a);
+    CGPathAddLineToPoint(path, NULL, r, b - a);
+    CGPathAddCurveToPoint(path, NULL, r, b - a + k, r - a + k, b, r - a, b);
+    CGPathAddLineToPoint(path, NULL, x + a, b);
+    CGPathAddCurveToPoint(path, NULL, x + a - k, b, x, b - a + k, x, b - a);
+    CGPathAddLineToPoint(path, NULL, x, y + a);
+    CGPathAddCurveToPoint(path, NULL, x, y + a - k, x + a - k, y, x + a, y);
+    CGPathCloseSubpath(path);
+    return path;
+}
+
+static BOOL usableNativeCard(UIView *screen) {
+    return !CGRectIsNull(sg_nativeCard) && !CGRectIsEmpty(sg_nativeCard) &&
+        CGRectContainsRect(screen.bounds, sg_nativeCard) && CGSizeEqualToSize(sg_nativeSize, screen.bounds.size) &&
+        screen.window.windowScene.interfaceOrientation == sg_nativeSide;
+}
+
+static CAShapeLayer *panelMask(UIView *screen, CGRect at, CGFloat radius) {
+    CAShapeLayer *mask = [CAShapeLayer layer];
+    mask.frame = screen.bounds;
+    CGPathRef path = playerPanelPath(at, radius);
+    mask.path = path;
+    CGPathRelease(path);
+    screen.layer.mask = mask;
+    return mask;
+}
+
+// Explicit Core Animation geometry is not inherited from the native player's
+// presentation coordinator, which can run its appearance callback without animation.
+static void resizePanel(CAShapeLayer *mask, CGRect to, CGFloat radius, void (^done)(void)) {
+    CGPathRef last = playerPanelPath(to, radius);
+    CABasicAnimation *resize = [CABasicAnimation animationWithKeyPath:@"path"];
+    resize.fromValue = (__bridge id)(((CAShapeLayer *)mask.presentationLayer).path ?: mask.path);
+    resize.toValue = (__bridge id)last;
+    resize.duration = kLandscapePlayerExpansion;
+    resize.timingFunction = [CAMediaTimingFunction functionWithControlPoints:.25 :.82 :.25 :1];
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    [CATransaction setCompletionBlock:done];
+    mask.path = last;
+    [mask addAnimation:resize forKey:@"landscapePlayerExpansion"];
+    [CATransaction commit];
+    CGPathRelease(last);
+}
+
+// Move the contents a little with the edge of the opening panel. The view's
+// layout stays at its full-size target, even while the mask is changing.
+static void movePanelContents(UIView *screen, CGRect card, BOOL opening) {
+    CGFloat dy = MIN(112, MAX(0, CGRectGetMidY(card) - CGRectGetMidY(screen.bounds)));
+    CATransform3D shifted = CATransform3DMakeTranslation(0, dy, 0);
+    CATransform3D at = opening ? shifted : CATransform3DIdentity;
+    CATransform3D to = opening ? CATransform3DIdentity : shifted;
+    CABasicAnimation *slide = [CABasicAnimation animationWithKeyPath:@"sublayerTransform"];
+    slide.fromValue = [NSValue valueWithCATransform3D:at];
+    slide.toValue = [NSValue valueWithCATransform3D:to];
+    slide.duration = kLandscapePlayerExpansion;
+    slide.timingFunction = [CAMediaTimingFunction functionWithControlPoints:.25 :.82 :.25 :1];
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    screen.layer.sublayerTransform = to;
+    [screen.layer addAnimation:slide forKey:@"landscapePlayerContent"];
+    [CATransaction commit];
+}
+
+// The portrait presentation continues under the opaque snapshot, with the
+// landscape player taking over only after its own opening animation.
 static void riseOverApp(UIWindow *window, UIWindowScene *scene) {
     UIView *picture = sg_nativeScene == scene ? sg_beforeNative : nil;
     sg_beforeNative = nil;
+    BOOL fromCard = picture && !SGRReduceMotion();
     if (!picture) picture = [scene.screen snapshotViewAfterScreenUpdates:NO];
     UIView *screen = window.rootViewController.view;
     if (picture) {
@@ -1174,11 +1271,45 @@ static void riseOverApp(UIWindow *window, UIWindowScene *scene) {
         picture.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         [window insertSubview:picture atIndex:0];
     }
+    [screen layoutIfNeeded];
+    fromCard = fromCard && usableNativeCard(screen);
+    if (!fromCard) {
+        window.alpha = 1;
+        screen.alpha = 0;
+        SGRAnimate(SGRMotionFade, ^{ screen.alpha = 1; }, ^(BOOL finished) {
+            [picture removeFromSuperview];
+            coverWith(window);
+        });
+        return;
+    }
+    // Keep this frozen page behind the panel, including for the inverse gesture.
+    // The full-size player stays laid out normally; only its visible boundary grows.
+    sg_nativePageSnapshot = picture;
+    CAShapeLayer *mask = panelMask(screen, sg_nativeCard, sg_nativeCardRadius);
+    screen.alpha = 1;
+    UIView *mini = sg_nativeMiniSnapshot;
+    if (mini) {
+        mini.frame = sg_nativeCard;
+        mini.userInteractionEnabled = NO;
+        mini.alpha = 1;
+        [window addSubview:mini];
+    }
+    window.userInteractionEnabled = NO;
     window.alpha = 1;
-    screen.alpha = 0;
-    SGRAnimate(SGRMotionFade, ^{ screen.alpha = 1; }, ^(BOOL finished) {
-        [picture removeFromSuperview];
-        coverWith(window);
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (window != sg_window || screen.layer.mask != mask) return;
+        SGLog(@"redesign player: expanding from now playing card");
+        [UIView animateWithDuration:kLandscapePlayerExpansion * .65 delay:0
+                            options:UIViewAnimationOptionCurveEaseOut animations:^{ mini.alpha = 0; } completion:nil];
+        movePanelContents(screen, sg_nativeCard, YES);
+        resizePanel(mask, screen.bounds, 0, ^{
+            [mini removeFromSuperview];
+            if (screen.layer.mask == mask) screen.layer.mask = nil;
+            if (window != sg_window) return;
+            picture.hidden = YES;
+            window.userInteractionEnabled = YES;
+            coverWith(window);
+        });
     });
 }
 
@@ -1279,6 +1410,13 @@ void SGRPlayerShowLandscape(BOOL show) {
         SGLog(@"redesign player: turned sideways");
     } else if (!show && sg_window) {
         UIWindow *window = sg_window;
+        UIView *screen = window.rootViewController.view;
+        UIView *picture = sg_nativePageSnapshot;
+        BOOL intoCard = sg_nativeCollapseRequested && closedOntoTurningApp() && !SGRReduceMotion() &&
+            picture && usableNativeCard(screen) && !screen.layer.mask;
+        CGRect card = sg_nativeCard;
+        UIView *mini = sg_nativeMiniSnapshot;
+        CGFloat radius = sg_nativeCardRadius;
         sg_window = nil;
         clearNativeHandoff();
         SGRSetCoveringWindow(nil);
@@ -1294,7 +1432,7 @@ void SGRPlayerShowLandscape(BOOL show) {
         }
         // Faded out as the scene turns back; the player is key again once it is gone, unless the screen
         // came back meanwhile.
-        SGRAnimate(SGRMotionFade, ^{ window.alpha = 0; }, ^(BOOL finished) {
+        void (^finished)(void) = ^{
             window.hidden = YES;
             // The screen goes with the window, and its lines' display link with it.
             window.rootViewController = nil;
@@ -1304,7 +1442,23 @@ void SGRPlayerShowLandscape(BOOL show) {
             if (closedOntoTurningApp()) dispatch_async(dispatch_get_main_queue(), ^{ SGRAppPlaceUnderPlayer(); });
             // The phone may have been laid on its side again meanwhile, when this window still counted as over the player.
             followPlayer();
-        });
+        };
+        if (intoCard) {
+            picture.hidden = NO;
+            CAShapeLayer *mask = panelMask(screen, screen.bounds, 0);
+            if (mini) {
+                mini.frame = card;
+                mini.alpha = 0;
+                [window addSubview:mini];
+                [UIView animateWithDuration:kLandscapePlayerExpansion * .6 delay:kLandscapePlayerExpansion * .4
+                                    options:UIViewAnimationOptionCurveEaseIn animations:^{ mini.alpha = 1; } completion:nil];
+            }
+            SGLog(@"redesign player: collapsing into now playing card");
+            movePanelContents(screen, card, NO);
+            resizePanel(mask, card, radius, finished);
+        } else {
+            SGRAnimate(SGRMotionFade, ^{ window.alpha = 0; }, ^(BOOL completed) { finished(); });
+        }
         SGLog(@"redesign player: turned back");
     }
 }
@@ -1375,6 +1529,12 @@ static void orientationChanged(void) {
         sg_nativeScene = scene;
         sg_nativeOpening = YES;
         sg_beforeNative = [source snapshotViewAfterScreenUpdates:NO];
+        sg_nativeSize = source.bounds.size;
+        sg_nativeSide = scene.interfaceOrientation;
+        sg_nativeCard = SGRNowPlayingCardFrameIn(source, &sg_nativeCardRadius);
+        if (!CGRectIsNull(sg_nativeCard) && CGRectContainsRect(source.bounds, sg_nativeCard)) {
+            sg_nativeMiniSnapshot = [source resizableSnapshotViewFromRect:sg_nativeCard afterScreenUpdates:NO withCapInsets:UIEdgeInsetsZero];
+        }
         SGLog(@"redesign player: keeping its landscape scene through native presentation");
         // Failed/aborted presentations have no appearance callback. Never keep a stale orientation claim.
         __weak UIViewController *asked = presented;
