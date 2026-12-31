@@ -1,4 +1,5 @@
 #import "SGPlayerControlsPreview.h"
+#import "../PreviewArtwork/SGPreviewArtwork.h"
 #import "Settings/SGModPage.h"
 #import "Settings/SGPageStyle.h"
 #import "Core/SGCore.h"
@@ -18,7 +19,8 @@ static SGPreviewPart changedPart(SGPlayerPreviewState a, SGPlayerPreviewState b)
     return SGPreviewNone;
 }
 
-static NSString *const kDemoPlayerTitle=@"Night Drive", *const kDemoPlayerArtist=@"Mira Vale";
+static NSString *const kDemoPlayerTitle=@"King of the Jungle", *const kDemoPlayerArtist=@"Shanguy";
+static NSString *const kDemoPlayerArtwork=@"https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/61/c2/6c/61c26c47-cc11-5c06-6507-a1caaff88161/cover.jpg/600x600bb.jpg";
 static UIImageView *glyph(NSString *symbol) {
     UIImageView *image = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:symbol]];
     image.contentMode = UIViewContentModeScaleAspectFit;
@@ -41,9 +43,9 @@ static UILabel *text(NSString *title, UIColor *color) {
     BOOL _read;
     SGPreviewPart _focus;
     CAGradientLayer *_backdrop;
-    UIView *_artwork, *_queueSample, *_record, *_progress, *_progressFill, *_markers[2], *_volumeTrack, *_volumeFill, *_outline;
-    UILabel *_heading, *_artworkLabel, *_lyrics, *_quality, *_deviceName;
-    UIImageView *_shuffle, *_previous, *_play, *_next, *_repeat, *_add, *_queue, *_share, *_device, *_speaker;
+    UIView *_artwork, *_queueSample, *_progress, *_progressFill, *_markers[2], *_volumeTrack, *_volumeFill, *_outline;
+    UILabel *_source, *_heading, *_artworkLabel, *_lyrics, *_quality, *_deviceName;
+    UIImageView *_coverImage, *_down, *_more, *_shuffle, *_previous, *_play, *_next, *_repeat, *_add, *_queue, *_share, *_device, *_speaker;
     UIStackView *_buttons, *_footer;
 }
 
@@ -71,9 +73,13 @@ static UILabel *text(NSString *title, UIColor *color) {
     _artwork.layer.cornerRadius = 7;
     _artwork.clipsToBounds = YES;
     _artwork.accessibilityIdentifier = @"preview-artwork";
-    _record = [UIView new];
-    _record.backgroundColor = SGColorRGB(0xEFA7CC);
-    [_artwork addSubview:_record];
+    _coverImage = [UIImageView new];
+    _coverImage.contentMode = UIViewContentModeScaleAspectFill;
+    _coverImage.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    _coverImage.image = SGPreviewCachedArtwork(kDemoPlayerArtwork);
+    [_artwork addSubview:_coverImage];
+    __weak UIImageView *weakCover = _coverImage;
+    SGPreviewLoadArtwork(kDemoPlayerArtwork, ^(UIImage *image){ weakCover.image = image; });
     [self addSubview:_artwork];
     _queueSample = [UIView new];
     _queueSample.backgroundColor = [UIColor colorWithWhite:1 alpha:0.11];
@@ -88,6 +94,10 @@ static UILabel *text(NSString *title, UIColor *color) {
     [self addSubview:_queueSample];
 
     UIColor *dim = [UIColor colorWithWhite:1 alpha:0.68];
+    _source = text(@"Liked Songs", UIColor.whiteColor);
+    _source.textAlignment = NSTextAlignmentCenter;
+    _down = glyph(@"chevron.down"); _more = glyph(@"ellipsis");
+    [self addSubview:_source]; [self addSubview:_down]; [self addSubview:_more];
     _heading = text(@"Player preview", UIColor.whiteColor); _heading.text=kDemoPlayerTitle;
     _artworkLabel = text(@"Artwork", dim);
     _lyrics = text(@"Lyrics line", UIColor.whiteColor);
@@ -215,8 +225,12 @@ static UILabel *text(NSString *title, UIColor *color) {
         return CGRectMake(mirrored?width-x-w:x,y,w,h);
     };
     _backdrop.frame=self.bounds;
-    _artwork.frame=_queueSample.frame=position((width-art)/2,height*.13,art,art);
-    _record.frame=CGRectMake(art*.19,art*.19,art*.62,art*.62); _record.layer.cornerRadius=art*.31;
+    _artwork.frame=_queueSample.frame=position((width-art)/2,height*.16,art,art);
+    _coverImage.frame=_artwork.bounds;
+    _source.font=[UIFont systemFontOfSize:MAX(6,width*.047) weight:UIFontWeightSemibold];
+    _source.frame=position(inset+across*.16,height*.055,across*.68,height*.055);
+    _down.frame=position(inset,height*.066,across*.10,height*.034);
+    _more.frame=position(inset+across*.9,height*.066,across*.10,height*.034);
     for (NSUInteger i=0;i<_queueSample.subviews.count;i++) {
         UIView *line=_queueSample.subviews[i];
         line.frame=CGRectMake(art*.1,art*(.15+i*.18),art*(i%2?.5:.72),MAX(2,art*.04));
@@ -224,9 +238,9 @@ static UILabel *text(NSString *title, UIColor *color) {
     _heading.font=[UIFont systemFontOfSize:MAX(6,width*.055) weight:UIFontWeightSemibold];
     _artworkLabel.font=_lyrics.font=[UIFont systemFontOfSize:MAX(6,width*.045) weight:UIFontWeightMedium];
     _quality.font=_deviceName.font=[UIFont systemFontOfSize:MAX(6,width*.04)];
-    _heading.frame=position(inset,height*.57,across,height*.055);
-    _artworkLabel.frame=position(inset,height*.625,across,height*.045);
-    _lyrics.frame=position(inset,height*.67,across,height*.04);
+    _heading.frame=position(inset,height*.60,across,height*.055);
+    _artworkLabel.frame=position(inset,height*.65,across,height*.045);
+    _lyrics.frame=position(inset,height*.695,across,height*.032);
     _progress.frame=position(inset,height*.724,across,MAX(2,width*.014));
     _progressFill.frame=CGRectMake(0,0,across*.42,_progress.bounds.size.height);
     for(NSUInteger i=0;i<2;i++) _markers[i].frame=CGRectMake(across*(i?.74:.33),0,2,_progress.bounds.size.height);

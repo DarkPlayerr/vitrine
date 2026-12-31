@@ -45,7 +45,7 @@
 #import "Redesigned/Theme/PlayerSkin.h"
 
 // The card's height as a share of its width, kept between the two bounds.
-static const CGFloat kCardAspect = 0.93, kCardMinHeight = 245, kCardMaxHeight = 316;
+static const CGFloat kCardAspect = 1.0, kCardMinHeight = 245, kCardMaxHeight = 370;
 static const CGFloat kCardRadius = 26;   // continuous, the radius of the page's own cards and then some
 
 
@@ -335,6 +335,7 @@ static NSArray<NSNumber *> *backdropChoices(void) {
         [showcase reloadCover];
     };
     self.lastBackdrop = backdropChoices();
+    [self.contextPreview selectMode:1];
     [self leadWithPreview:self.contextPreview below:@[]];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(previewPrefsChanged:) name:NSUserDefaultsDidChangeNotification object:nil];
 }
