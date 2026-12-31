@@ -2928,7 +2928,5 @@ const char *const SGLanguage_zh_Hans[] = {
     "Could not save the translations", "无法保存翻译",
     "Could not translate songs", "无法翻译歌曲",
     "Could not read reply", "无法读取回复",
-    "Queue drag blur", "拖动背景模糊",
-    "Blurs behind a song while reordering", "重新排序时模糊歌曲背景",
     0,
 };

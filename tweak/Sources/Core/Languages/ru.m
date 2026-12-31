@@ -2929,7 +2929,5 @@ const char *const SGLanguage_ru[] = {
     "Could not save the translations", "Не удалось сохранить переводы",
     "Could not translate songs", "Не удалось перевести треки",
     "Could not read reply", "Не удалось прочитать ответ",
-    "Queue drag blur", "Размытие при перетаскивании",
-    "Blurs behind a song while reordering", "Размывает фон за треком при изменении порядка",
     0,
 };

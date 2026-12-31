@@ -2928,7 +2928,5 @@ const char *const SGLanguage_de[] = {
     "Could not save the translations", "Übersetzungen konnten nicht gespeichert werden",
     "Could not translate songs", "Songs konnten nicht übersetzt werden",
     "Could not read reply", "Antwort nicht lesbar",
-    "Queue drag blur", "Unschärfe beim Ziehen",
-    "Blurs behind a song while reordering", "Zeichnet den Hintergrund beim Umsortieren weich",
     0,
 };

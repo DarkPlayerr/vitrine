@@ -312,7 +312,7 @@ static CGRect fullWidthRectInView(UIView *view, CGRect bounds) {
     return self;
 }
 - (BOOL)_disableRasterizeInAnimations {
-    return SGEnabled(SGRKeyPlayerQueueDragBlur);
+    return YES;
 }
 - (void)setDragInteractive:(BOOL)interactive animated:(BOOL)animated {
     if (interactive) {
@@ -355,7 +355,7 @@ static CGRect fullWidthRectInView(UIView *view, CGRect bounds) {
     if (finish) finish();
 }
 - (void)updateDragBackdropAnimated:(BOOL)animated {
-    BOOL want = SGEnabled(SGRKeyPlayerQueueDragBlur) && (_dragInteractive || _dragStateActive);
+    BOOL want = (_dragInteractive || _dragStateActive);
     BOOL settled = want ? (_dragBlur != nil) : (animated || (!_dragSavedClips && !_dragBackdropDone && (!_dragBlur || _dragBlur.hidden) && (!_dragShadow || _dragShadow.hidden)));
     if (want == _dragBackdropVisible && settled) return;
     _dragBackdropVisible = want;
@@ -597,12 +597,10 @@ static CGRect fullWidthRectInView(UIView *view, CGRect bounds) {
         _hasInteractiveMovement = YES;
         _draggedSection = indexPath.section;
         _hasDraggedSection = YES;
-        if (SGEnabled(SGRKeyPlayerQueueDragBlur)) {
-            _backdropGeneration++;
-            _backdropActive = YES;
-            [self setDragBackdropUnclipped:YES];
-            if (_dragBackdropDidBegin) _dragBackdropDidBegin();
-        }
+        _backdropGeneration++;
+        _backdropActive = YES;
+        [self setDragBackdropUnclipped:YES];
+        if (_dragBackdropDidBegin) _dragBackdropDidBegin();
         UICollectionViewCell *cell = [self cellForItemAtIndexPath:indexPath];
         if ([cell isKindOfClass:SGRQueueCell.class]) {
             _draggedCell = (SGRQueueCell *)cell;
@@ -902,13 +900,13 @@ static CGRect fullWidthRectInView(UIView *view, CGRect bounds) {
         else [weakSelf again:address];
     });
     now = NO;
-    if (SGEnabled(SGRKeyPlayerQueueDragBlur) && cell.backgroundView) {
+    if (cell.backgroundView) {
         cell.backgroundView.backgroundColor = UIColor.clearColor;
     }
     cell.contentConfiguration = content;
     cell.configurationUpdateHandler = ^(UICollectionViewCell *shown, UICellConfigurationState *state) {
         UIBackgroundConfiguration *ground = UIBackgroundConfiguration.clearConfiguration;
-        BOOL clearDrag = SGEnabled(SGRKeyPlayerQueueDragBlur);
+        BOOL clearDrag = YES;
         BOOL dragging = state.cellDragState != UICellConfigurationDragStateNone;
         if (clearDrag && shown.backgroundView) shown.backgroundView.backgroundColor = UIColor.clearColor;
         BOOL tint = state.isHighlighted || state.isSwiped || (!clearDrag && dragging);

@@ -2928,7 +2928,5 @@ const char *const SGLanguage_vi[] = {
     "Could not save the translations", "Không lưu được bản dịch",
     "Could not translate songs", "Không dịch được bài hát",
     "Could not read reply", "Không đọc được phản hồi",
-    "Queue drag blur", "Làm mờ khi kéo",
-    "Blurs behind a song while reordering", "Làm mờ nền phía sau bài hát khi sắp xếp lại",
     0,
 };

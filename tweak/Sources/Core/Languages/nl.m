@@ -2928,7 +2928,5 @@ const char *const SGLanguage_nl[] = {
     "Could not save the translations", "Vertalingen niet bewaard",
     "Could not translate songs", "Nummers niet vertaald",
     "Could not read reply", "Antwoord niet leesbaar",
-    "Queue drag blur", "Vervaging bij slepen",
-    "Blurs behind a song while reordering", "Vervaagt de achtergrond tijdens het herordenen",
     0,
 };
