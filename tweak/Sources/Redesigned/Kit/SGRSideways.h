@@ -42,6 +42,8 @@ void SGRLayOutAgain(UIView *page);
 // A header sideways, in its own coordinates with its top at the top of the screen: the cover and, beside it, the block
 // of text and buttons (SGRHeaderInfo with `leading`), both ending on the same line.
 typedef struct { CGRect cover, text; } SGRSidewaysHeader;
+// Pure geometry, with physical (not already mirrored) safe-area insets.
+SGRSidewaysHeader SGRSidewaysHeaderFor(CGFloat width, CGFloat coverSide, UIEdgeInsets safe, BOOL rtl);
 SGRSidewaysHeader SGRSidewaysHeaderIn(UIView *header);
 CGRect SGRSidewaysCoverIn(UIView *header);   // zero upright
 // Where a header's text and buttons go: beside the cover sideways, else under it between SGRSideInsets.
