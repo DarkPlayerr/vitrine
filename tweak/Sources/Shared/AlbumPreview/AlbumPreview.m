@@ -54,22 +54,30 @@ static UIView *pill(NSString *name, NSString *symbol, BOOL filled, BOOL redesign
 @end
 @implementation SGAlbumSampleArt {
     CAGradientLayer *_sky;
-    UIImageView *_mark;
+    UIView *_mark, *_glow;
 }
 - (instancetype)initWithFrame:(CGRect)frame {
     if (!(self = [super initWithFrame:frame])) return nil;
     self.layer.cornerRadius = 10; self.layer.cornerCurve = kCACornerCurveContinuous; self.clipsToBounds = YES;
     _sky = [CAGradientLayer layer];
-    _sky.colors = @[(id)SGColorRGB(0xAE728B).CGColor, (id)SGColorRGB(0x514073).CGColor, (id)SGColorRGB(0x202642).CGColor];
+    _sky.colors = @[(id)SGColorRGB(0x9D2340).CGColor, (id)SGColorRGB(0x121834).CGColor, (id)SGColorRGB(0x14112C).CGColor];
     _sky.startPoint = CGPointMake(0.1, 0); _sky.endPoint = CGPointMake(0.9, 1);
     [self.layer addSublayer:_sky];
-    _mark = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"sun.max.fill"]];
-    _mark.tintColor = [UIColor colorWithWhite:1 alpha:0.85];
-    _mark.contentMode = UIViewContentModeScaleAspectFit; [self addSubview:_mark];
+    // A dark original geometric poster with an illuminated central subject,
+    // not the recording's protected cover art. Cropped like the real hero.
+    _mark=[UIView new]; _mark.backgroundColor=SGColorRGB(0x050914);
+    _mark.layer.cornerCurve=kCACornerCurveContinuous; [self addSubview:_mark];
+    _glow=[UIView new]; _glow.backgroundColor=SGColorRGB(0x2050A0);
+    _glow.layer.borderColor=SGColorRGB(0x416FDC).CGColor; _glow.layer.borderWidth=2;
+    [self addSubview:_glow];
     return self;
 }
 - (void)layoutSubviews {
-    [super layoutSubviews]; _sky.frame = self.bounds; _mark.frame = CGRectInset(self.bounds, self.bounds.size.width * 0.21, self.bounds.size.height * 0.21);
+    [super layoutSubviews]; _sky.frame=self.bounds;
+    CGFloat w=self.bounds.size.width,h=self.bounds.size.height;
+    _mark.frame=CGRectMake(w*.23,-h*.5,w*.54,h*1.65); _mark.layer.cornerRadius=w*.21;
+    _glow.frame=CGRectMake(w*.45,h*.17,w*.10,h*.58); _glow.layer.cornerRadius=w*.035;
+    _glow.transform=CGAffineTransformMakeRotation(.58);
 }
 - (void)didMoveToWindow {
     [super didMoveToWindow];
@@ -109,7 +117,10 @@ static UIView *pill(NSString *name, NSString *symbol, BOOL filled, BOOL redesign
     _contexts.selectedSegmentIndex = 0; _contexts.accessibilityLabel = SGL(@"Album preview");
     _contexts.accessibilityIdentifier = @"album-preview-context";
     [_contexts addTarget:self action:@selector(contextChanged) forControlEvents:UIControlEventValueChanged];
-    [self addSubview:_contexts];
+    _contexts.hidden=YES; [self addSubview:_contexts];
+    self.isAccessibilityElement=YES; self.accessibilityLabel=SGL(@"Album preview");
+    self.accessibilityTraits=UIAccessibilityTraitButton; self.accessibilityHint=SGL(@"Shows the next step");
+    [self addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(nextContext)]];
     _card = [UIView new]; _card.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     _card.layer.cornerRadius = 22; _card.layer.cornerCurve = kCACornerCurveContinuous; _card.clipsToBounds = YES;
     _card.isAccessibilityElement = YES; _card.accessibilityTraits = UIAccessibilityTraitImage;
@@ -117,13 +128,15 @@ static UIView *pill(NSString *name, NSString *symbol, BOOL filled, BOOL redesign
     [self addSubview:_card];
     [self refreshFocus:nil]; return self;
 }
-- (CGSize)sizeThatFits:(CGSize)size { return CGSizeMake(size.width, 272); }
+- (CGSize)sizeThatFits:(CGSize)size {
+    CGFloat w=MAX(1,size.width-self.layoutMargins.left-self.layoutMargins.right);
+    return CGSizeMake(size.width, 18+MAX(244,MIN(280,round(w*.66))));
+}
 - (void)layoutSubviews {
     [super layoutSubviews];
     UIEdgeInsets margin = self.layoutMargins;
     CGFloat w = MAX(1, self.bounds.size.width - margin.left - margin.right);
-    _contexts.frame = CGRectMake(margin.left, 5, w, 32);
-    _card.frame = CGRectMake(margin.left, 45, w, MAX(1, self.bounds.size.height - 51));
+    _card.frame = CGRectMake(margin.left, 12, w, MAX(1, self.bounds.size.height - 18));
 }
 - (SGModRow *)rowForRole:(SGAlbumPreviewRole)role {
     for (SGModRow *row in _rows) if ([_roles[row.key] isEqual:@(role)]) return row;
@@ -138,59 +151,54 @@ static UIView *pill(NSString *name, NSString *symbol, BOOL filled, BOOL redesign
         _parts[row.key] = view; view.accessibilityIdentifier = row.key;
     }
 }
+- (void)nextContext {
+    _contexts.selectedSegmentIndex=(_contexts.selectedSegmentIndex+1)%_contexts.numberOfSegments;
+    [self contextChanged];
+}
+- (BOOL)accessibilityActivate { [self nextContext]; return YES; }
 - (void)contextChanged {
     _context = _contexts.selectedSegmentIndex == 0 ? SGAlbumHeader : (_redesigned && _contexts.selectedSegmentIndex == 1 ? SGAlbumTracks : SGAlbumRelated);
     _focus = nil; [self refreshFocus:nil];
 }
 - (UIView *)header {
-    SGAlbumSampleArt *art = [SGAlbumSampleArt new]; width(art, 82); height(art, 82);
-    art.motion = _redesigned && [self shows:SGAlbumPreviewMotion]; [self remember:art role:SGAlbumPreviewMotion];
-    UILabel *title = text(@"Blue Hour", 20, UIFontWeightBold, UIColor.whiteColor);
-    UILabel *artist = text(@"Nova  ·  2026", 13, UIFontWeightMedium, soft());
-    UIStackView *buttons = stack(@[pill(SGL(@"Play"), @"play.fill", YES, _redesigned), pill(SGL(@"Shuffle"), @"shuffle", NO, _redesigned)], UILayoutConstraintAxisHorizontal, 6);
-    buttons.distribution = UIStackViewDistributionFillEqually;
-    UIStackView *info = stack(@[title, artist, buttons], UILayoutConstraintAxisVertical, 5);
-    UIStackView *top = stack(@[art, info], UILayoutConstraintAxisHorizontal, 11);
+    SGAlbumSampleArt *art=[SGAlbumSampleArt new]; height(art,82);
+    art.motion=_redesigned && [self shows:SGAlbumPreviewMotion]; [self remember:art role:SGAlbumPreviewMotion];
+    UILabel *title=text(@"Blue Hour",20,UIFontWeightBold,UIColor.whiteColor);
+    UILabel *artist=text(@"Nova",15,UIFontWeightRegular,soft());
+    UILabel *meta=text(@"2026",12,UIFontWeightRegular,[UIColor colorWithWhite:1 alpha:.45]);
+    for(UILabel *label in @[title,artist,meta]) label.textAlignment=NSTextAlignmentCenter;
+    UIView *shuffle=icon(@"shuffle",UIColor.whiteColor,20);
+    UIView *shuffleDisc=[UIView new]; shuffleDisc.backgroundColor=surface(); shuffleDisc.layer.cornerRadius=20;
+    width(shuffleDisc,40); height(shuffleDisc,40); shuffle.translatesAutoresizingMaskIntoConstraints=NO; [shuffleDisc addSubview:shuffle];
+    [NSLayoutConstraint activateConstraints:@[[shuffle.centerXAnchor constraintEqualToAnchor:shuffleDisc.centerXAnchor],[shuffle.centerYAnchor constraintEqualToAnchor:shuffleDisc.centerYAnchor]]];
+    UIView *plus=icon(@"plus",UIColor.whiteColor,20);
+    UIView *plusDisc=[UIView new]; plusDisc.backgroundColor=surface(); plusDisc.layer.cornerRadius=20;
+    width(plusDisc,40); height(plusDisc,40); plus.translatesAutoresizingMaskIntoConstraints=NO; [plusDisc addSubview:plus];
+    [NSLayoutConstraint activateConstraints:@[[plus.centerXAnchor constraintEqualToAnchor:plusDisc.centerXAnchor],[plus.centerYAnchor constraintEqualToAnchor:plusDisc.centerYAnchor]]];
+    UIView *play=pill(SGL(@"Play"),@"play.fill",YES,_redesigned);
+    for(NSLayoutConstraint *c in play.constraints) if(c.firstAttribute==NSLayoutAttributeHeight) c.constant=43;
+    play.layer.cornerRadius=21.5; width(play,132);
+    NSMutableArray *actions=[NSMutableArray arrayWithObjects:shuffleDisc,play,nil];
+    if(_redesigned || [self shows:SGAlbumPreviewAdd]) { [actions addObject:plusDisc]; [self remember:plusDisc role:SGAlbumPreviewAdd]; }
+    UIStackView *buttons=stack(actions,UILayoutConstraintAxisHorizontal,12);
+    UIStackView *top=stack(@[art,title,artist,meta,buttons],UILayoutConstraintAxisVertical,4); top.alignment=UIStackViewAlignmentCenter;
+    [art.widthAnchor constraintEqualToAnchor:top.widthAnchor multiplier:.70].active=YES;
+    [top setCustomSpacing:16 afterView:art]; [top setCustomSpacing:13 afterView:meta];
     [self remember:top role:SGAlbumPreviewBackdrop];
-    NSMutableArray *below = [NSMutableArray arrayWithObject:top];
-    if (_redesigned) {
-        SGAlbumPreviewRole roles[] = {SGAlbumPreviewMotion, SGAlbumPreviewRestingMotion, SGAlbumPreviewLowData};
-        NSArray *icons = @[@"waveform.path", @"house", @"arrow.down.circle"];
-        NSArray *captions = @[SGL(@"Cover"), SGL(@"Home"), SGL(@"Download")];
-        NSMutableArray *indicators = [NSMutableArray array];
-        for (NSUInteger i = 0; i < 3; i++) {
-            BOOL on = [self shows:roles[i]];
-            UIView *glyph = icon(icons[i], on ? UIColor.whiteColor : [soft() colorWithAlphaComponent:0.45], 15);
-            UILabel *state = text(SGL(on ? @"On" : @"Off"), 12, UIFontWeightSemibold, on ? UIColor.whiteColor : soft());
-            UIStackView *value = stack(@[glyph, state], UILayoutConstraintAxisHorizontal, 5);
-            UILabel *caption = text(captions[i], 11, UIFontWeightRegular, soft());
-            caption.textAlignment = NSTextAlignmentCenter;
-            UIStackView *entry = stack(@[value, caption], UILayoutConstraintAxisVertical, 0);
-            entry.alignment = UIStackViewAlignmentCenter;
-            [self remember:entry role:roles[i]];
-            [indicators addObject:entry];
-        }
-        UIStackView *indicatorRow = stack(indicators, UILayoutConstraintAxisHorizontal, 8);
-        indicatorRow.distribution = UIStackViewDistributionFillEqually; height(indicatorRow, 32);
-        [below addObject:indicatorRow];
-        if ([self shows:SGAlbumPreviewNotes]) {
-            UIStackView *note = stack(@[icon(@"text.alignleft", soft(), 15), text(SGL(@"Album notes"), 13, UIFontWeightSemibold, UIColor.whiteColor)], UILayoutConstraintAxisHorizontal, 6);
-            note.layoutMarginsRelativeArrangement = YES; note.layoutMargins = UIEdgeInsetsMake(5, 8, 5, 8);
-            note.backgroundColor = surface(); note.layer.cornerRadius = 8; height(note, 28); [self remember:note role:SGAlbumPreviewNotes];
-            [below addObject:note];
-        }
+    if(_redesigned) {
+        if([self shows:SGAlbumPreviewNotes]) [self remember:meta role:SGAlbumPreviewNotes];
+        [self remember:art role:SGAlbumPreviewRestingMotion];
+        [self remember:art role:SGAlbumPreviewLowData];
     } else {
-        SGAlbumPreviewRole roles[] = {SGAlbumPreviewExplore, SGAlbumPreviewAdd, SGAlbumPreviewDownload, SGAlbumPreviewMore};
-        NSArray *icons = @[@"play.rectangle", @"plus.circle", @"arrow.down.circle", @"ellipsis"];
-        NSMutableArray *items = [NSMutableArray array];
-        for (NSUInteger i = 0; i < 4; i++) if ([self shows:roles[i]]) {
-            UIView *v = icon(icons[i], UIColor.whiteColor, 24); [self remember:v role:roles[i]]; [items addObject:v];
+        SGAlbumPreviewRole roles[]={SGAlbumPreviewExplore,SGAlbumPreviewDownload,SGAlbumPreviewMore};
+        NSArray *icons=@[@"play.rectangle",@"arrow.down.circle",@"ellipsis"];
+        NSMutableArray *items=[NSMutableArray array];
+        for(NSUInteger i=0;i<3;i++) if([self shows:roles[i]]) {
+            UIView *v=icon(icons[i],UIColor.whiteColor,17); [self remember:v role:roles[i]]; [items addObject:v];
         }
-        [items addObject:[UIView new]];
-        UIStackView *actions = stack(items, UILayoutConstraintAxisHorizontal, 18); height(actions, 32);
-        [below addObject:actions];
+        if(items.count) [top addArrangedSubview:stack(items,UILayoutConstraintAxisHorizontal,16)];
     }
-    return stack(below, UILayoutConstraintAxisVertical, 9);
+    return top;
 }
 - (UIView *)tracks {
     NSMutableArray *list = [NSMutableArray array];
@@ -247,18 +255,18 @@ static UIView *pill(NSString *name, NSString *symbol, BOOL filled, BOOL redesign
     }
     [_body removeFromSuperview]; _parts = [NSMutableDictionary dictionary];
     BOOL artBackground = _context == SGAlbumHeader && (_redesigned || [self shows:SGAlbumPreviewBackdrop]);
-    _card.backgroundColor = artBackground ? SGColorRGB(0x40344E) : SGColorRGB(0x242427);
+    _card.backgroundColor = artBackground ? SGColorRGB(0x141631) : SGColorRGB(0x242427);
     UIView *content = _context == SGAlbumHeader ? [self header] : _context == SGAlbumTracks ? [self tracks] : [self related];
     // Reserve room for the context and status, even when the last visible row disappears.
     UIView *filler = [UIView new];
     [filler setContentHuggingPriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisVertical];
     NSString *status = _focus ? [NSString stringWithFormat:@"%@  ·  %@", SGL(_focus.title), SGL(shown(_focus) ? @"On" : @"Off")] : SGL(@"Album preview");
     _status = text(status, 12, UIFontWeightMedium, soft()); height(_status, 23);
-    _status.accessibilityIdentifier = @"album-preview-status";
+    _status.accessibilityIdentifier = @"album-preview-status"; _status.hidden=YES;
     _body = stack(@[content, filler, _status], UILayoutConstraintAxisVertical, 5); _body.translatesAutoresizingMaskIntoConstraints = NO;
     [_card addSubview:_body];
     [NSLayoutConstraint activateConstraints:@[
-        [_body.topAnchor constraintEqualToAnchor:_card.topAnchor constant:12],
+        [_body.topAnchor constraintEqualToAnchor:_card.topAnchor constant:_context==SGAlbumHeader?0:12],
         [_body.bottomAnchor constraintEqualToAnchor:_card.bottomAnchor constant:-6],
         [_body.leadingAnchor constraintEqualToAnchor:_card.leadingAnchor constant:12],
         [_body.trailingAnchor constraintEqualToAnchor:_card.trailingAnchor constant:-12]
@@ -267,8 +275,9 @@ static UIView *pill(NSString *name, NSString *symbol, BOOL filled, BOOL redesign
     for (SGModRow *r in _rows) if (_roles[r.key] && contextForRole([_roles[r.key] integerValue]) == _context)
         [states addObject:[NSString stringWithFormat:@"%@: %@", SGL(r.title), SGL(shown(r) ? @"On" : @"Off")]];
     _card.accessibilityValue = [states componentsJoinedByString:@"; "];
+    self.accessibilityValue=_card.accessibilityValue;
 }
-- (UIView *)focusedPart { return _focus ? _parts[_focus.key] ?: _status : nil; }
+- (UIView *)focusedPart { return _focus ? _parts[_focus.key] ?: _card : nil; }
 @end
 
 @interface SGAlbumPreviewPage : SGModPage
