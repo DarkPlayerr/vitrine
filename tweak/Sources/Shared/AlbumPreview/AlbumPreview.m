@@ -1,6 +1,7 @@
 #import "AlbumPreview.h"
 #import "Core/SGCore.h"
 #import "Settings/SGPageStyle.h"
+#import "Shared/PreviewArtwork/SGPreviewArtwork.h"
 
 typedef NS_ENUM(NSInteger, SGAlbumContext) { SGAlbumHeader, SGAlbumTracks, SGAlbumRelated };
 
@@ -60,47 +61,43 @@ static UIView *playCapsule(void) {
     return plate;
 }
 
-// Original, synthetic illustration, no album artwork or video lookup.
+// The authentic Starboy cover is cropped to the bottom of the header, as in the
+// reference. It is an image-only public artwork request, never music playback.
 @interface SGAlbumSampleArt : UIView
 @property (nonatomic) BOOL motion;
 @end
 @implementation SGAlbumSampleArt {
-    CAGradientLayer *_sky;
-    UIView *_mark, *_glow;
+    UIImageView *_cover;
 }
 - (instancetype)initWithFrame:(CGRect)frame {
     if (!(self = [super initWithFrame:frame])) return nil;
     self.layer.cornerRadius = 10; self.layer.cornerCurve = kCACornerCurveContinuous; self.clipsToBounds = YES;
-    _sky = [CAGradientLayer layer];
-    _sky.colors = @[(id)SGColorRGB(0x9D2340).CGColor, (id)SGColorRGB(0x121834).CGColor, (id)SGColorRGB(0x14112C).CGColor];
-    _sky.startPoint = CGPointMake(0.1, 0); _sky.endPoint = CGPointMake(0.9, 1);
-    [self.layer addSublayer:_sky];
-    // A dark original geometric poster with an illuminated central subject,
-    // not the recording's protected cover art. Cropped like the real hero.
-    _mark=[UIView new]; _mark.backgroundColor=SGColorRGB(0x050914);
-    _mark.layer.cornerCurve=kCACornerCurveContinuous; [self addSubview:_mark];
-    _glow=[UIView new]; _glow.backgroundColor=SGColorRGB(0x2050A0);
-    _glow.layer.borderColor=SGColorRGB(0x416FDC).CGColor; _glow.layer.borderWidth=2;
-    [self addSubview:_glow];
+    self.backgroundColor=SGColorRGB(0x141631);
+    _cover=[[UIImageView alloc] initWithImage:SGPreviewCachedArtwork(SGPreviewStarboyArtwork)];
+    _cover.contentMode=UIViewContentModeScaleAspectFill;
+    [self addSubview:_cover];
+    __weak SGAlbumSampleArt *weakArt=self;
+    SGPreviewLoadArtwork(SGPreviewStarboyArtwork,^(UIImage *artwork){
+        SGAlbumSampleArt *art=weakArt; if(!art || !artwork) return;
+        art->_cover.image=artwork; [art animateCover];
+    });
     return self;
 }
 - (void)layoutSubviews {
-    [super layoutSubviews]; _sky.frame=self.bounds;
+    [super layoutSubviews];
     CGFloat w=self.bounds.size.width,h=self.bounds.size.height;
-    _mark.frame=CGRectMake(w*.23,-h*.5,w*.54,h*1.65); _mark.layer.cornerRadius=w*.21;
-    _glow.frame=CGRectMake(w*.45,h*.17,w*.10,h*.58); _glow.layer.cornerRadius=w*.035;
-    _glow.transform=CGAffineTransformMakeRotation(.58);
+    CGFloat side=MAX(w,h);
+    _cover.frame=CGRectMake((w-side)/2,h-side,side,side);
 }
-- (void)didMoveToWindow {
-    [super didMoveToWindow];
-    [_sky removeAllAnimations];
-    if (!self.window || !_motion || UIAccessibilityIsReduceMotionEnabled() || NSProcessInfo.processInfo.lowPowerModeEnabled) return;
-    // A single, modest demonstration of motion, never a fetched cover or endless animation.
-    CABasicAnimation *shift = [CABasicAnimation animationWithKeyPath:@"startPoint"];
-    shift.fromValue = [NSValue valueWithCGPoint:CGPointMake(0.9, 0)]; shift.toValue = [NSValue valueWithCGPoint:_sky.startPoint];
+- (void)animateCover {
+    [_cover.layer removeAllAnimations];
+    if (!self.window || !_cover.image || !_motion || UIAccessibilityIsReduceMotionEnabled() || NSProcessInfo.processInfo.lowPowerModeEnabled) return;
+    CABasicAnimation *shift = [CABasicAnimation animationWithKeyPath:@"transform.scale"];
+    shift.fromValue = @1.035; shift.toValue = @1;
     shift.duration = 0.85; shift.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
-    [_sky addAnimation:shift forKey:@"preview"];
+    [_cover.layer addAnimation:shift forKey:@"preview"];
 }
+- (void)didMoveToWindow { [super didMoveToWindow]; [self animateCover]; }
 @end
 
 @interface SGAlbumPreviewView : UIView

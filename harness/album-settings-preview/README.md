@@ -1,8 +1,7 @@
 # Album settings preview harness
 
 An isolated UIKit app built from the actual native and redesigned Album settings
-factories, the shared preview, and the settings framework. The art and play counts are synthetic; track/album labels use Starboy as an illustrative example. It does not fetch artwork, inspect an account,
-or play anything.
+factories, the shared preview, and the settings framework. The play counts are synthetic; track/album labels and the public album artwork use Starboy as an illustrative example. Only an image is fetched; the preview does not inspect an account or play anything.
 
     ./build.sh
     xcrun simctl install <udid> build/AlbumSettingsPreviewHarness.app
