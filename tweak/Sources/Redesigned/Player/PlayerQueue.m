@@ -263,6 +263,7 @@ static const NSInteger kPlayed = -1;
     SGRQueueView *_held;                                      // itself, off screen, until the edits on their way are written
     BOOL _asking, _scrolled;
     BOOL _placing;                                            // the list moves by this view's hand
+    BOOL _needsShowAfterDrag;                                 // defers snapshot updates until interactive movement ends
     SGAutoplay _autoplay;                                     // Spotify's setting as it is shown, unavailable for an episode
     BOOL _autoplayWasOff;                                     // since the list opened: its heading stays under the finger
     __weak UISwitch *_switch;
@@ -297,6 +298,10 @@ static const NSInteger kPlayed = -1;
     };
     _list.interactiveMovementDidEnd = ^{
         if (weakSelf.window) SGRPlayerSetQueueControlsHidden(NO, YES);
+        if (weakSelf->_needsShowAfterDrag) {
+            weakSelf->_needsShowAfterDrag = NO;
+            if (weakSelf.window) [weakSelf show];
+        }
     };
     self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;   // its menu's too, on a phone in light mode
     SGRHideTopEdge(_list);
@@ -549,6 +554,10 @@ static const NSInteger kPlayed = -1;
 }
 
 - (void)show {
+    if (_list.hasInteractiveMovement) {
+        _needsShowAfterDrag = YES;
+        return;
+    }
     NSMutableDictionary<NSString *, SPTPlayerTrack *> *tracks = [NSMutableDictionary dictionary];
     NSDiffableDataSourceSnapshot<NSNumber *, NSString *> *snapshot = [NSDiffableDataSourceSnapshot new];
     NSMutableArray<NSString *> *played = [NSMutableArray array];
@@ -725,7 +734,7 @@ static const NSInteger kPlayed = -1;
 - (void)didMoveToWindow {
     [super didMoveToWindow];
     if (!self.window) {
-        [_list cancelInteractiveMovement];
+        if (_list.hasInteractiveMovement) [_list cancelInteractiveMovement];
         SGRPlayerSetQueueControlsHidden(NO, NO);
         if (_editor.busy) _held = self;
         else [self unobserve];
