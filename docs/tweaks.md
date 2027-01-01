@@ -1523,7 +1523,8 @@ Redesigned:
                   preview of the view playing a song of its own (LyricsLookSettings.m). The Apple Music preset is 34 pt
                   lines 25 pt apart; a look stored with its old 30 and 24 (no `version` in it) still reads as it. The
                   sung line rests at most 90 pt under the top of the lines (SGKaraokeAnchorIn), the same place with the
-                  controls there or gone, and an earlier line that no longer fits over it fades out whole. Rows are as few
+                  controls there or gone, and the line just before it stays over it however many rows it
+                  has, the first ones under the fade at the top; an older line that no longer fits fades out whole. Rows are as few
                   and as even as can be, with no word alone on one where another break avoids it, in the words, the
                   translation and the Latin letters (breakRows in KaraokeLines.m; checked on the Mac by harness/lyrics-rows/). The screen stays on (the idle
                   timer off) while the lyrics, the landscape ones too, are open and a song plays: PlayerLyrics.x

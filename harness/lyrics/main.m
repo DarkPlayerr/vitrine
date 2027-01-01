@@ -404,13 +404,14 @@ static void checkDelay(SGRKaraokeView *karaoke, dispatch_block_t then) {
     });
 }
 
-// An earlier line that no longer fits over the sung one is gone whole, unless `all` of them are to be seen.
+// An earlier line that no longer fits over the sung one is gone whole, unless `all` of them are to be seen. The one just
+// before the sung line always is, however many rows it has.
 static void expectEarlier(SGRKaraokeView *karaoke, BOOL all, NSString *when) {
     NSInteger focus = [[karaoke valueForKey:@"focus"] integerValue], past = 0, wrong = 0;
     NSDictionary<NSNumber *, UIView *> *shown = [karaoke valueForKey:@"shown"];
     for (NSNumber *key in shown) {
         UIView *view = shown[key];
-        BOOL over = key.integerValue < focus && view.center.y - view.bounds.size.height / 2 < -10;
+        BOOL over = key.integerValue < focus - 1 && view.center.y - view.bounds.size.height / 2 < -10;
         past += over;
         wrong += (view.alpha == 0) != (over && !all);
     }
@@ -727,6 +728,25 @@ static void runChecks(SGRKaraokeView *karaoke, UIView *host) {
     expect(anchorMiss(karaoke) < 2, [NSString stringWithFormat:@"and back (off by %.1f)", anchorMiss(karaoke)]);
 
     expectEarlier(karaoke, NO, @"following the song");
+
+    // The line just sung stays over the sung one when it has more rows than fit there, and goes once it is the one before.
+    id focusWas = [karaoke valueForKey:@"focus"], shownNow = [karaoke valueForKey:@"shown"];
+    NSInteger tall = -1;
+    for (NSNumber *key in shownNow) {
+        UIView *view = shownNow[key];
+        if (view.bounds.size.height > SGKaraokeAnchorIn(frame.size.height) && shownNow[@(key.integerValue + 2)]) tall = MAX(tall, key.integerValue);
+    }
+    CGFloat alphas[2] = {-1, -1}, tallTop = 0;
+    for (NSInteger past = 1; tall >= 0 && past <= 2; past++) {
+        [karaoke setValue:@(tall + past) forKey:@"focus"];
+        ((void (*)(id, SEL, BOOL))objc_msgSend)(karaoke, NSSelectorFromString(@"placeLinesAnimated:"), NO);
+        if (past == 1) tallTop = topOf(shownNow[@(tall)]);
+        alphas[past - 1] = [shownNow[@(tall)] alpha];
+    }
+    [karaoke setValue:focusWas forKey:@"focus"];
+    ((void (*)(id, SEL, BOOL))objc_msgSend)(karaoke, NSSelectorFromString(@"placeLinesAnimated:"), NO);
+    expect(tallTop < -10 && alphas[0] == 1 && alphas[1] == 0,
+           [NSString stringWithFormat:@"a line of several rows just sung is shown, its top at %.1f (alpha %.1f), and gone a line later (%.1f)", tallTop, alphas[0], alphas[1]]);
 
     // The player's lines alone and back: the host names the anchor with the new frame, and the sung line stays where it
     // was on screen, following the song and scrolled by hand alike.
