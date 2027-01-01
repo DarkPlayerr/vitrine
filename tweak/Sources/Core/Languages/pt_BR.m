@@ -2290,7 +2290,7 @@ const char *const SGLanguage_pt_BR[] = {
     "A language brings Musixmatch's community translations to lyrics that have none, which sends Musixmatch each song's ID. Any shows the translation the lyrics come with when it is in one of the iPhone's languages. It is also the language the lyrics' translate menu translates into, offered only for songs in another one; with Any, the iPhone's own language.", "Um idioma traz as traduções da comunidade do Musixmatch para letras que não têm nenhuma, o que envia ao Musixmatch o ID de cada música. Qualquer mostra a tradução que vier com a letra se ela estiver em um dos idiomas do iPhone. É também o idioma para o qual o menu de tradução da letra traduz, oferecido só para músicas em outro idioma; com Qualquer, o do iPhone.",
     "Delete Saved Lyrics?", "Apagar as letras salvas?",
     "Songs played before ask the sources for their lyrics again, and the sources you picked for songs are forgotten.", "Músicas já tocadas pedem a letra às fontes de novo, e as fontes que você escolheu para músicas são esquecidas.",
-    "Apple Music timing, by word or line", "Sincronia do Apple Music, por palavra ou por verso",
+    "Word, line or no timing", "Por palavra, por verso ou sem sincronia",
     "Spotify's licensed catalog", "O catálogo licenciado do Spotify",
     "Hand-timed, few tracks", "Sincronizada à mão, poucas músicas",
     "Word timing, censored", "Palavra por palavra, censurada",

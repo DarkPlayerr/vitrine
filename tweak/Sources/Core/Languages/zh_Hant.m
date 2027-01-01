@@ -2290,7 +2290,7 @@ const char *const SGLanguage_zh_Hant[] = {
     "A language brings Musixmatch's community translations to lyrics that have none, which sends Musixmatch each song's ID. Any shows the translation the lyrics come with when it is in one of the iPhone's languages. It is also the language the lyrics' translate menu translates into, offered only for songs in another one; with Any, the iPhone's own language.", "選擇語言後，沒有翻譯的歌詞會使用 Musixmatch 的社群翻譯，並會把每首歌的 ID 傳送給 Musixmatch。如果歌詞附帶的翻譯是 iPhone 所設語言之一，「任意」會顯示它。歌詞的翻譯選單也會譯成此語言，且僅對其他語言的歌曲提供；選擇「任意」時使用 iPhone 的語言。",
     "Delete Saved Lyrics?", "刪除已儲存的歌詞？",
     "Songs played before ask the sources for their lyrics again, and the sources you picked for songs are forgotten.", "播放過的歌曲會重新向來源查詢歌詞，你為歌曲選擇的來源也會被清除。",
-    "Apple Music timing, by word or line", "Apple Music 逐字或逐行歌詞",
+    "Word, line or no timing", "逐字、逐行或無計時",
     "Spotify's licensed catalog", "Spotify 的授權曲庫",
     "Hand-timed, few tracks", "手工對時，歌曲較少",
     "Word timing, censored", "逐字歌詞，有刪減",

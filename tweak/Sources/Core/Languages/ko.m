@@ -2290,7 +2290,7 @@ const char *const SGLanguage_ko[] = {
     "A language brings Musixmatch's community translations to lyrics that have none, which sends Musixmatch each song's ID. Any shows the translation the lyrics come with when it is in one of the iPhone's languages. It is also the language the lyrics' translate menu translates into, offered only for songs in another one; with Any, the iPhone's own language.", "언어를 고르면 번역이 없는 가사에 Musixmatch 커뮤니티 번역이 붙고, 이때 각 곡의 ID가 Musixmatch로 전송돼요. 모두를 고르면 가사에 딸린 번역이 iPhone에 설정된 언어일 때 표시돼요. 가사의 번역 메뉴도 이 언어로 번역하며 다른 언어의 곡에만 나타나요. 모두일 때는 iPhone 언어를 써요.",
     "Delete Saved Lyrics?", "저장된 가사를 삭제할까요?",
     "Songs played before ask the sources for their lyrics again, and the sources you picked for songs are forgotten.", "이전에 재생한 곡은 소스에 가사를 다시 요청하고, 곡마다 선택한 소스는 지워져요.",
-    "Apple Music timing, by word or line", "Apple Music 단어 또는 줄 싱크",
+    "Word, line or no timing", "단어 싱크, 줄 싱크 또는 싱크 없음",
     "Spotify's licensed catalog", "Spotify가 라이선스한 카탈로그",
     "Hand-timed, few tracks", "수작업 싱크, 곡은 적음",
     "Word timing, censored", "단어 싱크, 검열됨",
