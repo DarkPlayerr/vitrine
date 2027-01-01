@@ -242,7 +242,7 @@ static UIViewController *sponsorBlockAdvancedPage(void) {
 
     SGModRow *resetAction = SGWithSymbol(SGFormerly(SGEraseRow(@"Reset SponsorBlock settings", @"Server, durations, switches, categories and colors", ^{
         UIAlertController *sheet = [UIAlertController alertControllerWithTitle:SGL(@"Reset What?")
-                                                                        message:nil
+                                                                        message:SGL(@"Server, durations, switches, categories and colors")
                                                                  preferredStyle:UIAlertControllerStyleActionSheet];
         void (^resetSettings)(BOOL) = ^(BOOL includeStats) {
             SGSetEnabled(SGKeySponsorBlockOverlay, YES);

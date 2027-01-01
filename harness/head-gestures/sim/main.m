@@ -2,7 +2,7 @@
 // sheet and the detector, with Spotify's player and collection platform stood in for, and
 // CMHeadphoneMotionManager's start and stop taken over so the harness hands the handler made-up motion on the
 // manager's own queue. The simulator has no headphones, so this proves the wiring (the switch, playing or not,
-// each action's player call, Try it, the sheet's five recordings, Redo last, Cancel, Forget), not the motion.
+// each action's player call, Try it, the sheet's five recordings, Redo Last, Cancel, Forget), not the motion.
 // Steps run in order; each is asked again every quarter second until it says it is done, and fails after
 // 20 s. Each check logs "ok" or "FAIL" and the last line says how many failed.
 //
@@ -489,7 +489,7 @@ static Step waitFor(double seconds) {
         until(^BOOL { return [[self teachCount] isEqualToString:@"3 of 5"]; }),
         ^BOOL {
             [self teachButton:@"redoButton"];
-            check([[self teachCount] isEqualToString:@"2 of 5"], [NSString stringWithFormat:@"Redo last takes one off: %@", [self teachCount]]);
+            check([[self teachCount] isEqualToString:@"2 of 5"], [NSString stringWithFormat:@"Redo Last takes one off: %@", [self teachCount]]);
             check(SGInt(SGKeyHeadNod, 0) == 0, @"nothing stored before five");
             return YES;
         },

@@ -626,7 +626,7 @@ static NSString *settingsPath(NSArray<NSString *> *names) {
     [scroll addSubview:column];
     [self.view addSubview:scroll];
 
-    _primary = SGOnboardingButton(SGL(@"Start listening"));
+    _primary = SGOnboardingButton(SGL(@"Start Listening"));
     [_primary addTarget:self action:@selector(finish) forControlEvents:UIControlEventTouchUpInside];
     UILabel *footer = [UILabel new];
     footer.text = SGL(@"Hold Home to open settings.");
@@ -768,7 +768,7 @@ static NSString *settingsPath(NSArray<NSString *> *names) {
 
 - (void)refresh {
     UIButtonConfiguration *config = _primary.configuration;
-    NSString *title = SGL(self.needsRestart ? @"Restart Spotify" : @"Start listening");
+    NSString *title = SGL(self.needsRestart ? @"Restart Spotify" : @"Start Listening");
     config.attributedTitle = [[NSAttributedString alloc] initWithString:title attributes:@{NSFontAttributeName: tourFont(17, UIFontWeightSemibold)}];
     _primary.configuration = config;
 }

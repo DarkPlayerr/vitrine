@@ -3,7 +3,7 @@
 // left and right with a shake's yaw, a typical gesture taking it near the ring, and the ticks round the ring
 // light up toward where the head went and how far, fading back as it settles (Reduce Motion: the dot moves,
 // no ticks light). Five dots and "2 of 5" under the ring count what landed. A recording that holds no such
-// gesture is not counted and is taken again; Redo last drops the last one counted. Five in, the threshold is
+// gesture is not counted and is taken again; Redo Last drops the last one counted. Five in, the threshold is
 // learned from them together (SGHeadGesturesLearnFrom) and stored, the nod's before the shake begins, so a
 // Cancel then keeps it.
 //
@@ -352,7 +352,7 @@ static NSString *const kShakeLine = @"After each tone, shake your head the way y
     _heading.accessibilityTraits = UIAccessibilityTraitHeader;
     _line = label(UIFontTextStyleBody, UIFontWeightRegular, SGGrey());
     _primaryButton = [self buttonTitled:SGL(@"Start") prominent:YES action:@selector(primary)];
-    _redoButton = [self buttonTitled:SGL(@"Redo last") prominent:NO action:@selector(redo)];
+    _redoButton = [self buttonTitled:SGL(@"Redo Last") prominent:NO action:@selector(redo)];
     UIStackView *buttons = [[UIStackView alloc] initWithArrangedSubviews:@[_redoButton, _primaryButton]];
     buttons.axis = UILayoutConstraintAxisVertical;
     buttons.spacing = 12;
@@ -401,7 +401,7 @@ static NSString *const kShakeLine = @"After each tone, shake your head the way y
     if ((NSInteger)_samples.count >= kSamples) [self turnToShakes];   // the nod was learned a moment ago
     else [self showCount];
     _line.text = SGL(self.nod ? kNodLine : kShakeLine);
-    [self setPrimaryTitle:SGL(@"Try again")];
+    [self setPrimaryTitle:SGL(@"Try Again")];
 }
 
 - (void)entersForeground {
@@ -492,7 +492,7 @@ static NSString *const kShakeLine = @"After each tone, shake your head the way y
         _line.text = SGL(@"No motion came in. Put in AirPods that track head motion, and allow Spotify in Settings > "
                       "Privacy & Security > Motion & Fitness.");
         announce(_line.text);
-        [self setPrimaryTitle:SGL(@"Try again")];
+        [self setPrimaryTitle:SGL(@"Try Again")];
         return;
     }
     BOOL counted = SGHeadGesturesSampleThreshold(motion, _axis) > 0;

@@ -439,10 +439,14 @@ typedef NS_ENUM(NSInteger, SGAddTabSection) {
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemCancel target:self action:@selector(cancel)];
-    UIBarButtonItem *save = [[UIBarButtonItem alloc] initWithTitle:SGL(_remove ? @"Save" : @"Add") style:UIBarButtonItemStyleDone target:self action:@selector(addTab)];
-    // Spotify's bars tint everything white: from iOS 26 on that fills this button, under a title just as white.
-    save.tintColor = SGGreen();
+    // Spotify's bars tint everything white: from iOS 26 on that fills this button, under a mark or title just as white.
     UIColor *ink = SGBelowiOS26() ? SGAccentMark() : SGOnAccent();
+    // Save is the checkmark it is in every other sheet; Add keeps its word, which says what the button does.
+    UIImage *mark = [[UIImage systemImageNamed:@"checkmark"] imageWithTintColor:ink renderingMode:UIImageRenderingModeAlwaysOriginal];
+    UIBarButtonItem *save = _remove ? [[UIBarButtonItem alloc] initWithImage:mark style:UIBarButtonItemStyleDone target:self action:@selector(addTab)]
+                                    : [[UIBarButtonItem alloc] initWithTitle:SGL(@"Add") style:UIBarButtonItemStyleDone target:self action:@selector(addTab)];
+    if (_remove) save.accessibilityLabel = SGL(@"Save");
+    save.tintColor = SGGreen();
     for (NSNumber *state in @[@(UIControlStateNormal), @(UIControlStateHighlighted)])
         [save setTitleTextAttributes:@{NSForegroundColorAttributeName: ink, NSFontAttributeName: SGBoldTitleFont()} forState:state.unsignedIntegerValue];
     self.navigationItem.rightBarButtonItem = save;

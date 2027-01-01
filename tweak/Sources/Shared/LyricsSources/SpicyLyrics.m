@@ -525,12 +525,13 @@ static void askForKey(NSString *problem) {
         else setKey(key);
     }];
     [alert addAction:save];
-    [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Open Dashboard") style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+    // Three buttons at most: the dashboard while there is no key, Remove once there is one.
+    if (!SGSpicyLyricsKeySet()) [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Open Dashboard") style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
         [UIApplication.sharedApplication openURL:[NSURL URLWithString:kDashboard] options:@{} completionHandler:nil];
     }]];
     if (SGSpicyLyricsKeySet()) {
         [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Remove") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
-            setKey(nil);
+            SGAskToErase(SGL(@"Remove the Saved Key?"), nil, SGL(@"Remove"), ^{ setKey(nil); });
         }]];
     }
     [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];

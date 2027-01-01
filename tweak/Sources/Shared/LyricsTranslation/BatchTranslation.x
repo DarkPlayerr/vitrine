@@ -366,7 +366,7 @@ static void showBatchErrorAlert(NSString *error) {
             [alert addAction:open];
             alert.preferredAction = open;
         } else {
-            [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Dismiss") style:UIAlertActionStyleCancel handler:nil]];
+            [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
             UIAlertAction *open = [UIAlertAction actionWithTitle:SGL(@"Open Settings") style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
                 SGOpenModSettings(nil);
             }];

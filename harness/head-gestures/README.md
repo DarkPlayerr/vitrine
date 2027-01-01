@@ -32,7 +32,7 @@ listening once nothing is set to it; a seek while paused reads the paused positi
 nothing. Try it names a double nod, a shake, a still head (Nothing) and no headphones (No motion) while the switch is
 on and a song plays, and sends nothing to the player. The sheet's ring follows the head: a nod's dip takes the dot
 down and lights the ticks below it, not those above or beside, a still head brings the dot back and the ticks fade,
-and a swing to the left takes the dot left and lights the ticks there. The sheet asks for nods first, does not count one nod, Redo last
+and a swing to the left takes the dot left and lights the ticks there. The sheet asks for nods first, does not count one nod, Redo Last
 takes one off, stores the nod before the shakes and the shake at the end, with a song playing and nothing sent to
 the player meanwhile, and swaps Cancel for Done; the smallest nod it was taught then likes the song. A second
 sheet holds the motion while paused, and its Cancel after one nod keeps the stored nod and stops the motion. Forget

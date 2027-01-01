@@ -1015,8 +1015,8 @@ Shared:
                   Try it listens a few seconds and names in its row what it picked up, doing nothing to the song. A
                   sheet teaches one's own nod and shake, five of each after a tone, a ring showing the head live (a dot
                   that moves with it, ticks lighting toward where it went; SGHeadMotionListen) and five dots counting
-                  what landed, with Redo last; the threshold kept is the one that fires on all five but one at least, the nod
-                  stored before the shakes begin, so Cancel keeps it. Leaving Spotify stops the lesson, and Try again starts the
+                  what landed, with Redo Last; the threshold kept is the one that fires on all five but one at least, the nod
+                  stored before the shakes begin, so Cancel keeps it. Leaving Spotify stops the lesson, and Try Again starts the
                   gesture over. Forget shows only while something is learned.
                   The one CMHeadphoneMotionManager is lent to other features
                   (SGHeadMotionListen: the stage), and runs for them with the switch off, the detector then
@@ -1216,7 +1216,9 @@ Redesigned:
                   Spotify's is repainted, so there is no frame of the white dialog first; one that cannot be read in a second
                   is shown as Spotify's and dressed. A dialog that was answered or given up is not read again while it stays up
                   From iOS 26 the system draws Spotify's sheets, glass at rest and opaque once expanded, and SGRSheetControls.x puts
-                  the controls in them on glass: the bar buttons of Name & details and Saved in, and Saved in's find field and Sort.
+                  the controls in them on glass: the bar buttons of Name & details and Saved in, the Back of a menu's inner page, and
+                  Saved in's find field and Sort. Cancel is a cross and Save a checkmark there and over Edit playlist, the checkmark on
+                  the accent while it can be pressed; Spotify's words stay for VoiceOver. Add to Playlist gets a Close button
                   Reduce Motion: what would move fades. SGRAnimateLayout puts the new layout in place at once under a picture of the
                   old one that fades in 0.2 s, and the player opens, closes and leaves a finger the same way (PlayerMorph.x's
                   "Reduce Motion"; Spotify 9.1.78's transition keeps Spotify's own slide). Text sizes: our text grows with the
@@ -1803,7 +1805,7 @@ Redesigned:
                   (MoreSheetsGlass.x), and the Next DJ Set button drawn for this look (DJQueueButton.m)
     CoverArt/     glass for the controls of three small screens that are Spotify's flat ones: Eat this playlist, the
                   Spotify code in the ⋯ sheet, and Create cover art (CoverArt.x)
-    SongDNA/      the contributor's pop-up on the SongDNA map on glass (SongDNAPopup.x), and below iOS 26 the Report
+    SongDNA/      the contributor's pop-up on the SongDNA map on glass (SongDNAPopup.x), from iOS 26 one piece with its arrow, and below iOS 26 the Report
                   sheet's Data Sources card on the sheet's glass (SongDNAReport.x)
 
 App:

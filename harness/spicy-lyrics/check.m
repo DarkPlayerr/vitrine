@@ -38,6 +38,7 @@ SGModRow *SGStatActionRow(NSString *t, NSString *s, NSString *(^v)(void), void (
 SGModRow *SGWithStyle(SGModRow *row, SGActionStyle style) { return row; }
 UIViewController *SGTopController(void) { return nil; }
 void SGPresentDark(UIViewController *controller) {}
+void SGAskToErase(NSString *title, NSString *message, NSString *button, void (^then)(void)) {}
 static NSString *sg_language;   // the Lyrics page's translation language, nil for Any
 NSString *SGLyricsTranslationLanguage(void) { return sg_language; }
 

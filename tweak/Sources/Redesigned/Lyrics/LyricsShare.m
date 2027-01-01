@@ -102,12 +102,12 @@ UIImage *SGRLyricsCard(NSArray<NSString *> *lines, NSString *title, NSString *ar
     }
     self.title = SGL(@"Choose up to 5 lines");
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemCancel target:self action:@selector(close)];
-    UIBarButtonItem *share = [[UIBarButtonItem alloc] initWithTitle:SGL(@"Share") style:UIBarButtonItemStyleDone target:self action:@selector(share)];
-    // Spotify's bars tint everything white: from iOS 26 on that fills this button, under a title just as white.
-    share.tintColor = SGRAccent();
+    // Spotify's bars tint everything white, the fill of this button and the mark on it both.
     UIColor *ink = SGBelowiOS26() ? SGRAccent() : SGRInkOnAccent(SGRAccent());
-    for (NSNumber *state in @[@(UIControlStateNormal), @(UIControlStateHighlighted)])
-        [share setTitleTextAttributes:@{NSForegroundColorAttributeName: ink, NSFontAttributeName: SGBoldTitleFont()} forState:state.unsignedIntegerValue];
+    UIImage *mark = [[UIImage systemImageNamed:@"square.and.arrow.up"] imageWithTintColor:ink renderingMode:UIImageRenderingModeAlwaysOriginal];
+    UIBarButtonItem *share = [[UIBarButtonItem alloc] initWithImage:mark style:UIBarButtonItemStyleDone target:self action:@selector(share)];
+    share.tintColor = SGRAccent();
+    share.accessibilityLabel = SGL(@"Share");
     share.enabled = _chosen.count > 0;
     self.navigationItem.rightBarButtonItem = share;
     return self;

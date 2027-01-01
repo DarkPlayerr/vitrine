@@ -22,7 +22,8 @@
 //     agree. The main button is Components.UI.PrimaryButton (Encore.Button.Primary in the Encore Dialog), the others Components.UI.TertiaryButton (Encore.Button.Tertiary).
 //  3. A UIAlertController is built from them and presented over the app's own window. Each action fires Spotify's own
 //     button (SGRActivate), so the handler Spotify attached to it runs exactly as for a tap, and Spotify takes its own
-//     window down. A tap outside the alert is its Cancel, as for any alert.
+//     window down. Only a button that says Cancel is the alert's cancel action, which VoiceOver's escape and the Esc
+//     key press: in "Discard changes?" the quiet button is Discard.
 //  4. If the alert cannot be shown (no window of the app to show it in, or the dialog never fills in), the window is
 //     made visible again and the dialog is repainted as it was before (dressDialog): a dialog that cannot be
 //     replaced is still a dialog.
@@ -199,9 +200,16 @@ static NSString *titleOfButton(UIView *button) {
     return title.length ? title : trimmed(button.accessibilityLabel);
 }
 
+// Spotify's word for it and the system's are the same in most languages; where they are not, no button is the cancel action.
+static BOOL saysCancel(NSString *title) {
+    NSString *system = [[NSBundle bundleForClass:UIApplication.class] localizedStringForKey:@"Cancel" value:@"Cancel" table:nil];
+    return [title localizedCaseInsensitiveCompare:system] == NSOrderedSame || [title localizedCaseInsensitiveCompare:SGL(@"Cancel")] == NSOrderedSame;
+}
+
 static BOOL before(UIView *a, UIView *b, UIView *root) {
     CGPoint pa = [a convertPoint:CGPointZero toView:root], pb = [b convertPoint:CGPointZero toView:root];
-    return fabs(pa.y - pb.y) > 1 ? pa.y < pb.y : pa.x < pb.x;
+    if (fabs(pa.y - pb.y) > 1) return pa.y < pb.y;
+    return root.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft ? pa.x > pb.x : pa.x < pb.x;
 }
 
 // What the dialog says, read off its views: @"title", @"message", @"buttons" (dictionaries of @"title" and @"view",
@@ -294,6 +302,19 @@ static void restoreLater(SGRDialogTake *take) {
     restoreAfter(take, 0);
 }
 
+// The system shows two buttons in the order they were added, side by side while both fit half the alert and stacked when
+// one does not. The main button belongs at the trailing side of a row and at the top of a stack.
+static NSArray<NSDictionary *> *inAlertOrder(NSArray<NSDictionary *> *buttons) {
+    if (buttons.count != 2 || isPrimary(buttons[0][@"view"]) == isPrimary(buttons[1][@"view"])) return buttons;
+    NSDictionary *main = isPrimary(buttons[0][@"view"]) ? buttons[0] : buttons[1], *quiet = main == buttons[0] ? buttons[1] : buttons[0];
+    static const CGFloat kHalfButtonText = 112;   // half the alert, less the button's own padding
+    UIFont *font = [UIFont systemFontOfSize:[UIFont preferredFontForTextStyle:UIFontTextStyleBody].pointSize weight:UIFontWeightMedium];
+    for (NSDictionary *button in buttons) {
+        if ([button[@"title"] sizeWithAttributes:@{NSFontAttributeName: font}].width > kHalfButtonText) return @[main, quiet];
+    }
+    return @[quiet, main];
+}
+
 static BOOL presentNotification(SGRDialogTake *take, NSDictionary *read) {
     UIViewController *presenter = appPresenter(take.window);
     if (!presenter || presenter.isBeingDismissed || presenter.isBeingPresented) return NO;
@@ -304,12 +325,12 @@ static BOOL presentNotification(SGRDialogTake *take, NSDictionary *read) {
     alert.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     BOOL haveCancel = NO;
     UIAlertAction *main = nil;
-    for (NSDictionary *entry in read[@"buttons"]) {
+    for (NSDictionary *entry in inAlertOrder(read[@"buttons"])) {
         UIView *button = entry[@"view"];
         BOOL primary = isPrimary(button);
         // One Cancel at most, and only among the quiet buttons: an alert refuses two.
         UIAlertActionStyle style = UIAlertActionStyleDefault;
-        if (!primary && !haveCancel) {
+        if (!primary && !haveCancel && saysCancel(entry[@"title"])) {
             style = UIAlertActionStyleCancel;
             haveCancel = YES;
         }
@@ -458,9 +479,9 @@ static void watchGone(UIWindow *window) {
 }
 
 static void lookForDialog(UIWindow *window) {
-    if (!dialogWindow(window)) return;
+    if (window.hidden || window.windowLevel <= UIWindowLevelNormal) return;
     SGRDialogTake *current = objc_getAssociatedObject(window, &kTakeKey);
-    if (current && !current.done) return;
+    if ((current && !current.done) || !dialogWindow(window)) return;
     UIView *dialog = dialogIn(window);
     if (!dialog || dialog == current.over) return;
     if (takeOver(window)) watchGone(window);

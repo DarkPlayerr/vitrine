@@ -1893,12 +1893,13 @@ static NSArray<NSString *> *modelMenu(const SGAIProvider *p) {
 
 // The prompt in a sheet: the checkmark stores it, Reset to default in the ⋯ menu puts Vitrine's back in the field. Stored equal to the
 // default, or empty, it is removed, so a later change to the default reaches it.
-@interface SGPromptEditor : UIViewController
+@interface SGPromptEditor : UIViewController <UITextViewDelegate, UIAdaptivePresentationControllerDelegate>
 - (instancetype)initWithBatch:(BOOL)batch;
 @end
 
 @implementation SGPromptEditor {
     UITextView *_text;
+    NSString *_opened;   // the text as the sheet opened: anything else is asked about before it goes
     BOOL _batch;
 }
 
@@ -1920,6 +1921,8 @@ static NSArray<NSString *> *modelMenu(const SGAIProvider *p) {
     _text.alwaysBounceVertical = YES;
     _text.keyboardDismissMode = UIScrollViewKeyboardDismissModeInteractive;
     _text.text = _batch ? SGLyricsBatchPromptTemplate() : promptTemplate();
+    _opened = _text.text;
+    _text.delegate = self;
     _text.translatesAutoresizingMaskIntoConstraints = NO;
     [self.view addSubview:_text];
     UILabel *note = [UILabel new];
@@ -1970,7 +1973,7 @@ static NSArray<NSString *> *modelMenu(const SGAIProvider *p) {
             NSString *text = kPromptStyleTexts[i];
             UIAction *item = [UIAction actionWithTitle:SGL(kPromptStyles[i]) image:nil identifier:nil handler:^(UIAction *action) {
                 SGPromptEditor *strong = weakSelf;
-                if (strong) strong->_text.text = text;
+                [strong fill:text];
             }];
             item.state = [current isEqualToString:text] ? UIMenuElementStateOn : UIMenuElementStateOff;
             [items addObject:item];
@@ -1983,12 +1986,48 @@ static NSArray<NSString *> *modelMenu(const SGAIProvider *p) {
     return more;
 }
 
+- (void)viewWillAppear:(BOOL)animated {
+    [super viewWillAppear:animated];
+    self.navigationController.presentationController.delegate = self;
+}
+
+- (BOOL)isDirty {
+    return ![_text.text isEqualToString:_opened];
+}
+
+// A swipe down then asks before the text goes (presentationControllerDidAttemptToDismiss:).
+- (void)textViewDidChange:(UITextView *)textView {
+    self.navigationController.modalInPresentation = self.isDirty;
+}
+
+// Text set in code calls no delegate.
+- (void)fill:(NSString *)text {
+    _text.text = text;
+    [self textViewDidChange:_text];
+}
+
 - (void)close {
-    [self dismissViewControllerAnimated:YES completion:nil];
+    if (self.isDirty) [self confirmDiscard];
+    else [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+- (void)confirmDiscard {
+    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:nil message:nil preferredStyle:UIAlertControllerStyleActionSheet];
+    [sheet addAction:[UIAlertAction actionWithTitle:SGL(@"Discard Changes") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
+        [self dismissViewControllerAnimated:YES completion:nil];
+    }]];
+    [sheet addAction:[UIAlertAction actionWithTitle:SGL(@"Keep Editing") style:UIAlertActionStyleCancel handler:nil]];
+    sheet.popoverPresentationController.barButtonItem = self.navigationItem.leftBarButtonItem;
+    SGPresentDark(sheet);
+    [self presentViewController:sheet animated:YES completion:nil];
+}
+
+- (void)presentationControllerDidAttemptToDismiss:(UIPresentationController *)presentationController {
+    [self confirmDiscard];
 }
 
 - (void)reset {
-    _text.text = _batch ? kDefaultBatchPrompt : kDefaultPrompt;
+    [self fill:_batch ? kDefaultBatchPrompt : kDefaultPrompt];
 }
 
 - (void)save {
@@ -1998,7 +2037,7 @@ static NSArray<NSString *> *modelMenu(const SGAIProvider *p) {
     if (!prompt.length || [prompt isEqualToString:def]) [NSUserDefaults.standardUserDefaults removeObjectForKey:key];
     else [NSUserDefaults.standardUserDefaults setObject:prompt forKey:key];
     SGLog(@"ai: %@ prompt %@", _batch ? @"batch" : @"", storedString(key) ? [@"edited, " stringByAppendingString:fingerprint(prompt)] : @"default");
-    [self close];
+    [self dismissViewControllerAnimated:YES completion:nil];
 }
 @end
 
