@@ -50,8 +50,6 @@
 static const CGFloat kLonePadding = 2, kLinePadding = 6.5, kCoverPadding = 4;
 // Between the end of the title's text and the badge drawn after it.
 static const CGFloat kBadgeGap = 4;
-// From the end of a hairline to the page's edge, the Music app's; Local Files' end where a playlist's do.
-static const CGFloat kHairlineEnd = 20;
 // Between the number's column and the text.
 static const CGFloat kNumberGap = 12;
 // The room of a download mark and an explicit badge before the second line.
@@ -66,10 +64,11 @@ static void clearSurface(UIView *view) {
     if (color && SGIsBaseSurface(color.CGColor)) view.backgroundColor = UIColor.clearColor;
 }
 
-// Under the text rather than the whole row, as the Music app draws it, one pixel thick; `end` is the room after it. As
+// Under the text rather than the whole row, as the Music app draws it, one pixel thick, to the page's margin. As
 // long as the cell is wide: the row in it takes a new width only after this pass. `inset` is the room the track number
 // takes at the leading edge, 0 without one.
-static void applyHairline(UIView *row, UIView *cell, CGFloat inset, CGFloat end) {
+static void applyHairline(UIView *row, UIView *cell, CGFloat inset) {
+    CGFloat end = SGRSideMargin;
     BOOL rtl = row.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
     SGRLayoutHairline(row, &kLineKey, rtl ? end : SGRSideMargin + inset, MAX(0, cell.bounds.size.width - SGRSideMargin - end - inset));
 }
@@ -537,7 +536,7 @@ static void applyRow(UIView *cell, UIView *page) {
     clearSurface(cell);
     UIView *row = SGRFindByIdentifier(cell, @"Components.UI.RetrievalRow*", &kRowKey);
     if (!row) {
-        if (SGRAlbumIsLocalFiles(page) && SGRAlbumGlassImport((UICollectionViewCell *)cell)) {
+        if (SGRAlbumIsLocalFiles(page) && SGRAlbumDressImport((UICollectionViewCell *)cell)) {
             // Its cell has one pass, with the row still 0x0: the row's own brings the next.
             UIView *import = SGRFindByIdentifier(cell, @"Encore.ListRow", &kImportRowKey);
             if (import) noteSize(import);
@@ -580,7 +579,7 @@ static void applyRow(UIView *cell, UIView *page) {
         [((UICollectionViewCell *)cell).contentView layoutIfNeeded];
         inset = SGRAlbumPlaceLocalRow(row, title, subtitle);
     }
-    applyHairline(row, cell, inset, SGRAlbumIsLocalFiles(page) ? SGRSideMargin : kHairlineEnd);
+    applyHairline(row, cell, inset);
     applyCredit(cell, row, page, inset);
     noteSize(row);
 }

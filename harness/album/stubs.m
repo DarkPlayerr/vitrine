@@ -85,7 +85,7 @@ void SGSpotifyShowCover(NSString *showURI, void (^done)(UIImage *)) { if (done) 
 void SGRAlbumAskCounts(UIView *page, NSString *albumID) {}
 NSString *SGRAlbumCountOf(UIView *page, UIView *row, BOOL *coming) { *coming = NO; return nil; }
 UIView *SGRAlbumLayCount(UIView *row, UILabel *artists, NSString *text, CGFloat end) { return nil; }
-BOOL SGRAlbumGlassImport(UICollectionViewCell *cell) { return NO; }
+BOOL SGRAlbumDressImport(UICollectionViewCell *cell) { return NO; }
 BOOL SGRAlbumLocalLineChanged(UIView *artists) { return NO; }
 CGFloat SGRAlbumPlaceLocalRow(UIView *row, UIView *title, UIView *artists) { return 0; }
 void SGRShowDressPage(UIView *page) {}

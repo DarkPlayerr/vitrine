@@ -131,11 +131,11 @@ BOOL SGRAlbumLocalLineChanged(UIView *artists) {
 
 // The Import row over the files is an Encore.ListRow with no identifier of its own but its word, which is Spotify's
 // language's: its square is told by what it is, a plain view of 48pt with Encore's icon in it, painted #2A2A2A.
-BOOL SGRAlbumGlassImport(UICollectionViewCell *cell) {
-    static BOOL on;
+BOOL SGRAlbumDressImport(UICollectionViewCell *cell) {
+    if (SGBelowiOS26()) return NO;
+    static BOOL glass;   // Glass add buttons, read at launch
     static dispatch_once_t once;
-    dispatch_once(&once, ^{ on = !SGBelowiOS26() && SGHidden(SGRKeyGlassAddButtons); });
-    if (!on) return NO;
+    dispatch_once(&once, ^{ glass = SGHidden(SGRKeyGlassAddButtons); });
     [cell.contentView layoutIfNeeded];
     UIView *box = SGFindRemembered(cell, &kImportKey, ^BOOL(UIView *v) {
         // The glass takes the icon's place as the first subview, and the paint is gone by then.
@@ -144,11 +144,12 @@ BOOL SGRAlbumGlassImport(UICollectionViewCell *cell) {
             && v.backgroundColor && SGClassNamed(v.subviews.firstObject.class, @"IconView");
     });
     if (!box) return YES;
-    if (box.backgroundColor) box.backgroundColor = nil;
+    UIColor *fill = glass ? nil : SGRCardFilm();
+    if (box.backgroundColor != fill) box.backgroundColor = fill;
     if (box.layer.cornerRadius != SGRRadiusThumb) {
         box.layer.cornerRadius = SGRRadiusThumb;
         box.layer.cornerCurve = kCACornerCurveContinuous;
     }
-    SGRGlassRoundedInside(box, &kImportGlassKey, box.bounds.size, SGRRadiusThumb);
+    if (glass) SGRGlassRoundedInside(box, &kImportGlassKey, box.bounds.size, SGRRadiusThumb);
     return YES;
 }

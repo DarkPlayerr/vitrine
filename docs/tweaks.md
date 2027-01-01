@@ -1613,7 +1613,8 @@ Redesigned:
     Profile/      below iOS 26, the lists a profile opens (Followers, Following, playlists): UIKit's bar with the back
                   button on a glass circle, the title on a glass capsule and Spotify's dark blur behind the bar hidden
                   while such a page is on top; the page that adds playlists to the profile has that bar without a capsule
-                  (it has no title) and the queue's glass behind its Remove from profile button (Profile.h lists its files)
+                  (it has no title) and the queue's glass behind its Remove from profile button (Profile.h lists its files). From iOS 26 the
+                  playlists on a person's page have the ⋯ where an album's row has it, a hairline between them and a cover's corners (ProfileRows.x)
     Library/      Your Library the way Home and Search have their headers: a large title at the leading edge, the avatar
                   at the trailing edge with the search and create buttons before it, the header's scrim gone and, from iOS 26, a black fade in its place once the list is scrolled
                   (SGRLibraryShadeHeader), each row's
@@ -1655,7 +1656,8 @@ Redesigned:
                   a mixed playlist keeps Spotify's own height and has no hairline (PlaylistRows.x).
                   Glass add buttons (the same page, from iOS 26, `spotifyglass.redesign.playlist.glassAddButtons`, off until
                   switched on, read at launch) puts the square of a playlist's Add songs row (PlaylistAddSongs.x) and of
-                  Local Files' Import row (Album/AlbumLocalRows.m) on Liquid Glass, with a cover's corners.
+                  Local Files' Import row (Album/AlbumLocalRows.m) on Liquid Glass, with a cover's corners; with it off they have
+                  those corners and the cards' white film.
                   Local Files is treated the same way, with a cover drawn here (its Library tile, a folder on navy).
                   Spotify 9.2.10 gives some accounts a Local Files on the album page's template instead (imports, a find row and
                   no cover): Album/AlbumHeader.x gives that one the same drawn cover (Kit/SGRDrawnCover.h),
@@ -1785,7 +1787,9 @@ Redesigned:
                   page's Show more and See discography are flat capsules with no ring (ArtistAbout.x), and Popular's songs have a
                   hairline between them (ArtistSections.x). Other cards have that same film and the 16 pt corners (Kit/SGRContentCard.h,
                   Pages/ContentCards.x): a podcast's subscriber banner and trailer, Live Events' first concert and Home's
-                  promotion; the concerts' purple promotion has the corners alone. With the Artist logos switch on, the header draws the artist's logo in place of the name, as Apple Music
+                  promotion; the concerts' purple promotion has the corners alone. A genre's page and Live Events go to black under their
+                  bar once scrolled, as these pages go to their color (Pages/HeaderShade.x), and the section headings of Live Events,
+                  a profile and a podcast are as large as every other page's (Kit/SGRHeadingSize.x). With the Artist logos switch on, the header draws the artist's logo in place of the name, as Apple Music
                   shows it (fetched by SGMotionArtistLogo; ArtistHeader.x). With that switch on, a long press of the name
                   or the logo offers Choose logo (from Photos or from Files) and, once the user has chosen one, Edit logo and
                   Remove logo. A pick is read in the background into the temporary folder (SGRLogoImport, Kit/SGRLogoPicture.m)
