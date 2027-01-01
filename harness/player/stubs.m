@@ -348,6 +348,7 @@ void MSHookMessageEx(Class _class, SEL message, IMP hook, IMP *old) {
 #import "Shared/SponsorBlock/SGSponsorBlockOverlay.h"
 #import "Redesigned/Kit/SGRRepaint.h"
 #import "Redesigned/Kit/SGRRestyle.h"
+#import "Redesigned/Kit/SGRSideways.h"
 #import "Redesigned/Navbar/Navbar.h"
 #import "Redesigned/NowPlayingBar/NowPlayingBar.h"
 #import "Redesigned/Player/Player.h"
@@ -382,6 +383,13 @@ BOOL SGRLegacyTabBarOn(void) { return NO; }
 void SGRSetTabBarScrollSquish(CGFloat progress, BOOL animated) {}
 void SGRNowPlayingBarFollowTabBar(void) {}
 void SGRRefreshNowPlayingBar(void) {}
+CGRect SGRNowPlayingCardFrameIn(__unused UIView *host, __unused CGFloat *radius) { return CGRectNull; }
+UIView *SGRNowPlayingArtworkView(void) { return nil; }
+// SGRSideways.m: harness/landscape-header-safe-area checks the real frames.
+SGRSidewaysQueueFrames SGRSidewaysQueueFramesFor(CGSize size, __unused UIEdgeInsets safe, CGFloat artworkEnd, __unused CGFloat detailsStart, __unused BOOL rtl) {
+    CGRect pane = CGRectMake(artworkEnd, 0, MAX(0, size.width - artworkEnd), size.height);
+    return (SGRSidewaysQueueFrames){ .pane = pane, .list = (CGRect){CGPointZero, pane.size} };
+}
 
 // PlayerPhoto.m: no photo picked, and what the picker would run once one is.
 UIImage *SGRPlayerPhoto(void) { return nil; }
