@@ -1210,11 +1210,13 @@ Redesigned:
                   The page behind it is only dimmed a little (kScrimAlert, kScrimSheet), never blurred
                   Spotify's own white pop-up dialogs (Get smoother transitions, Discard changes?, Make this playlist private?,
                   Update preferred location: id=PopUp.Dialog and PopUpConfirmationDialog, each in a window of its own) are
-                  shown the same way below iOS 26: the window goes invisible the moment the dialog comes into it, the dialog's
+                  shown the same way, from iOS 26 as the system's own glass alert: the window goes invisible the moment the dialog comes into it, the dialog's
                   title, text and buttons are read once Spotify has filled them in, and a UIAlertController made of them is
                   presented over the app's window (SGRDialogPopups.x), its actions firing Spotify's own buttons. Nothing of
                   Spotify's is repainted, so there is no frame of the white dialog first; one that cannot be read in a second
                   is shown as Spotify's and dressed. A dialog that was answered or given up is not read again while it stays up
+                  From iOS 26 the system draws Spotify's sheets, glass at rest and opaque once expanded, and SGRSheetControls.x puts
+                  the controls in them on glass: the bar buttons of Name & details and Saved in, and Saved in's find field and Sort.
                   Reduce Motion: what would move fades. SGRAnimateLayout puts the new layout in place at once under a picture of the
                   old one that fades in 0.2 s, and the player opens, closes and leaves a finger the same way (PlayerMorph.x's
                   "Reduce Motion"; Spotify 9.1.78's transition keeps Spotify's own slide). Text sizes: our text grows with the

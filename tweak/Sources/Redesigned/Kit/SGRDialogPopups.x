@@ -1,4 +1,4 @@
-// Redesign, iOS < 26: Spotify's own white pop-up dialogs, shown as the system's notification: a UIAlertController, which
+// Redesign: Spotify's own white pop-up dialogs, shown as the system's notification: a UIAlertController, which
 // SGRAlertHook.x draws as the redesign's alert below iOS 26 (SGRAlertScreen.m: a glass card with 35pt corners, white
 // text, a capsule button filled with the accent for the main action and one of 10% white for the rest) and the system
 // draws as its own glass alert from iOS 26 on.
@@ -33,7 +33,7 @@
 // The dialog is found from its window, not from a hook on every view: a window above the app's (a plain UIWindow or one
 // of Spotify's, never UIKit's own keyboard and text effect windows) is looked through as it is shown, laid out or given a
 // view, and a moment after it is shown, as Spotify fills it in; its taking down is seen as the window is hidden or no
-// longer holds the dialog. On iOS 26 none of this runs, and Spotify's dialogs are its own, as on main.
+// longer holds the dialog.
 //
 // Create cover art > Cancel > "Are you sure" is a web page, not a view of Spotify's: nothing to replace.
 #import "Core/SGCore.h"
@@ -510,6 +510,6 @@ static void lookSoon(UIWindow *window) {
 %end
 
 %ctor {
-    if (!SGRedesignedUI() || !SGBelowiOS26()) return;
+    if (!SGRedesignedUI()) return;
     %init(SGRDialogs);
 }

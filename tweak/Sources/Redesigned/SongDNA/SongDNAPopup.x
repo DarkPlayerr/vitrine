@@ -8,8 +8,12 @@
 // capsule. Nothing of Spotify's is replaced, so the name still opens the contributor and the button still plays the
 // blend.
 //
+// From iOS 26 the pane is the system's glass as it comes, and the only glass: a circle or a capsule on it would be glass on
+// glass.
+//
 // The card is laid out and painted after it is attached, so the pass runs from its layout and again a moment later.
-// The little arrow (SongDNA_MapKit.ArrowView) that points from the card at the contributor is left as Spotify draws it.
+// The little arrow (SongDNA_MapKit.ArrowView) that points from the card at the contributor is left as Spotify draws it
+// below iOS 26; from 26 its near black, which stood out against the glass, is the tone the glass has over the map.
 #import <objc/runtime.h>
 #import "Core/SGCore.h"
 #import "Redesigned/Kit/SGRKit.h"
@@ -30,12 +34,41 @@ static UIView *cardOf(UIView *popup) {
     return nil;
 }
 
+static void systemPane(UIView *card) {
+    UIView *glass = SGGlassFor(card, &kPaneKey);
+    if (glass.overrideUserInterfaceStyle != UIUserInterfaceStyleDark) glass.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    if (CGRectEqualToRect(glass.frame, card.bounds)) return;
+    glass.userInteractionEnabled = NO;
+    glass.accessibilityElementsHidden = YES;
+    glass.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    glass.frame = card.bounds;
+    SGShapeGlass(glass, kPopupRadius, NO);
+}
+
+// The arrow beside the card: one shape, which Spotify fills with the card's old grey.
+static void lightenArrow(UIView *popup) {
+    for (UIView *view in popup.superview.subviews) {
+        if (!SGClassEndsWith(view.class, @"ArrowView")) continue;
+        for (CALayer *layer in view.layer.sublayers) {
+            if (![layer isKindOfClass:CAShapeLayer.class]) continue;
+            CGColorRef tone = [UIColor colorWithWhite:1 alpha:0.16].CGColor;
+            CAShapeLayer *shape = (CAShapeLayer *)layer;
+            if (!shape.fillColor || !CGColorEqualToColor(shape.fillColor, tone)) shape.fillColor = tone;
+        }
+    }
+}
+
 static void dressPopup(UIView *popup) {
     if (popup.bounds.size.width < 1 || popup.bounds.size.height < 1) return;
     UIView *card = cardOf(popup);
     if (!card) return;
-    SGRGlassPaneIn(card, &kPaneKey, kPopupRadius);
+    if (SGBelowiOS26()) SGRGlassPaneIn(card, &kPaneKey, kPopupRadius);
+    else systemPane(card);
     card.backgroundColor = UIColor.clearColor;
+    if (!SGBelowiOS26()) {
+        lightenArrow(popup);
+        return;
+    }
 
     SGForEachView(popup, ^(UIView *view) {
         if (SGClassEndsWith(view.class, @"ChevronView") && view.bounds.size.width > 1) {
@@ -64,7 +97,7 @@ static void dressPopup(UIView *popup) {
 %end
 
 %ctor {
-    if (!SGRedesignedUI() || !SGBelowiOS26()) return;
+    if (!SGRedesignedUI()) return;
     Class popup = SGRSwiftClass(@"SongDNA_MapKit", @"DNAPopupView");
     if (!popup) {
         SGLog(@"class SongDNA_MapKit.DNAPopupView not found, the contributor pop-up keeps Spotify's grey");
