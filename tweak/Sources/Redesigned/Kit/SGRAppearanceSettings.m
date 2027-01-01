@@ -33,13 +33,15 @@ SGRSaveLook SGRSaveLookPicked(void) {
 }
 
 static SGModRow *saveRow(void) {
-    SGModRow *row = SGPictureRow(@"Save button", @[@"Circle", @"No circle", @"Star"], ^NSInteger { return SGRSaveLookPicked(); },
+    NSArray<NSString *> *choices = @[@"Circle", @"No circle", @"Star"];
+    SGModRow *row = SGPictureRow(@"Save button", choices, ^NSInteger { return SGRSaveLookPicked(); },
                                  ^(NSInteger index) { SGSetInt(SGRKeySaveLook, index); }, ^UIImage *(NSInteger index, CGSize size) {
         SGRMiniature looks[] = {SGRMiniatureCircledTick, SGRMiniaturePlainTick, SGRMiniatureStarTick};
         return SGRMiniatureImage(looks[index], size);
     });
     row.pictureSize = CGSizeMake(72, 96);
     row.picturesLead = YES;
+    row.value = ^NSString *{ return SGL(choices[(NSUInteger)SGRSaveLookPicked()]); };
     row.subtitle = @"On songs, albums and playlists, before and after you save them";
     row.searchTerms = @[@"Like"];
     return SGNeedsRestart(SGFormerly(row, @"Plain checkmark"));

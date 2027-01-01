@@ -57,3 +57,17 @@ For the native page, omit `redesign`. The app writes `Documents/appearance-verif
 checks cover accent selection, visual glass choices, the live material's tint/interactivity, unchanged preview height,
 and restart bookkeeping; the native run checks the background switch and absence of modern glass controls. Each verify
 launch resets only the relevant harness-local test keys. No Spotify installation or protected media is needed.
+
+## Appearance option cards
+
+The harness now builds the actual theme pictures and App icon row, with three original synthetic icons
+in its own bundle. It does not install or modify Spotify. The fixture font families are Avenir Next and Georgia.
+
+    xcrun simctl launch <udid> com.vojta.appearancepageharness redesign verify-options
+
+Omit `redesign` to verify the native look. The report is `Documents/appearance-options-verification.txt`
+inside the harness's data container. These checks exercise the real card controls, selected names,
+restoration of previous choices, theme renderings, font specimens and Home Screen sample. Only the
+preview is tested for app icons automatically: no request to modify the actual icon is made by the
+verification, because the operating system may present a confirmation for that separate action.
+The fixture icons are deliberately synthetic, and do not enter the application source/resources.
