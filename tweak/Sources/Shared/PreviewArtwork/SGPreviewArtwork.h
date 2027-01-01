@@ -28,8 +28,10 @@ static inline void SGPreviewLoadArtwork(NSString *url, SGPreviewArtworkCompletio
     if ([cached isKindOfClass:UIImage.class]) { completion(cached); return; }
     if (cached == NSNull.null) { completion(nil); return; }
     if ([cached isKindOfClass:NSMutableArray.class]) { [cached addObject:[completion copy]]; return; }
+    NSURL *address = [NSURL URLWithString:url];
+    if (!address) { completion(nil); return; }
     cache[url] = [NSMutableArray arrayWithObject:[completion copy]];
-    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:url]
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:address
         cachePolicy:NSURLRequestUseProtocolCachePolicy timeoutInterval:12];
     [[NSURLSession.sharedSession dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
         NSHTTPURLResponse *http = [response isKindOfClass:NSHTTPURLResponse.class] ? (NSHTTPURLResponse *)response : nil;
