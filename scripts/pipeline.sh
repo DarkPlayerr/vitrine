@@ -10,6 +10,8 @@
 # it and the Watch app's ids to the signing App ID, and sign the Watch app with a profile of its own that covers
 # the Watch.
 #
+# The result is also compressed into <out.ipa>.zip, beside it.
+#
 # Every icons/NAME.png becomes an alternate icon (icons/README.md). --eevee-icons adds EeveeSpotify's (docs/eevee-icons.md).
 # --shaders puts a shader pack of yours in the app, for Clover to import at its first start (docs/clover.md).
 # --safari-links adds the Safari extension that opens Spotify links in the app (docs/safari-links.md).
@@ -49,7 +51,7 @@ while [ $# -gt 0 ]; do
     --eevee-icons) EEVEE_ICONS="$ROOT/out/.eevee-icons"; shift ;;
     --safari-links) SAFARI_LINKS=1; shift ;;
     --keep-watch) KEEP_WATCH=1; shift ;;
-    -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
     *) IN="$1"; shift ;;
   esac
 done
@@ -314,5 +316,9 @@ fi
 mv -f "$OUT" "$FINAL"
 OUT="$FINAL"
 echo "==> done: $OUT"
+echo "==> compressing to $OUT.zip"
+# zip adds to an archive that is already there, so the last build's goes first.
+rm -f "$OUT.zip"
+zip -j -q "$OUT.zip" "$OUT"
 [ "$INSTALL" = 1 ] && exec "$ROOT/scripts/install.sh" "$OUT"
 exit 0
