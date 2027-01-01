@@ -13,9 +13,13 @@ typedef struct { double minimum, maximum; } SGLumaBounds;
 @end
 
 static const NSUInteger kLight = 1, kDark = 2;
-// Of the mean over one tracker's area. The white text of a list on black stays under both; a white cover that reaches the
-// text does not.
-static const SGLumaBounds kBounds = {0.08, 0.12};
+// This fork keeps the bars as #602 first made them: the mean behind the whole pane, bright once a little under half of it is
+// white and dark again only well below. Upstream's follow-up dims from 0.12, measured close around the mini player's two
+// lines: the bars were dark most of the time, and black glass over a black page could not be seen.
+static const SGLumaBounds kBarBounds = {0.3, 0.45};
+// Upstream's, for a banner or a toast (SGKeepGlassReadable). The white text of a list on black stays under both; a white
+// cover that reaches the text does not.
+static const SGLumaBounds kBannerBounds = {0.08, 0.12};
 // Text takes light from this far around it, as glass blurs what is behind. A tracker tells a mean, in which one cover under
 // a long line would be lost, so a part of a pane has a row of trackers, each about half a small cover wide. On an iPad's
 // long line they are wider, up to 90 pt, and no more than eight.
@@ -27,6 +31,7 @@ static const NSUInteger kMostTrackers = 8;
 @property (nonatomic) CGRect part;   // in the target's coordinates, null for all of it
 @property (nonatomic, copy) void (^changed)(UIView *view);
 @property (nonatomic) BOOL bright;
+@property (nonatomic) BOOL banner;   // a banner's or a toast's, set before it is first laid out
 @end
 
 @implementation SGLumaWatch {
@@ -68,7 +73,7 @@ static const NSUInteger kMostTrackers = 8;
         [_trackers removeLastObject];
     }
     while (_trackers.count < count) {
-        UIView *tracker = (UIView *)[[NSClassFromString(@"_UILumaTrackingBackdropView") alloc] initWithTransitionBoundaries:kBounds delegate:self frame:CGRectZero];
+        UIView *tracker = (UIView *)[[NSClassFromString(@"_UILumaTrackingBackdropView") alloc] initWithTransitionBoundaries:_banner ? kBannerBounds : kBarBounds delegate:self frame:CGRectZero];
         tracker.userInteractionEnabled = NO;
         [_trackers addObject:tracker];
         [self addSubview:tracker];
@@ -179,6 +184,7 @@ BOOL SGBrightBehind(UIView *view, void (^changed)(UIView *view)) {
 void SGMeasureBehind(UIView *view, CGRect part) {
     if (!trackerAvailable()) return;
     SGLumaWatch *watch = watchOf(view);
+    if (!watch.banner) return;   // a bar is measured whole (kBarBounds)
     if (CGRectEqualToRect(watch.part, part)) return;
     watch.part = part;
     if (watch.superview) [watch place];
@@ -208,6 +214,7 @@ void SGKeepGlassReadableThen(UIView *surface, UIVisualEffectView *glass, void (^
     static char kDimmedKey;
     if (SGBelowiOS26() || !surface || !glass.effect) return;
     __weak UIVisualEffectView *weakGlass = glass;
+    if (trackerAvailable()) watchOf(surface).banner = YES;
     BOOL bright = SGBrightBehind(surface, ^(UIView *view) { SGKeepGlassReadableThen(view, weakGlass, turned); });
     NSNumber *was = objc_getAssociatedObject(glass, &kDimmedKey);
     if (was ? was.boolValue == bright : !bright) return;
