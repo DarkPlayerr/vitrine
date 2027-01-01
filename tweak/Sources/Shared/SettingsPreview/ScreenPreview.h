@@ -6,6 +6,8 @@
 typedef UIView *(^SGScreenPreviewDrawing)(NSInteger context, NSArray<SGModRow *> *rows);
 UIViewController *SGScreenPreviewPage(NSString *title, NSString *intro, NSArray<SGModSection *> *sections,
     NSString *footer, NSArray<NSString *> *contexts, NSArray<NSNumber *> *sectionContexts, SGScreenPreviewDrawing drawing);
+UIViewController *SGScreenPreviewHeroPage(NSString *title, NSString *intro, NSArray<SGModSection *> *sections,
+    NSString *footer, NSArray<NSString *> *contexts, NSArray<NSNumber *> *sectionContexts, SGScreenPreviewDrawing drawing);
 
 // Convenience for independent original preview scenes. These do not read
 // account state, start playback, fetch content or change a preference.
