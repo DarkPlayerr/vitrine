@@ -5,7 +5,7 @@
 // Spotify's own scrim behind the header goes with it, since it would only mute the color.
 //
 // Which color it fades, how strong it is and how far down it reaches come from the choice tables
-// in HomeGradientChoices.m, read on every layout pass, so all three apply without restarting
+// in HomeGradientChoices.m, as the numbers behind them do, read on every layout pass, so all three apply without restarting
 // Spotify. The switch itself is read once, in the %ctor, and still needs a restart.
 //
 // Tree (trees/home.txt): FunkisViewController.view holds the page, a 402x112 wrapper around
@@ -23,41 +23,13 @@
 static const CGFloat kLevelHeight = 52;
 static const CGFloat kOverscroll = 600;
 
-// Each table is indexed by the choice of the same name in HomeGradientChoices.m and is as long as
-// that list of names.
-// The colors are there too (SGHomeTint).
-//
-// Sampled off the design: #0B4110 at the top of the screen, level behind the header, gone by 390pt,
-// which is Medium at Medium.
-static const CGFloat kStrengths[] = {0.62, 1.0, 1.45};
-// 0 stands for the whole screen, which is only known once the page has been laid out.
-static const CGFloat kHeights[] = {260, 390, 560, 0};
-
-#define SGCount(table) (sizeof(table) / sizeof((table)[0]))
-
 static char kGradientKey, kStrippedKey;
-
-static NSUInteger clamp(NSInteger index, NSUInteger count) {
-    if (index < 0) return 0;
-    return (NSUInteger)index >= count ? count - 1 : (NSUInteger)index;
-}
 
 static UIColor *unpacked(uint32_t rgb) {
     return [UIColor colorWithRed:((rgb >> 16) & 0xFF) / 255.0
                            green:((rgb >> 8) & 0xFF) / 255.0
                             blue:(rgb & 0xFF) / 255.0
                            alpha:1];
-}
-
-// Strength is the color itself taken up or down rather than its alpha, so that Subtle stays as
-// saturated as Bold instead of washing out into the page behind it.
-static uint32_t strengthened(uint32_t rgb, CGFloat factor) {
-    uint32_t out = 0;
-    for (int shift = 16; shift >= 0; shift -= 8) {
-        uint32_t channel = (uint32_t)round(MIN(255.0, ((rgb >> shift) & 0xFF) * factor));
-        out |= channel << shift;
-    }
-    return out;
 }
 
 // A view of its own, so the wash follows the page's layout passes instead of animating itself
@@ -126,10 +98,8 @@ static void layoutGradient(UIScrollView *list) {
     if (sg_homeRoot != list) sg_homeRoot = list;
     stripCells(list);
 
-    CGFloat height = kHeights[clamp(SGHomeChoiceValue(SGHomeChoiceHeight), SGCount(kHeights))];
-    CGFloat span = height > 0 ? height : list.bounds.size.height;
-    uint32_t color = strengthened(SGHomeTint(SGHomeChoiceValue(SGHomeChoiceTint)),
-                                  kStrengths[clamp(SGHomeChoiceValue(SGHomeChoiceStrength), SGCount(kStrengths))]);
+    CGFloat span = SGHomeWashHeight(list.bounds.size.height);
+    uint32_t color = SGHomeWashColor();
 
     CGRect frame = CGRectMake(0, -kOverscroll - list.adjustedContentInset.top,
                               list.bounds.size.width, kOverscroll + span);

@@ -69,7 +69,7 @@ int main(int argc, char **argv) {
             expect(follows(font, pixel ? UIFontDescriptorSystemDesignMonospaced : UIFontDescriptorSystemDesignRounded), pixel ? @"the pixel look" : @"the bubbles look", font);
         }
         UIFont *clock = largest([[SGLiveActivityPreview alloc] initWithFrame:CGRectMake(0, 0, 393, 300)]).font;
-        expect(clock.pointSize == 72 && follows(clock, UIFontDescriptorSystemDesignRounded), @"the lock screen's clock", clock);
+        expect(clock.pointSize == 78 && [clock.familyName isEqualToString:[UIFont systemFontOfSize:78 weight:UIFontWeightLight].familyName], @"the lock screen's clock", clock);
     }
     return failed;
 }

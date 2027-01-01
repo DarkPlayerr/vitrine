@@ -1,6 +1,7 @@
 #import <UIKit/UIKit.h>
 #import "Core/SGCore.h"
 #import "Settings/SGModPage.h"
+#import "Shared/SettingsPreview/PagePreview.h"
 #import "Shared/Player/PlayerSettings.h"
 #import "Shared/AnimatedArtwork/AnimatedArtwork.h"
 #import "Shared/LockScreenLyrics/LockScreenLyrics.h"
@@ -16,6 +17,13 @@ static void check(BOOL condition, NSString *name) {
 static UIView *find(UIView *root, NSString *ident) {
     return SGFirstView(root, ^BOOL(UIView *v) { return [v.accessibilityIdentifier isEqualToString:ident]; });
 }
+// What the drawing has for a row, drawn again as the row reads now.
+static UIView *drawn(SGModPage *page, NSString *key) {
+    SGPreviewPage *lock = (SGPreviewPage *)page;
+    [lock redraw:NO];
+    return [lock.stage partFor:key];
+}
+static NSString *words(UIView *label) { return [label isKindOfClass:UILabel.class] ? ((UILabel *)label).text : nil; }
 static SGModRow *row(SGModPage *page, NSString *key, NSString *title) {
     for (SGModSection *section in page.settingsSections) for (SGModRow *r in section.rows)
         if ((key && [r.key isEqualToString:key]) || (title && [r.title isEqualToString:title])) return r;
@@ -46,26 +54,26 @@ static void pick(SGModRow *r, NSInteger index) {
 }
 - (void)exercise:(BOOL)demo {
     logText = [NSMutableString string]; SGModPage *p = (SGModPage *)self.nav.topViewController;
-    UISegmentedControl *s = (id)find(p.view, @"contextual-screen-selector");
-    check(s.numberOfSegments == 2, @"lock contexts");
+    check([p isKindOfClass:SGPreviewPage.class] && ((SGPreviewPage *)p).stage.window, @"one lock screen leads the page");
+    check([words(drawn(p,SGKeyLockScreenLyrics)) isEqualToString:@"Dua Lipa"],@"the artist with lyrics off");
     toggle(row(p,SGKeyLockScreenLyrics,nil),YES);
-    check([((UILabel*)find(p.view,SGKeyLockScreenLyrics)).text isEqualToString:@"Across the quiet water"],@"lyrics row sample");
+    check([words(drawn(p,SGKeyLockScreenLyrics)) isEqualToString:@"Across the quiet water"],@"lyrics row sample");
     toggle(row(p,SGKeyLockScreenArtistInTitle,nil),YES);
-    check([((UILabel*)find(p.view,SGKeyLockScreenArtistInTitle)).text containsString:@"The Weeknd"],@"artist title");
+    check([words(drawn(p,SGKeyLockScreenArtistInTitle)) containsString:@"Dua Lipa"],@"artist title");
     toggle(row(p,SGKeyLockScreenTranslation,nil),YES);
-    check([((UILabel*)find(p.view,SGKeyLockScreenLyrics)).text isEqualToString:@"Sobre el agua tranquila"],@"translation");
+    check([words(drawn(p,SGKeyLockScreenLyrics)) isEqualToString:@"Sobre el agua tranquila"],@"translation");
     toggle(row(p,SGKeyHideLockScreenVideoLabel,nil),NO);
-    check(!find(p.view,SGKeyHideLockScreenVideoLabel),@"video label hidden");
+    check(!drawn(p,SGKeyHideLockScreenVideoLabel),@"video label hidden");
     SGModRow *artwork=row(p,nil,@"Full-screen artwork");
     SGSetInt(SGKeyLockScreenArtwork,SGLockArtworkLyrics); pick(artwork,SGLockArtworkLyrics);
-    check(s.selectedSegmentIndex == 1, @"artwork follows control");
-    check([find(p.view,SGKeyLockScreenLyricsStyle) isKindOfClass:UIImageView.class],@"actual lyrics clip style picture");
+    check(!drawn(p,SGKeyLockScreenLyricsTranslation),@"no translation behind the clock until it is on");
     SGModRow *style=row(p,nil,@"Lyrics style");
     check(style!=nil && style.visible(),@"lyrics styles available");
     pick(style,3); check(SGInt(SGKeyLockScreenLyricsStyle,0)==3,@"record style stored");
     toggle(row(p,SGKeyLockScreenLyricsTranslation,nil),YES);
+    check(drawn(p,SGKeyLockScreenLyricsTranslation)!=nil,@"translation with the lyrics behind the clock");
     toggle(row(p,SGKeyLockScreenStar,nil),YES);
-    check(find(p.view,SGKeyLockScreenStar)!=nil,@"star pictured");
+    check(drawn(p,SGKeyLockScreenStar)!=nil,@"star pictured");
     void (^next)(void)= ^{
         SGModPage *la=(SGModPage*)SGLiveActivitySettingsPage();
         [self.nav pushViewController:la animated:demo]; [la.view layoutIfNeeded];

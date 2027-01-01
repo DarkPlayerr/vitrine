@@ -17,6 +17,7 @@
 #import "Redesigned/Kit/SGRGlass.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "Redesigned/Pages/Pages.h"
+#import "Redesigned/SettingsPreview/RedesignedPages.h"
 #import "Redesigned/Theme/AppLook.h"
 
 // What "Add a tab" offers: URIs Spotify's own router resolves to a page of its own, each with the
@@ -753,7 +754,8 @@ static const CGFloat kCheckCenter = 26;   // a 17pt symbol at a row's 16pt margi
 @implementation SGRNavbarPage {
     NSMutableArray<NSMutableDictionary *> *_entries;
     SGRTabBarPreview *_preview;
-    UIView *_header;
+    UIView *_header, *_mini;
+    NSString *_drawnReading;
     SGRLabelCard *_withNames, *_iconsOnly;
     SGModRow *_color;
     // The Mini player rows, and what they started out by: whether the bar is slim, and compact unless asked otherwise.
@@ -781,6 +783,10 @@ static const CGFloat kCheckCenter = 26;   // a 17pt symbol at a row's 16pt margi
     _preview = [SGRTabBarPreview new];
     _header = [UIView new];
     [_header addSubview:_preview];
+    _mini = [UIView new];
+    _mini.accessibilityElementsHidden = YES;   // its rows say the same
+    [_header addSubview:_mini];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(settingsWritten:) name:NSUserDefaultsDidChangeNotification object:nil];
     self.tableView.tableHeaderView = _header;
     _withNames = [[SGRLabelCard alloc] initWithTitle:SGL(@"Icons and names") names:YES];
     _iconsOnly = [[SGRLabelCard alloc] initWithTitle:SGL(@"Icons only") names:NO];
@@ -807,9 +813,14 @@ static const CGFloat kCheckCenter = 26;   // a 17pt symbol at a row's 16pt margi
     CGFloat width = table.bounds.size.width;
     UIEdgeInsets sides = SGPageColumnSides(table);
     CGFloat column = width - sides.left - sides.right;
-    CGFloat height = [_preview sizeThatFits:CGSizeMake(column, CGFLOAT_MAX)].height;
-    _preview.frame = CGRectMake(sides.left, 8, column, height);
-    CGSize size = CGSizeMake(width, CGRectGetMaxY(_preview.frame) + 8);
+    CGFloat height = [_preview sizeThatFits:CGSizeMake(column, CGFLOAT_MAX)].height, across = MIN(column, SGPreviewPageWidth);
+    // The mini player over the tabs, as it stands on a page.
+    _mini.transform = CGAffineTransformIdentity;
+    _mini.bounds = CGRectMake(0, 0, SGPreviewPageWidth, 56);
+    _mini.center = CGPointMake(width / 2, 8 + 28 * across / SGPreviewPageWidth);
+    _mini.transform = CGAffineTransformMakeScale(across / SGPreviewPageWidth, across / SGPreviewPageWidth);
+    _preview.frame = CGRectMake(sides.left, 8 + 56 * across / SGPreviewPageWidth + 8, column, height);
+    CGSize size = CGSizeMake(width, CGRectGetMaxY(_preview.frame) + (SGBelowiOS26() ? 8 : -13));   // the system's bar leaves 21 pt under its glass
     if (CGSizeEqualToSize(_header.bounds.size, size)) return;
     _header.frame = (CGRect){CGPointZero, size};
     table.tableHeaderView = _header;
@@ -828,8 +839,38 @@ static const CGFloat kCheckCenter = 26;   // a 17pt symbol at a row's 16pt margi
     [self replaceSettingsSections:self.settingsSections];
 }
 
+- (void)drawMini {
+    [_mini.subviews makeObjectsPerformSelector:@selector(removeFromSuperview)];
+    SGPreviewCanvas *canvas = [[SGPreviewCanvas alloc] initWithRows:_miniPlayer.rows];
+    canvas.frame = CGRectMake(0, 0, SGPreviewPageWidth, 56);
+    _drawnReading = self.miniReading;
+    SGRDrawMiniPlayer(canvas, SGPreviewPageWidth - 42);
+    [_mini addSubview:canvas];
+}
+
+// The rows' readings, so a write of anything else draws nothing.
+- (NSString *)miniReading {
+    NSMutableString *reading = [NSMutableString stringWithFormat:@"%ld", (long)SGInt(SGRKeyBarArtworkShape, -1)];
+    for (SGModRow *row in _miniPlayer.rows) if (row.key) [reading appendString:SGFlag(row.key, row.defaultOn) ? @"1" : @"0"];
+    return reading;
+}
+
+- (void)settingsWritten:(NSNotification *)note {
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        SGRNavbarPage *page = weakSelf;
+        if (!page.viewIfLoaded.window || [page.miniReading isEqualToString:page->_drawnReading]) return;
+        [UIView transitionWithView:page->_mini duration:0.2 options:UIViewAnimationOptionTransitionCrossDissolve animations:^{ [page drawMini]; } completion:nil];
+    });
+}
+
+- (void)dealloc {
+    [NSNotificationCenter.defaultCenter removeObserver:self];
+}
+
 - (void)showChoices {
     [_preview showEntries:_entries];
+    [self drawMini];
     NSMutableArray<NSDictionary *> *shown = [NSMutableArray array];
     for (NSDictionary *entry in _entries) if (![entry[SGRNavbarHidden] boolValue]) [shown addObject:entry];
     BOOL names = !SGHidden(SGRKeyNavbarHideLabels);

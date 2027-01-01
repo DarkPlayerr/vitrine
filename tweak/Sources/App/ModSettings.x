@@ -48,6 +48,7 @@
 #import "Redesigned/Album/Album.h"
 #import "Redesigned/Artist/Artist.h"
 #import "Redesigned/Search/Search.h"
+#import "Redesigned/SettingsPreview/RedesignedPages.h"
 #import "Redesigned/Navbar/Navbar.h"
 #import "Redesigned/Player/Player.h"
 #import "Redesigned/Lyrics/LyricsLook.h"
@@ -122,15 +123,7 @@ static UIViewController *modSettingsPage(void) {
             SGRestartWillChange(SGRKeySystemTabBar, ^id { return @(SGHidden(SGRKeySystemTabBar)); });
             SGSetEnabled(SGRKeySystemTabBar, NO);
         };
-        return [[SGModPage alloc] initWithTitle:@"Search" intro:SGRestartNote sections:@[
-            SGSection(nil, @[
-                inBar,
-                SGRSearchCodesRow(),
-                SGRSearchResultColorRow(),
-                SGRSearchTopCardRow(),
-                SGRSearchCompletionRow(),
-            ]),
-        ] footer:nil];
+        return SGRSearchSettingsPage(@[inBar, SGRSearchCodesRow(), SGRSearchResultColorRow(), SGRSearchTopCardRow(), SGRSearchCompletionRow()]);
     });
     search.visible = redesigned;
     // The player's background and the lyrics' look are the redesign's; an empty value shows the chevron alone.
@@ -163,7 +156,7 @@ static UIViewController *modSettingsPage(void) {
     sing.value = ^NSString *{ return SGSingSummary(); };
     SGModRow *audioEffects = pageRow(@"Audio effects", @"slider.vertical.3", SGColorRGB(kSoundTile), ^UIViewController *{ return SGDSPSettingsPage(); });
     audioEffects.value = ^NSString *{ return SGDSPSummary(); };
-    SGModRow *stage = pageRow(@"Stage", @"person.wave.2.fill", SGColorRGB(kSoundTile), ^UIViewController *{ return SGStageSettingsPage(YES); });
+    SGModRow *stage = pageRow(@"Stage", @"person.wave.2.fill", SGColorRGB(kSoundTile), ^UIViewController *{ return SGStageSettingsPage(); });
     stage.value = ^NSString *{ return onOrOff(SGStageOn()); };
     stage.visible = ^BOOL { return SGSingOSSupported(); };
     // AutoMix sets Spotify's own Automix and Crossfade, which its player does under either look.

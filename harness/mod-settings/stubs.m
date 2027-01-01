@@ -1,7 +1,6 @@
 // What Mod Settings' main page links to and reads, stood in for: every page is an empty page of its own
 // name, the values beside the chevrons are what a fresh install reads, and the update check does nothing.
 #import "Shared/Fonts/Fonts.h"
-#import "App/SGFontPreview.h"
 #import <UIKit/UIKit.h>
 #import "Core/SGCore.h"
 #import "Settings/SGModPage.h"
@@ -48,7 +47,7 @@ ROW(SGLyricsTranslationLanguageRow) ROW(SGLyricsWordTimingRow) ROW(SGRLyricsText
 NSArray<SGModRow *> *SGLyricsDelayRows(void) { return @[SGPageRow(@"SGLyricsDelayRows", ^UIViewController *{ return nil; })]; }
 ROW(SGSavedTranslationsRow) ROW(SGTranslateEverySongRow)
 NSArray<SGModRow *> *SGOnDeviceTranslatorRows(void) { return @[SGPageRow(@"SGOnDeviceTranslatorRows", ^UIViewController *{ return nil; })]; }
-SGModSection *SGAppFontSection(UIView<SGFontPreview> *preview) { return SGSection(nil, @[]); }
+SGModSection *SGAppFontSection(id<SGFontPreview> preview) { return SGSection(nil, @[]); }
 NSArray<SGModRow *> *SGNativeAppearanceRows(void) { return @[]; }
 NSArray<SGModRow *> *SGRAppearanceRows(void) { return @[]; }
 NSInteger SGRAccentRGB(void) { return 0x37F200; }
@@ -67,7 +66,7 @@ NSUInteger SGHarnessReads;
 NSString *SGDSPSummary(void) { SGHarnessReads++; return @"Off"; }
 NSString *SGAutoMixSummary(void) { SGHarnessReads++; return @"Off"; }
 NSString *SGSingSummary(void) { SGHarnessReads++; return @"Off"; }
-UIViewController *SGStageSettingsPage(BOOL linksToKaraoke) { return blank(@"SGStageSettingsPage"); }
+UIViewController *SGStageSettingsPage(void) { return blank(@"SGStageSettingsPage"); }
 BOOL SGSingOSSupported(void) { return YES; }
 BOOL SGStageOn(void) { return NO; }
 NSString *SGVibrationsSummary(void) { SGHarnessReads++; return @"Off"; }
@@ -145,11 +144,6 @@ NSArray<NSDictionary *> *SGNavbarShownTabs(void) { return @[]; }
 NSArray<NSDictionary *> *SGRNavbarShownTabs(void) { return @[]; }
 void SGRefreshTabBar(void) {}
 void SGRRefreshTabBar(void) {}
-
-// The Font card's drawing, which needs the player: the stubbed section has no card to show it.
-@implementation SGFontPreview
-- (void)showFont:(UIFont *(^)(CGFloat size, BOOL bold))make {}
-@end
 
 // TabBarUIKit.x, Apple's tab bar as an option: off here.
 BOOL SGRSystemTabBarAvailable(void) { return NO; }

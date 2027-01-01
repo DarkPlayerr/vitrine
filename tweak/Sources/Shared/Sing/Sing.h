@@ -198,7 +198,7 @@ void SGSetStageHead(BOOL on);
 - (void)placeMarksAnimated:(BOOL)animated;
 @end
 // Mod Settings > Sound > Stage; Karaoke's page opens it with no link back to itself.
-UIViewController *SGStageSettingsPage(BOOL linksToKaraoke);
+UIViewController *SGStageSettingsPage(void);
 // Runs on changed: the Neural Engine copy loaded or dropped as it now says, the CPU's kept.
 void SGSingComputeUnitsChanged(void);
 // What the main page's Sing row reads out: On, Off, or how far the model has come.

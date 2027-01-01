@@ -1,7 +1,7 @@
 #import "Core/SGCore.h"
 #import "Settings/SGModPage.h"
 #import "Artist.h"
-#import "Shared/SettingsPreview/ArtistPreview.h"
+#import "Redesigned/SettingsPreview/RedesignedPages.h"
 
 UIViewController *SGRArtistSettingsPage(void) {
     NSArray<SGModSection *> *sections = @[
@@ -16,5 +16,5 @@ UIViewController *SGRArtistSettingsPage(void) {
             SGShownRow(@"About", nil, SGRKeyArtistHideAbout),
         ]),
     ];
-    return SGArtistPreviewPage(SGRestartNote, sections, @{@"logo":SGRKeyArtistLogo});
+    return SGPageWithPreview(@"Artists", SGRestartNote, sections, nil, ^(SGPreviewCanvas *page) { SGRDrawArtist(page); });
 }

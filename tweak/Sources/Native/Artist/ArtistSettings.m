@@ -1,7 +1,7 @@
 #import "Core/SGCore.h"
 #import "Settings/SGModPage.h"
 #import "Artist.h"
-#import "Shared/SettingsPreview/ArtistPreview.h"
+#import "Native/SettingsPreview/SpotifyPages.h"
 
 UIViewController *SGArtistSettingsPage(void) {
     NSArray<SGModSection *> *sections = @[
@@ -39,8 +39,5 @@ UIViewController *SGArtistSettingsPage(void) {
             SGFlagRow(@"Artist facts", @"ios-creator-impl.is_artist_facts_enabled"),
         ], @"On forces this feature on. Off lets Spotify decide."),
     ];
-    return SGArtistPreviewPage(nil, sections, @{
-        @"fade":SGKeyArtistPhotoFade, @"verified":SGHideArtistVerified, @"listeners":SGHideArtistListeners,
-        @"explore":SGHideArtistExplore, @"more":SGHideArtistMore, @"follow":SGHideArtistFollow, @"shuffle":SGHideArtistShuffle
-    });
+    return SGPageWithPreview(@"Artists", nil, sections, nil, ^(SGPreviewCanvas *page) { SGDrawArtist(page); });
 }

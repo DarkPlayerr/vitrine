@@ -33,6 +33,9 @@ NSInteger SGHomeChoiceValue(SGHomeChoice choice);
 #define SGKeyHomeGradientCustom @"spotifyglass.homeGradientCustom"
 uint32_t SGHomeTint(NSInteger index);         // what the gradient fades at Medium, dark enough for white text
 NSInteger SGHomeTintSwatch(NSInteger index);  // the same hue as bright as a circle needs, or the custom color as picked
+// The wash as the choices have it: its color at the top, and how far down a page on a screen this tall it is gone.
+uint32_t SGHomeWashColor(void);
+CGFloat SGHomeWashHeight(CGFloat screen);
 @class SGModRow;
 SGModRow *SGHomeGradientColorRow(void);
 

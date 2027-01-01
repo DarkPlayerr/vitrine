@@ -211,7 +211,7 @@ static double linear(double c) { return c <= 0.04045 ? c / 12.92 : pow((c + 0.05
     check(SGSingLevel()==1,@"live control still works");
     mode.selectedSegmentIndex=1;[mode sendActionsForControlEvents:UIControlEventValueChanged];
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(2*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
-        [self.nav pushViewController:SGStageSettingsPage(YES) animated:NO]; [self.nav.topViewController.view layoutIfNeeded];
+        [self.nav pushViewController:SGStageSettingsPage() animated:NO]; [self.nav.topViewController.view layoutIfNeeded];
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(0.6*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
         UIView *screen=self.nav.topViewController.view;
         SGStageView *stage=(id)SGFirstView(screen,^BOOL(UIView *v){return [v isKindOfClass:SGStageView.class];});
@@ -250,7 +250,7 @@ static double linear(double c) { return c <= 0.04045 ? c / 12.92 : pow((c + 0.05
     UITableView *table = self.table;
     if ([verb isEqualToString:@"preview-check"]) { [self checkPreview];
     } else if ([verb isEqualToString:@"stage"]) {
-        [self.nav pushViewController:SGStageSettingsPage(YES) animated:NO];
+        [self.nav pushViewController:SGStageSettingsPage() animated:NO];
     } else if ([verb isEqualToString:@"toggle"]) {
         NSArray<NSString *> *at = [value componentsSeparatedByString:@"."];
         UITableViewCell *cell = [table cellForRowAtIndexPath:[NSIndexPath indexPathForRow:at[1].integerValue inSection:at[0].integerValue]];

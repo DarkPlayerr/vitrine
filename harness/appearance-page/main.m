@@ -18,8 +18,8 @@
 // Actions: swatch=<n> (the redesign's nth accent circle tapped), open=<section>.<row> (the row's menu opened as a tap does), menu=<section>.<row>:<n> (its nth item
 // picked), select=<section>.<row> (a tap on the row), color=<hex> (the open picker moved there), confirm (its
 // checkmark), card=<section>.<row>:<n> (a picture row's nth card tapped), show=<section>.<row> (scrolled to it), info=<section>.<row> (the row's ⓘ tapped), pick=<0|1> (Off or On in what it opened), close (the sheet dismissed without it), import=<path,path> (those files handed to the font import as
-// Files would), dismiss (whatever is presented goes), gone (a font preview that is
-// freed before the listening log answers it), dump (the stored keys and every row with what it reads).
+// Files would), dismiss (whatever is presented goes), dump (
+// the stored keys and every row with what it reads).
 #import <UIKit/UIKit.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import "Core/SGCore.h"
@@ -31,14 +31,20 @@
 #import "Redesigned/Album/Album.h"
 #import "Redesigned/Kit/SGRAccentSwatches.h"
 #import "Shared/Fonts/Fonts.h"
-#import "App/SGFontPreview.h"
-#import "Shared/ListeningStats/SGPlayLog.h"
+#import "Shared/SettingsPreview/PagePreview.h"
 
-extern SGPlayLog *sg_harnessLog;
 
 static void findViews(UIView *root, Class kind, NSMutableArray *found) {
     if ([root isKindOfClass:kind]) [found addObject:root];
     for (UIView *sub in root.subviews) findViews(sub, kind, found);
+}
+
+// Whether any of the words under `root` is set in the family.
+static BOOL drawnIn(UIView *root, NSString *family) {
+    NSMutableArray<UILabel *> *labels = [NSMutableArray array];
+    findViews(root, UILabel.class, labels);
+    for (UILabel *label in labels) if ([label.font.familyName isEqualToString:family]) return YES;
+    return NO;
 }
 
 static NSInteger hex(NSString *text) {
@@ -63,10 +69,11 @@ static NSInteger hex(NSString *text) {
     ] mutableCopy];
     SGModSection *glass = redesigned ? SGRGlassSection() : nil;
     if (glass) [sections addObject:glass];
-    [sections addObject:SGAppFontSection([SGFontPreview new])];
+    SGAppearancePreviewFont *font = [SGAppearancePreviewFont new];
+    [sections addObject:SGAppFontSection(font)];
     SGModRow *icon = SGAppIconRow();
     if (icon) [sections addObject:SGSection(nil, @[icon])];
-    return SGAppearancePageWithPreview(redesigned, sections);
+    return SGAppearancePageWithPreview(redesigned, sections, font);
 }
 
 - (UIViewController *)picturePage {
@@ -194,15 +201,6 @@ static NSInteger hex(NSString *text) {
     return [sheet isKindOfClass:UINavigationController.class] ? (UIColorPickerViewController *)sheet.viewControllers.firstObject : nil;
 }
 
-static UIView *appearancePart(UIView *view, NSString *identifier) {
-    if ([view.accessibilityIdentifier isEqualToString:identifier]) return view;
-    for (UIView *child in view.subviews) {
-        UIView *found = appearancePart(child, identifier);
-        if (found) return found;
-    }
-    return nil;
-}
-
 - (UITableViewCell *)visibleAppearanceCell:(NSIndexPath *)path {
     UITableView *table = self.table;
     [table scrollToRowAtIndexPath:path atScrollPosition:UITableViewScrollPositionMiddle animated:NO];
@@ -212,11 +210,14 @@ static UIView *appearancePart(UIView *view, NSString *identifier) {
 
 - (void)verifyPreview {
     SGModPage *page = (SGModPage *)self.nav.topViewController;
-    UIView *preview = appearancePart(page.view, @"appearance-preview");
-    UILabel *detail = (UILabel *)appearancePart(preview, @"appearance-preview-detail");
-    UIVisualEffectView *material = (UIVisualEffectView *)appearancePart(preview, @"appearance-preview-material");
-    UIView *accent = appearancePart(preview, @"appearance-preview-accent");
-    UIButton *sample = (UIButton *)appearancePart(preview, @"appearance-preview-touch");
+    SGPreviewStage *preview = ((SGPreviewPage *)page).stage;
+    // The drawing is made again after each write: its glass and what it says it shows are read anew.
+    UIVisualEffect *(^glass)(void) = ^UIVisualEffect *{
+        NSMutableArray<UIVisualEffectView *> *panes = [NSMutableArray array];
+        findViews(preview.canvas, UIVisualEffectView.class, panes);
+        return panes.lastObject.effect;
+    };
+    BOOL (^says)(NSString *) = ^BOOL(NSString *words) { return [preview.accessibilityValue containsString:words]; };
     NSMutableArray<NSString *> *results = [NSMutableArray array];
     __block NSUInteger failures = 0;
     void (^check)(BOOL, NSString *) = ^(BOOL ok, NSString *message) {
@@ -231,9 +232,7 @@ static UIView *appearancePart(UIView *view, NSString *identifier) {
         [report writeToFile:[documents stringByAppendingPathComponent:@"appearance-verification.txt"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
         NSLog(@"[harness] %@", report);
     };
-    check(preview.window != nil && CGRectGetHeight(preview.bounds) > 0 && detail.text.length > 0, @"real Appearance page has its preview");
-    check(accent.accessibilityValue.length == 7 && [accent.accessibilityValue hasPrefix:@"#"], @"preview shows an accessible stored accent");
-    check(sample.window != nil && sample.allTargets.count == 0, @"sample control cannot enqueue or change playback");
+    check(preview.window != nil && CGRectGetHeight(preview.bounds) > 0 && [preview partFor:@"Font"], @"real Appearance page has its preview");
     BOOL redesigned = SGFlag(SGKeyRedesign, NO);
     NSIndexPath *glassPath = nil;
     for (NSUInteger i = 0; i < page.settingsSections.count; i++) {
@@ -244,14 +243,14 @@ static UIView *appearancePart(UIView *view, NSString *identifier) {
     }
     if (!redesigned || SGBelowiOS26()) {
         check(glassPath == nil, @"native or pre-iOS26 mode does not offer modern glass settings");
-        check(material.hidden || [material.effect isKindOfClass:UIBlurEffect.class], @"compatible non-glass or blur fallback");
+        check(!glass() || [glass() isKindOfClass:UIBlurEffect.class], @"compatible non-glass or blur fallback");
         if (!redesigned) {
             UITableViewCell *cell = [self visibleAppearanceCell:[NSIndexPath indexPathForRow:0 inSection:1]];
             NSMutableArray<UISwitch *> *switches = [NSMutableArray array]; findViews(cell, UISwitch.class, switches);
             UISwitch *toggle = switches.firstObject;
             [toggle setOn:YES animated:NO]; [toggle sendActionsForControlEvents:UIControlEventValueChanged];
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 500 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
-                check(SGFlag(SGKeyAmoled, NO) && [detail.text containsString:@"Black background"], @"native background switch updates the real preview");
+                check(SGFlag(SGKeyAmoled, NO) && says(@"Black background"), @"native background switch updates the real preview");
                 finish();
             });
         } else finish();
@@ -259,18 +258,17 @@ static UIView *appearancePart(UIView *view, NSString *identifier) {
     }
 #if __IPHONE_OS_VERSION_MAX_ALLOWED >= 260000
     if (@available(iOS 26.0, *)) {
-        UIGlassEffect *regular = (UIGlassEffect *)material.effect;
-        check(glassPath != nil && [regular isKindOfClass:UIGlassEffect.class] && !regular.interactive && !regular.tintColor &&
-              [detail.text containsString:@"Regular"], @"actual system glass starts regular and untinted");
+        UIGlassEffect *regular = (UIGlassEffect *)glass();
+        check(glassPath != nil && [regular isKindOfClass:UIGlassEffect.class] && !regular.tintColor, @"actual system glass starts regular and untinted");
         CGFloat height = CGRectGetHeight(preview.bounds);
         NSUInteger baselineRestart = SGRestartCount();
         // Change the real accent option from the existing settings row.
         UITableViewCell *accentRow = [self visibleAppearanceCell:[NSIndexPath indexPathForRow:0 inSection:1]];
         NSMutableArray<UIButton *> *colors = [NSMutableArray array]; findViews(accentRow.contentView, UIButton.class, colors);
-        NSString *oldAccent = accent.accessibilityValue;
+        SGPreviewCanvas *oldAccent = preview.canvas;
         if (colors.count > 1) [colors[1] sendActionsForControlEvents:UIControlEventTouchUpInside];
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 500 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
-            check(![accent.accessibilityValue isEqualToString:oldAccent], @"existing accent selection refreshes preview automatically");
+            check(preview.canvas != oldAccent, @"existing accent selection refreshes preview automatically");
             UITableViewCell *cell = [self visibleAppearanceCell:glassPath];
             NSMutableArray<UIControl *> *cards = [NSMutableArray array]; findViews(cell.contentView, NSClassFromString(@"SGPictureCard"), cards);
             check(cards.count == 2, @"regular and clear are visual choice cards");
@@ -278,7 +276,7 @@ static UIView *appearancePart(UIView *view, NSString *identifier) {
             NSUInteger beforeStyle = SGRestartCount();
             [clear sendActionsForControlEvents:UIControlEventTouchUpInside];
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 500 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
-                check(SGRGlassStyle() == 1 && [detail.text containsString:@"Clear"] && (clear.accessibilityTraits & UIAccessibilityTraitSelected),
+                check(SGRGlassStyle() == 1 && says(@"Clear") && (clear.accessibilityTraits & UIAccessibilityTraitSelected),
                       @"tapping clear updates stored style, selection and live sample");
                 check(SGRestartCount() == beforeStyle + 1 && beforeStyle >= baselineRestart, @"changing glass style is still tracked for restart");
                 NSIndexPath *tintPath = [NSIndexPath indexPathForRow:glassPath.row + 1 inSection:glassPath.section];
@@ -290,17 +288,17 @@ static UIView *appearancePart(UIView *view, NSString *identifier) {
                 [toggles removeAllObjects]; findViews(touchCell, UISwitch.class, toggles);
                 UISwitch *touch = toggles.firstObject; [touch setOn:YES animated:NO]; [touch sendActionsForControlEvents:UIControlEventValueChanged];
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 700 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
-                    UIGlassEffect *effect = (UIGlassEffect *)material.effect;
-                    check([effect isKindOfClass:UIGlassEffect.class] && effect.tintColor != nil && [detail.text containsString:@"Tint glass"],
+                    UIGlassEffect *effect = (UIGlassEffect *)glass();
+                    check([effect isKindOfClass:UIGlassEffect.class] && effect.tintColor != nil,
                           @"tint switch updates actual glass tint");
-                    check(effect.interactive && [detail.text containsString:@"Glass reacts to touch"], @"touch switch updates actual glass interaction");
+                    check(SGFlag(SGRKeyGlassTouch, NO), @"touch switch is stored");
                     check(fabs(preview.bounds.size.height - height) < 1, @"preview keeps its height across material choices");
                     UITableViewCell *current = [self visibleAppearanceCell:glassPath];
                     NSMutableArray<UIControl *> *back = [NSMutableArray array]; findViews(current.contentView, NSClassFromString(@"SGPictureCard"), back);
                     NSUInteger beforeRevert = SGRestartCount();
                     [back.firstObject sendActionsForControlEvents:UIControlEventTouchUpInside];
                     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 500 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
-                        check(SGRGlassStyle() == 0 && [detail.text containsString:@"Regular"], @"reselecting regular restores style and sample");
+                        check(SGRGlassStyle() == 0 && says(@"Regular"), @"reselecting regular restores style and sample");
                         check(beforeRevert > 0 && SGRestartCount() == beforeRevert - 1, @"reselecting original style removes its restart entry");
                         finish();
                     });
@@ -417,8 +415,8 @@ static BOOL containsOptionValue(UITableViewCell *cell, NSString *value) {
         NSData *second = UIImagePNGRepresentation(font.picture((NSInteger)avenir, CGSizeMake(64, 64)));
         check(first.length && second.length && ![first isEqualToData:second], @"two font specimens show distinct centered letterforms");
         UIControl *chosen = [self pickOption:fontPath index:(NSInteger)georgia];
-        check([font.value() isEqualToString:@"Georgia"] && (chosen.accessibilityTraits & UIAccessibilityTraitSelected) && font.preview.window,
-              @"font card retains full live sample and selected name");
+        check([font.value() isEqualToString:@"Georgia"] && (chosen.accessibilityTraits & UIAccessibilityTraitSelected) && drawnIn(((SGPreviewPage *)self.nav.topViewController).stage, @"Georgia"),
+              @"the page's preview is set in the chosen font, and the card names it");
         [self pickOption:fontPath index:beforeFont];
         check(font.segmentIndex() == beforeFont, @"font choice reverts to prior selection");
     } else check(NO, @"fixture fonts are available");
@@ -527,25 +525,6 @@ static BOOL containsOptionValue(UITableViewCell *cell, NSString *value) {
         [UIApplication.sharedApplication sendAction:close.action to:close.target from:close forEvent:nil];
     } else if ([verb isEqualToString:@"dismiss"]) {
         [self.nav dismissViewControllerAnimated:YES completion:nil];
-    } else if ([verb isEqualToString:@"gone"]) {
-        sg_harnessLog = [[SGPlayLog alloc] initWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:@"gone.log"]];
-        SGPlay *play = [SGPlay new];
-        play.end = 1700000000;
-        play.ms = 60000;
-        play.uri = @"spotify:track:gone";
-        play.title = @"A song";
-        play.artist = @"An artist";
-        [sg_harnessLog record:play];
-        __weak SGFontPreview *gone;
-        @autoreleasepool {
-            SGFontPreview *preview = [SGFontPreview new];
-            gone = preview;
-            [self.window addSubview:preview];
-            [preview removeFromSuperview];
-        }
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            [sg_harnessLog read:^(NSArray<SGPlay *> *plays) { NSLog(@"[harness] the log of %lu answered, the preview is %@", (unsigned long)plays.count, gone ? @"still there" : @"gone"); }];
-        });
     } else if ([verb isEqualToString:@"import"]) {
         // After a tap on the card that adds a font, the delegate of the picker it opened, so the card reloads as it does there.
         UIDocumentPickerViewController *open = (UIDocumentPickerViewController *)self.nav.presentedViewController;

@@ -2,7 +2,6 @@
 // font choice as Fonts.x reads it.
 #import "Shared/Player/SGLastTrack.h"
 #import "Shared/Player/PlayerState.h"
-#import "Shared/ListeningStats/ListeningStats.h"
 #import "Core/SGCore.h"
 #import "Settings/SGModPage.h"
 #import "Native/Appearance/Appearance.h"
@@ -34,7 +33,7 @@ NSArray<NSString *> *SGAppFontFamilies(void) {
     return @[@"Avenir Next", @"Georgia"];
 }
 
-// What the Font card's preview reads of the player and the play log: nothing played, so it draws its made-up songs.
+// Nothing played, so the preview draws its made-up songs.
 SGShownTrack *SGShownTrackNow(void) { return nil; }
 void SGShownTrackArtwork(SGShownTrack *track, void (^done)(UIImage *image)) { done(nil); }
 UIImage *SGPlaceholderArtwork(UIColor *tint) {
@@ -43,8 +42,6 @@ UIImage *SGPlaceholderArtwork(UIColor *tint) {
         UIRectFill(context.format.bounds);
     }];
 }
-SGPlayLog *sg_harnessLog;   // main.m's `gone` fills it
-SGPlayLog *SGListeningLog(void) { return sg_harnessLog; }
 SPTPlayerState *SGPlayerState(void) { return nil; }
 void SGAddPlayerStateObserver(id<SGPlayerStateObserver> observer) {}
 BOOL SGRIsBarCompact(UIWindow *window) { return NO; }

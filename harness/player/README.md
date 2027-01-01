@@ -123,7 +123,7 @@ come late, out of order, or not at all.
 - `settings` opens the redesign's Player page (`PlayerSettings.m`, with the real `Settings/` framework) over the
   player at 3 s, with the clip of `motion` in. It checks the card leads the page with a
   swatch for each background in the row under it, every name whole, the Mini player section's rows are on the
-  page, and then, as a tap on a card picks each in turn, that the card shows Animated (the clip, the sources and Low Data Mode's rows
+  page, and then, as a tap on a card picks each in turn, that the card shows Animated (the clip
   in), Fluid, Colors, Still, Visualizer (the hills over Fluid held still) and Animated again, with a note for
   each, the Standard player style's card drawn again and the header the same height throughout. The log ends with `settings checks: n of 8 right -- PASS` or
   `FAIL`.

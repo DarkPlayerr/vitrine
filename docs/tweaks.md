@@ -1646,7 +1646,7 @@ Redesigned:
                   and uses Legacy Glass. Sort and Mix, the two of those pills the ⋯ menu does not already offer,
                   are put on that menu's own sheet instead, above Spotify's rows, and fire Spotify's own buttons. So is
                   Spotify 9.2.10's Select where the pills are collapsed; it is checked while Select mode is on, and ends it.
-                  Glass playlist chips (the Library page of Mod Settings from iOS 26, `spotifyglass.redesign.playlist.glassChips`,
+                  Glass playlist chips (the Playlists page of Mod Settings from iOS 26, `spotifyglass.redesign.playlist.glassChips`,
                   off until switched on, read at launch) puts Liked Songs' genres on Liquid Glass, padded as the
                   library's filter chips are, and keeps a playlist's row of Add, Mix, Video and Edit, on glass too
                   (PlaylistChipsGlass.x). A picked genre stays Spotify's solid green; the ✕
@@ -2769,8 +2769,17 @@ redesign only), the lock screen's artwork (iOS 26 and later), On or Off for a fe
 The row's `value` block gives the text (the Player row in App/ModSettings.x is an example). The page runs it every
 second, so keep it to reading what is stored.
 
-Six pages have a live preview over their rows: the redesign's Player and Lyrics, Live Activity, Vibrations, Karaoke and
-Stage. Such a page calls `[self leadWithPreview:preview below:@[control, note]]` (`Settings/SGModPage.h`) in
+Every page about one of Spotify's screens leads with one drawing of that screen (`Shared/SettingsPreview/PagePreview.h`):
+Home, Library, Playlists, Albums, Artists and Player in both looks, the redesign's Search, the native look's Lyrics, Mini player
+and Tab bar, Lock screen, and Appearance. The whole screen is drawn at an iPhone's own sizes in a card that is a window onto it, and a finger
+scrolls it. `SGPageWithPreview(title, intro, sections, footer, drawing)` makes the page; each look draws its own screens
+(`Native/SettingsPreview/SpotifyPages.m`, `Redesigned/SettingsPreview/RedesignedPages.m`). In a drawing, `[page on:key]` says
+whether the switch with that key reads on, `mark:as:` names the part a row is about and `gone:at:` where it would stand while it is
+off. When a row reads something else, the screen is drawn again, the window goes to that part and a ring shows it. A new switch
+on such a page gets its part in the drawing, or a line in `notDrawn` of `harness/page-preview/main.m`, whose `verify`
+fails without either. No two pages draw the same screen, and a setting stands on one page only.
+
+Lyrics in the redesign, Live Activity, Vibrations, Karaoke and Stage have a live preview of their own. Any page with one calls `[self leadWithPreview:preview below:@[control, note]]` (`Settings/SGModPage.h`) in
 `viewDidLoad`. The preview is pinned under the navigation bar, and the rows fade out as they pass under it. The views given
 as `below` sit between the preview and the first row and scroll away with the rows; pass nil for none. The preview is not
 pinned, and scrolls away too, when it is taller than 56% of the room between the bars or while VoiceOver or Switch Control
@@ -2817,7 +2826,7 @@ Glass, Regular or Clear (`spotifyglass.redesign.glassStyle`, 0 Regular, 1 Clear)
 accent color) and Glass reacts to touch (`spotifyglass.redesign.glassTouch`, sets `UIGlassEffect.interactive`, which reacts only where the glass view itself takes touches: the SponsorBlock toast, the capsule that confirms an album added to the queue (`SGAlbumQueueNotice`) and the three tiles at the top of Spotify's settings (`SettingsTiles.x`); every other pane has `userInteractionEnabled` off); all default off or Regular.
 `Redesigned/Kit/SGRGlassLook.x` reads them once at launch, so a change shows after a restart, and passes them to
 `SGGlassSetLook` (`Core/SGGlass.h`), which `SGGlassEffect()` applies. Glass made outside `SGGlassEffect()` ignores them (the Search category cards, one pane of the welcome tour), and so does the tab bar, whose glass UIKit draws and whose color is set on the Tab bar page. Then comes the Font, under either look and on any
-iOS, below 26 too, a card of its own (`SGAppFontSection`): the chosen font's name at the end of the title line, under it a drawing of Spotify in that font (`App/SGFontPreview.m`: a heading, two song rows and the now playing bar as the stored look draws them, with the current or last song, the one heard before it from Listening stats, and their covers; the earlier cover is asked of `open.spotify.com/oembed`), which a tap redraws at once, and under that a strip of "Aa" tiles like the app icon's, each in its own font: Default (Spotify's, and in the redesign San Francisco, the font of its own text), then San Francisco (in the redesign Spotify Mix instead, `SGAppFontSpotifyMix`: Spotify's text stays as it is and the system font, which the redesign's text is made of, becomes Spotify Mix), SF
+iOS, below 26 too, a card of its own (`SGAppFontSection`): the chosen font's name at the end of the title line, the page's preview set in that font at once (`App/SGAppearancePreview.m`), and under the title a strip of "Aa" tiles like the app icon's, each in its own font: Default (Spotify's, and in the redesign San Francisco, the font of its own text), then San Francisco (in the redesign Spotify Mix instead, `SGAppFontSpotifyMix`: Spotify's text stays as it is and the system font, which the redesign's text is made of, becomes Spotify Mix), SF
 Rounded, New York and SF Mono; then the families iOS carries of a fixed few (Avenir Next to American
 Typewriter), each weight taken as the family's nearest face; then the files of one family of your own (.ttf, .otf, .ttc or .otc, picked
 together) added from Files with the last tile, refused when their faces name more than one family, copied to Application Support/Vitrine/Font,
@@ -2838,15 +2847,15 @@ it changes, and flipping it counts in the restart bar. The pages show only what 
 after flipping the switch already shows what the restart will bring, and the main page swaps one look's
 Home, Library, Albums and Artists, and Playlists or Search, for the other's as it is flipped. Tab bar: the tab editor of the stored look, each with
 its own list of tabs. Lyrics, on the main page of its own: in the redesign a live preview of the lyrics first, with the presets of their look
-under it and their sliders in a sheet (Text size, Line spacing, Blur, Glow, Wave), applying at once; then Karaoke, then the ordered list of lyrics sources,
-lyrics for every track, naming the source in the redesign, the lock screen, and glass lyrics in the native look; in
+under it and their sliders in a sheet (Text size, Line spacing, Blur, Glow, Wave), applying at once; then the ordered list of lyrics sources,
+lyrics for every track, naming the source in the redesign, and glass lyrics in the native look; in
 the redesign also which of the lyrics, their pronunciation and their translation is set largest, Romanized lyrics,
-Furigana and Highlight rhymes (all applied at once), and the translation's language. Karaoke, under either look, on the main page and as the first row of Lyrics, the row reading out On,
+Furigana and Highlight rhymes (all applied at once), and the translation's language. Karaoke, under either look, on the main page, the row reading out On,
 Off or how far the voice model's download has come, kept up to date while the page shows: Karaoke's switch, which turns
 the mic on and off at once, a card at its top (SGSingCard.m: the song, what Karaoke is doing, a tap saying more, the vocals
 and the rest traced live from the engine's loudness, Karaoke running on the playing song while they show even at As sung, still under Reduce Motion, play and pause, and a tall Vocals slider
 from gone through as sung to the vocals alone, with Sing along, Original and Vocals only under it), Stage
-(a page of its own, reading out On or Off, on the main page too under Karaoke's row: the stage from above at its top, in the
+(a page of its own, reading out On or Off, on the main page under Karaoke's row: the stage from above at its top, in the
 venue chosen, each part drawn and named in its own light and dragged to where it is heard, its own picture faint at its home while it is held,
 double-tapped back, moved by VoiceOver in steps, the listener (You) turning with AirPods; no name may cover a drawing or another name; under it one line, Put every part back once a part was moved; then its
 switch, a Status row only where something is wrong, Venue as pictures, Echo, Stereo width, Head tracking and
@@ -2861,19 +2870,19 @@ beside the CPU; CPU only) and Prepare after updates, all applying straight away.
 page under either look, opens the lock screen widget's page, titled Lock screen: Widget (the line in place of the artist, Artist in the title, which makes the title "Song · Artist" while a line is in the artist's row,
 its translation in the line's place,
 Spotify's like and dislike buttons' flag, locked off while the star is on, and Video available, Spotify's label for a song or episode with a video, whose two flags are forced off once it is switched off (Player/LockScreenVideoLabel.m)) then Artwork (Off, Moving artwork, Lyrics,
-Every song or Moving artwork with lyrics, the lyrics' style (Still, Animated, Poster, Record or Chat), Translation under the line, Switch with the star, the sources and Low Data Mode; below iOS 26
+Every song or Moving artwork with lyrics, the lyrics' style (Still, Animated, Poster, Record or Chat), Translation under the line, Switch with the star; below iOS 26
 one row saying why not, or with a jailbreak Canvas for the large cover and Lyrics on the large cover, grayed out
-while the first is off). Spotify's podcast, audiobook and artwork flags stay in All flags. Player: Double tap the player, Double tap and hold (on the Tab bar page too) and Blocked artists & songs (with the count on the row), which work with either look;
+while the first is off). Spotify's podcast, audiobook and artwork flags stay in All flags. Player: Double tap the player and Blocked artists & songs (with the count on the row), which work with either look;
 in the native look also Mini player (its device and like buttons and its flags), Queue & devices, and
 Spotify's own player screen (artwork background, glass header buttons, Canvas and the sheet,
 header, slider and sticky header flags, and a switch for each card under the player, the lyrics preview and
-each player button, on while it shows); in the redesign the page instead leads with a card of the player (Redesigned/Player/
-PlayerSettings.m): the background chosen edge to edge, and over its foot the cover, title, artist and progress;
+each player button, on while it shows); in the redesign the page leads with the whole player (Redesigned/Player/
+PlayerSettings.m): what moves with the song (the background chosen, the cover, title, artist and progress) under a drawing of the controls
+its switches are about;
 for Animated while the player has no clip, the card looks the playing track's up itself while it is on screen
 (SGMotionClipFor, the player's sources, size and Low Data Mode, into the store the player reads), Fluid until it
 is in, then the clip over it, poster first (harness/player/ `preview`);
 under it the Background row (Redesigned/Player/BackgroundPictures.m): a drawn swatch for each of the seven, which scroll sideways so that a name is whole in every language, a note under them on what the one picked does, and, while a player style other than Standard is picked, a row saying where the background still shows; the Standard card of the Player style row is drawn over the background picked, and with Standard two rows for the cover, its shape (Rounded or Square) and its size (70 to 100 % of the room the player gives it) (spotifyglass.redesign.player.coverShape, .coverSize, at once). The backgrounds (Still, Colors, Fluid, Animated, Visualizer, Black, Photo, changing the card at once; Black is plain #000000 with no color read from the cover, no backdrop and no display link, in the player and in the landscape one, SGRArtworkField's solidBlack; Photo is a picture picked from the photo library through the system picker with the Choose photo row, scaled down to what aspect-fills the screen in pixels (at most twice the screen's longer side, so a panorama stays small), stored as Application Support/Vitrine/Player/Photo.jpg (a new pick replaces the file, and of two quick picks the newer wins) and drawn with nothing moving, aspect-fill over the screen's part of the field under a 50 % black veil over black, read from its file off the main thread when the player first opens, the `photo` property of SGRArtworkField in Redesigned/Kit/SGRField.h; the player and the card are plain black while no picture is stored or the file cannot be read; like Still, Colors and Black, choosing Photo changes the player at the next launch of Spotify)
-with Artwork sources and Download in Low Data Mode while Animated is chosen,
 while Fluid, Animated or Visualizer is chosen (the last two show Fluid, with the same values) its five sliders, without Speed for Visualizer, which holds Fluid still, and a red Reset (Redesigned/Kit/SGRFluid.h, spotifyglass.redesign.fluid.*):
 Speed (25-300 %, how fast the four blurred copies turn, picked up from the angle each is at), Warp (0-100 %, how
 far from the middle they turn and how much the upper three show; at none one copy turns alone), Blur (2-24, the

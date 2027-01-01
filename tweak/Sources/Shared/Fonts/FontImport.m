@@ -322,31 +322,29 @@ static NSString *note(void) {
     return [NSString stringWithFormat:@"%@ %@", own, SGL(@"Text Spotify draws itself may keep its own font.")];
 }
 
-static void showChosen(UIView<SGFontPreview> *preview) {
+static void showChosen(id<SGFontPreview> preview) {
     NSInteger index = chosenIndex();
     [preview showFont:^UIFont *(CGFloat size, BOOL bold) { return choiceFont(index, size, bold); }];
 }
 
 // The cards, their pictures and the note again, after a file came or went.
-static void reload(SGModSection *section) {
+static void reload(SGModSection *section, id<SGFontPreview> preview) {
     SGModRow *row = section.rows.firstObject;
     row.segments = choiceNames();
     [row.drawn removeAllObjects];
     section.footer = note();
-    showChosen((UIView<SGFontPreview> *)row.preview);
-    UIView *view = row.preview;
-    while (view && ![view isKindOfClass:UITableView.class]) view = view.superview;
-    [(UITableView *)view reloadData];
+    showChosen(preview);
+    [preview fontsChanged];
 }
 
-SGModSection *SGAppFontSection(UIView<SGFontPreview> *preview) {
+SGModSection *SGAppFontSection(id<SGFontPreview> preview) {
     showChosen(preview);
     __block __weak SGModSection *weakSection;
     SGModRow *row = SGPictureRow(@"Font", choiceNames(), ^NSInteger { return chosenIndex(); }, ^(NSInteger index) {
         if (addsFont(index)) {
             pickFont(^{
                 fontWillChange();   // again, for the bar to count the font just stored
-                if (weakSection) reload(weakSection);
+                if (weakSection) reload(weakSection, preview);
             });
             return;
         }
@@ -363,14 +361,13 @@ SGModSection *SGAppFontSection(UIView<SGFontPreview> *preview) {
         showChosen(preview);
     }, ^UIImage *(NSInteger index, CGSize size) { return tile(index, size); });
     row.iconPictures = YES;
-    row.preview = preview;
     row.value = ^NSString *{ return SGL(chosenLabel()); };
     // Deleting the imported family deletes its files; Default comes back if it was the choice.
     row.canDelete = ^BOOL(NSInteger index) { return index == importedIndex(); };
     row.deleteChoice = ^(NSInteger index) {
         fontWillChange();
         removeImported();
-        if (weakSection) reload(weakSection);
+        if (weakSection) reload(weakSection, preview);
     };
     // The restart bar is told by fontWillChange, which counts the imported files too.
     SGModSection *section = SGNotedSection(nil, @[SGAppliesAtOnce(row)], note());

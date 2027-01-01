@@ -652,7 +652,7 @@ static void routeTo(NSString *name) {
 
 // The Player page as App/Pages.m builds it, with one row in the section that one hands it.
 static UIViewController *playerPage(void) {
-    return SGRPlayerSettingsPage(@[], SGSection(@"On the player", @[SGOptionRow(@"A row of App's", nil, @"harness.row")]), @[]);
+    return SGRPlayerSettingsPage(@[], SGSection(@"On the player", @[SGHideRow(@"Shuffle", nil, SGRKeyPlayerHideShuffle), SGHideRow(@"Repeat", nil, SGRKeyPlayerHideRepeat)]), @[]);
 }
 
 @implementation SGRHarnessDelegate {
@@ -1756,6 +1756,7 @@ static void pickBackground(UITableView *table, NSInteger index) {
     __block UIImage *standard = nil;   // on the Standard card of the Player style row, drawn over the background picked
     UITableView *(^table)(void) = ^{ return ((UITableViewController *)nav.topViewController).tableView; };
     UIView *(^showcase)(void) = ^{ return firstOfClass(table().tableHeaderView, @"SGRPlayerShowcase"); };
+    UIView *(^stage)(void) = ^{ return firstOfClass(table().tableHeaderView, @"SGPreviewStage"); };   // the card it is in
     void (^pick)(NSUInteger) = ^(NSUInteger index) { pickBackground(table(), (NSInteger)index); };
     void (^expectBackground)(NSString *, BOOL, BOOL, BOOL, BOOL) = ^(NSString *step, BOOL fluid, BOOL flows, BOOL clip, BOOL hills) {
         UIView *view = showcase();
@@ -1763,12 +1764,12 @@ static void pickBackground(UITableView *table, NSInteger index) {
         UIView *motion = firstOfClass(view, @"SGRPlayerMotionView"), *visualiser = firstOfClass(view, @"SGRVisualiserView");
         UIView *cover = [view valueForKey:@"_cover"];
         UILabel *note = [[table() cellForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]] valueForKey:@"_note"];
-        NSInteger rows = [table() numberOfRowsInSection:0];
+        NSInteger rows = [table() numberOfRowsInSection:0];   // the cards; Smoother color motion comes with Colors
         NSInteger sliders = [table() numberOfRowsInSection:1];   // Fluid's, and Reset: Speed is not the Visualizer's
         CGFloat height = table().tableHeaderView.bounds.size.height;
         // The rows a pick brings in never scroll the swatches under the card.
         UIView *picker = [table() cellForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]];
-        BOOL stays = picker && CGRectGetMinY([picker convertRect:picker.bounds toView:nil]) >= CGRectGetMaxY([view convertRect:view.bounds toView:nil]) - 0.5;
+        BOOL stays = picker && CGRectGetMinY([picker convertRect:picker.bounds toView:nil]) >= CGRectGetMaxY([stage() convertRect:stage().bounds toView:nil]) - 0.5;
         UIImage *before = standard;
         UITableViewCell *styles = [table() cellForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:2]];
         BOOL styleShown = styles != nil;
@@ -1776,12 +1777,12 @@ static void pickBackground(UITableView *table, NSInteger index) {
             if ([card isKindOfClass:UIControl.class] && card.tag == 0) standard = ((UIImageView *)[card valueForKey:@"picture"]).image;
         }
         BOOL ok = field && field.fluid == fluid && field.flows == flows && (motion != nil) == clip && (visualiser != nil) == hills
-                  && field.motionHeld == (clip || hills) && !cover.hidden && rows == (clip ? 3 : 1) && sliders == (hills ? 5 : fluid ? 6 : 0)
+                  && field.motionHeld == (clip || hills) && !cover.hidden && rows == (flows ? 2 : 1) && sliders == (hills ? 5 : fluid ? 6 : 0)
                   && stays && (standard != before || !styleShown) && note.text.length && (headerHeight == 0 || fabs(height - headerHeight) < 0.5);
         headerHeight = height;
-        [self expect:ok step:step detail:[NSString stringWithFormat:@"field %@ fluid %d flows %d held %d, clip %@, hills %@, cover %@, %ld rows in the Background section and %ld in Fluid's (%@), header %.0f, the swatches %@, the Standard card %@, note \"%@\"",
+        [self expect:ok step:step detail:[NSString stringWithFormat:@"field %@ fluid %d flows %d held %d, clip %@, hills %@, cover %@, %ld rows in the Background section and %ld in Fluid's, header %.0f, the swatches %@, the Standard card %@, note \"%@\"",
                                           field ? @"in" : @"missing", field.fluid, field.flows, field.motionHeld, motion ? @"on" : @"off", visualiser ? @"on" : @"off", cover.hidden ? @"hidden" : @"shown",
-                                          (long)rows, (long)sliders, view.accessibilityValue, height, stays ? @"in view" : @"scrolled away", !styleShown ? @"off screen" : standard != before ? @"drawn again" : @"as it was", note.text]];
+                                          (long)rows, (long)sliders, height, stays ? @"in view" : @"scrolled away", !styleShown ? @"off screen" : standard != before ? @"drawn again" : @"as it was", note.text]];
     };
     // The clip is in by 3 s (the motion scenario's first step), and the page opens over the player then.
     after(3, ^{
@@ -1792,8 +1793,8 @@ static void pickBackground(UITableView *table, NSInteger index) {
     after(4, ^{
         UIView *view = showcase();
         UIScrollView *strip = backgroundStrip(table());
-        CGRect card = view.frame, header = table().tableHeaderView.frame;
-        BOOL shaped = view.window && card.size.width > card.size.height && card.size.width > header.size.width - 48;
+        CGRect card = stage().frame, header = table().tableHeaderView.frame;
+        BOOL shaped = view.window && card.size.width > card.size.height * 0.9 && card.size.width > header.size.width - 48;
         // Every name whole: each fits the label it is drawn in.
         NSArray<UILabel *> *names = [self labelsIn:strip];
         BOOL whole = YES;

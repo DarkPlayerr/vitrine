@@ -1,6 +1,6 @@
 // What the Gradient page offers and what the hooks read back, one entry per setting: the names, the
-// key it is stored under and the index it falls back to. HomeGradient.x carries the numbers behind
-// the names, in the same order as the names themselves.
+// key it is stored under and the index it falls back to; and the numbers behind the names, in the
+// same order as the names themselves, for the page (HomeGradient.x) and the settings' picture of it.
 #import "Core/SGCore.h"
 #import "Home.h"
 
@@ -75,4 +75,26 @@ uint32_t SGHomeTint(NSInteger index) {
 
 NSInteger SGHomeTintSwatch(NSInteger index) {
     return index >= 0 && index < SGHomeTintCustom ? scaledTo(kTints[index], 0xD8) : customColor();
+}
+
+// Each table is indexed by the choice of the same name above and is as long as that list of names.
+//
+// Sampled off the design: #0B4110 at the top of the screen, level behind the header, gone by 390pt,
+// which is Medium at Medium.
+static const CGFloat kStrengths[] = {0.62, 1.0, 1.45};
+// 0 stands for the whole screen, which is only known once the page has been laid out.
+static const CGFloat kHeights[] = {260, 390, 560, 0};
+
+// Strength is the color itself taken up or down rather than its alpha, so that Subtle stays as
+// saturated as Bold instead of washing out into the page behind it.
+uint32_t SGHomeWashColor(void) {
+    uint32_t rgb = SGHomeTint(SGHomeChoiceValue(SGHomeChoiceTint)), out = 0;
+    CGFloat factor = kStrengths[SGHomeChoiceValue(SGHomeChoiceStrength)];
+    for (int shift = 16; shift >= 0; shift -= 8) out |= (uint32_t)round(MIN(255.0, ((rgb >> shift) & 0xFF) * factor)) << shift;
+    return out;
+}
+
+CGFloat SGHomeWashHeight(CGFloat screen) {
+    CGFloat height = kHeights[SGHomeChoiceValue(SGHomeChoiceHeight)];
+    return height > 0 ? height : screen;
 }

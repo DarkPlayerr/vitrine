@@ -1,5 +1,5 @@
-// What the lock screen fills the screen with, the lyrics' style and whether the downloads run in Low Data
-// Mode. iOS 26 and up only.
+// What the lock screen fills the screen with and the lyrics' style. iOS 26 and up only. Where moving artwork comes from
+// and its Low Data Mode are on the Appearance page (App/Pages.m), as the player's and the albums' are the same.
 #import "Core/SGCore.h"
 #import "Settings/SGModPage.h"
 #import "SGLyricsClipPicture.h"
@@ -48,13 +48,6 @@ NSArray *SGLockScreenMotionRows(void) {
         SGModRow *translation = SGOptionRow(@"Translation under the line", @"A line with a translation shows it dimmed under it, "
                                                                            @"in the next line's place", SGKeyLockScreenLyricsTranslation);
         translation.visible = style.visible;
-        SGModRow *lowData = SGOptionRow(@"Download in Low Data Mode", @"Moving artwork, up to about 7 MB a song", SGKeyMotionLowData);
-        lowData.visible = ^BOOL {
-            SGLockArtwork artwork = SGLockScreenArtwork();
-            return artwork == SGLockArtworkMotion || artwork == SGLockArtworkEverySong || artwork == SGLockArtworkMotionLyrics;
-        };
-        SGModRow *sources = SGMotionSourcesRow();
-        sources.visible = lowData.visible;
         SGModRow *star = SGFormerly(SGOptionRow(@"Star button switches artwork and lyrics", @"In place of Spotify's like and dislike buttons",
                                                 SGKeyLockScreenStar), @"Switch with the star");
         star.visible = ^BOOL { return SGLockScreenArtwork() != SGLockArtworkOff; };
@@ -73,8 +66,6 @@ NSArray *SGLockScreenMotionRows(void) {
             style,
             translation,
             star,
-            sources,
-            lowData,
         ]);
     }
     // Below iOS 26 with a jailbreak the add-on in SpringBoard draws the cover full screen itself, in place of the row that

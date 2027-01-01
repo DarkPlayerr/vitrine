@@ -1,91 +1,111 @@
-// The original player settings, with a pinned, entirely local example.
+// The lock screen's settings under a drawing of it.
 #import "Core/SGCore.h"
 #import "Settings/SGModPage.h"
 #import "PlayerSettings.h"
-#import "Shared/SettingsPreview/ScreenPreview.h"
+#import "Shared/SettingsPreview/PagePreview.h"
 #import "Shared/AnimatedArtwork/AnimatedArtwork.h"
 #import "Shared/AnimatedArtwork/SGLyricsClipPicture.h"
 #import "Shared/LockScreenLyrics/LockScreenLyrics.h"
 #import "Shared/Lyrics/Lyrics.h"
-#import "Shared/PreviewArtwork/SGPreviewArtwork.h"
 
-static UIView *stylePreview(NSInteger variant) {
-    static NSCache<NSNumber *, UIImage *> *cache; static dispatch_once_t once;
-    dispatch_once(&once, ^{ cache = [NSCache new]; cache.countLimit = 5; });
+// A line's picture of the chosen style, which takes a blur and laid out text, so each is drawn once.
+static UIImage *stylePicture(NSInteger variant) {
+    static NSCache<NSNumber *, UIImage *> *cache;
+    if (!cache) cache = [NSCache new];
     UIImage *image = [cache objectForKey:@(variant)];
-    if (!image) { image = SGLyricsClipPicture(variant, CGSizeMake(88, 88)); if (image) [cache setObject:image forKey:@(variant)]; }
-    UIImageView *view = [[UIImageView alloc] initWithImage:image]; view.contentMode = UIViewContentModeScaleAspectFill;
-    view.clipsToBounds = YES; view.layer.cornerRadius = 9; SGPreviewWidth(view, 88); SGPreviewHeight(view, 88);
-    return view;
+    if (!image && (image = SGLyricsClipPicture(variant, CGSizeMake(268, 292)))) [cache setObject:image forKey:@(variant)];
+    return image;
 }
-static UIView *starboy(CGFloat side) {
-    UIImageView *view=[[UIImageView alloc] initWithImage:SGPreviewCachedArtwork(SGPreviewStarboyArtwork)];
-    view.backgroundColor=SGColorRGB(0x171723); view.contentMode=UIViewContentModeScaleAspectFill;
-    view.clipsToBounds=YES; view.layer.cornerRadius=side*.15; SGPreviewWidth(view,side); SGPreviewHeight(view,side);
-    __weak UIImageView *weak=view;
-    SGPreviewLoadArtwork(SGPreviewStarboyArtwork,^(UIImage *artwork){ if(artwork) weak.image=artwork; });
-    return view;
+
+static NSString *stringOf(NSDate *date, NSString *template) {
+    NSDateFormatter *formatter = [NSDateFormatter new];
+    formatter.dateFormat = [NSDateFormatter dateFormatFromTemplate:template options:0 locale:NSLocale.currentLocale];
+    return [formatter stringFromDate:date];
 }
-static UIView *lockPreview(NSInteger context, NSArray<SGModRow *> *rows) {
-    UIColor *white = UIColor.whiteColor, *muted = SGPreviewSecondary();
+
+// The lock screen as iOS draws it, closer together than on a phone, so that the clock and the player are in one window.
+static void drawLock(SGPreviewCanvas *page) {
+    const CGFloat wide = SGPreviewPageWidth, tall = 438;
+    UIColor *white = UIColor.whiteColor;
     SGLockArtwork mode = SGLockScreenArtwork();
     if (mode < SGLockArtworkOff || mode > SGLockArtworkMotionLyrics) mode = SGLockArtworkOff;
-    BOOL words = SGPreviewShown(rows, SGKeyLockScreenLyrics, NO);
-    BOOL translated = words && SGPreviewShown(rows, SGKeyLockScreenTranslation, NO);
-    BOOL artistInTitle = words && SGPreviewShown(rows, SGKeyLockScreenArtistInTitle, NO);
-    BOOL star = mode != SGLockArtworkOff && SGPreviewShown(rows, SGKeyLockScreenStar, NO);
-    NSDate *now=[NSDate date]; NSDateFormatter *formatter=[NSDateFormatter new];
-    formatter.dateFormat=[NSDateFormatter dateFormatFromTemplate:@"EEEEdMMMM" options:0 locale:NSLocale.currentLocale];
-    UILabel *date=SGPreviewLabel([formatter stringFromDate:now],16,UIFontWeightSemibold,white);
-    date.textAlignment=NSTextAlignmentCenter;
-    NSString *timeFormat=[NSDateFormatter dateFormatFromTemplate:@"jmm" options:0 locale:NSLocale.currentLocale];
-    formatter.dateFormat=[[timeFormat stringByReplacingOccurrencesOfString:@"a" withString:@""] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
-    UILabel *clock=SGPreviewLabel([formatter stringFromDate:now],78,UIFontWeightLight,[UIColor colorWithWhite:1 alpha:.9]);
-    clock.textAlignment=NSTextAlignmentCenter; SGPreviewHeight(clock,84);
-    NSString *title=artistInTitle ? @"Starboy · The Weeknd" : @"Starboy";
-    UIView *art=starboy(40);
-    UILabel *name=SGPreviewLabel(title,14,UIFontWeightSemibold,white); name.accessibilityIdentifier=SGKeyLockScreenArtistInTitle;
-    UILabel *sub=SGPreviewLabel(words?(translated?@"Sobre el agua tranquila":@"Across the quiet water"):@"The Weeknd",12,UIFontWeightRegular,muted);
-    sub.accessibilityIdentifier=SGKeyLockScreenLyrics;
-    UIStackView *track=SGPreviewStack(@[art,SGPreviewStack(@[name,sub],UILayoutConstraintAxisVertical,3)],UILayoutConstraintAxisHorizontal,8);
-    if (star) { UIImageView *icon=SGPreviewIcon(@"star.fill",UIColor.systemYellowColor,19); icon.accessibilityIdentifier=SGKeyLockScreenStar; [track addArrangedSubview:icon]; }
-    UIProgressView *progress=[UIProgressView new]; progress.progress=.34; progress.tintColor=white; progress.trackTintColor=[UIColor colorWithWhite:1 alpha:.2]; SGPreviewHeight(progress,5);
-    UILabel *elapsed=SGPreviewLabel(@"1:12",11,UIFontWeightRegular,muted),*remaining=SGPreviewLabel(@"-2:18",11,UIFontWeightRegular,muted);
-    UIStackView *times=SGPreviewStack(@[elapsed,remaining],UILayoutConstraintAxisHorizontal,0); times.distribution=UIStackViewDistributionEqualSpacing;
-    NSMutableArray *player=[NSMutableArray arrayWithObject:track];
-    BOOL videoShown=context==0&&SGPreviewShown(rows,SGKeyHideLockScreenVideoLabel,YES);
-    if (videoShown) {
-        UILabel *video=SGPreviewLabel(SGL(@"Video available"),10,UIFontWeightMedium,muted);
-        video.accessibilityIdentifier=SGKeyHideLockScreenVideoLabel; [player addObject:video];
-    }
-    [player addObjectsFromArray:@[progress,times]];
-    UIStackView *card=SGPreviewStack(player,UILayoutConstraintAxisVertical,5);
-    card.layoutMarginsRelativeArrangement=YES; card.layoutMargins=UIEdgeInsetsMake(14,12,10,12);
-    card.backgroundColor=SGColorRGB(0x1B1E2A); card.layer.cornerRadius=23; card.layer.cornerCurve=kCACornerCurveContinuous;
-    UIView *space=[UIView new]; SGPreviewHeight(space,context==0?(videoShown?18:31):0);
-    NSMutableArray *scene=[NSMutableArray arrayWithArray:@[date,clock,space]];
-    if (context == 1) {
+    BOOL full = mode != SGLockArtworkOff, lines = SGLockArtworkShowsLyrics(mode);
+    page.pageColor = UIColor.blackColor;
+    UIView *back = [page box:nil at:CGRectMake(0, 0, wide, tall) radius:0];
+    back.clipsToBounds = YES;
+    [page in:back draw:^{
+        if (!full) {
+            [page fade:@[SGColorRGB(0x1E3A5F), SGColorRGB(0x5B4B8A), SGColorRGB(0x1A1830)] at:back.bounds];
+            return;
+        }
         NSInteger style = SGInt(SGKeyLockScreenLyricsStyle, 0);
-        NSInteger variant = mode == SGLockArtworkOff ? 0 : (style >= 0 && style < 5 ? style : 0);
-        UIView *large = SGLockArtworkShowsLyrics(mode) ? stylePreview(variant) : starboy(88);
-        large.accessibilityIdentifier = SGKeyLockScreenLyricsStyle;
-        UILabel *type = SGPreviewLabel(SGL(SGLockScreenArtworkSummary()), 12, UIFontWeightSemibold, white);
-        NSArray *labels = SGLockArtworkShowsLyrics(mode) ? @[type, SGPreviewLabel(@"Across the quiet water", 13, UIFontWeightMedium, white)] : @[type];
-        NSMutableArray *text = [labels mutableCopy];
-        if (SGLockArtworkShowsLyrics(mode) && SGPreviewShown(rows, SGKeyLockScreenLyricsTranslation, NO))
-            [text addObject:SGPreviewLabel(@"Sobre el agua tranquila", 11, UIFontWeightRegular, muted)];
-        UIStackView *artRow = SGPreviewStack(@[large, SGPreviewStack(text, UILayoutConstraintAxisVertical, 5)], UILayoutConstraintAxisHorizontal, 12);
-        artRow.alignment = UIStackViewAlignmentCenter;
-        // A still representative sample, not the system's actual animation, cover or widget.
-        [scene addObject:artRow];
-        UIStackView *mini = SGPreviewStack(@[SGPreviewLabel(title, 12, UIFontWeightSemibold, white), SGPreviewIcon(star ? @"star.fill" : @"pause.fill", white, 19)], UILayoutConstraintAxisHorizontal, 8);
-        if (star) mini.accessibilityIdentifier = SGKeyLockScreenStar;
-        [scene addObject:mini];
-    } else [scene addObject:card];
-    return SGPreviewStack(scene, UILayoutConstraintAxisVertical, 2);
+        UIView *art = lines ? [page picture:stylePicture(style >= 0 && style < 5 ? style : 0) at:back.bounds radius:0]
+                            : [page cover:SGPreviewCoverRadicalOptimism at:back.bounds radius:0];
+        if (!lines) [page move:art];
+        if (lines && [page on:SGKeyLockScreenLyricsTranslation]) {
+            UILabel *under = [page middle:[page note:@"Sobre el agua tranquila" at:CGRectMake(40, 206, wide - 80, 22) size:16]];
+            [page mark:under as:SGKeyLockScreenLyricsTranslation];
+        }
+        [page fade:@[[UIColor colorWithWhite:0 alpha:0.35], UIColor.clearColor, [UIColor colorWithWhite:0 alpha:0.45]] at:back.bounds];
+    }];
+    [page gone:SGKeyLockScreenLyricsTranslation at:200];
+    UIView *behind = [page box:nil at:CGRectMake(6, 6, wide - 12, 222) radius:0];
+    for (NSString *key in @[SGKeyLockScreenArtwork, @"Full-screen artwork", @"Lyrics style", SGKeyLockScreenLyricsStyle]) [page mark:behind as:key];
+
+    NSDate *now = [NSDate date];
+    UILabel *date = [page middle:[page text:stringOf(now, @"EEEEdMMMM") at:CGRectMake(40, 24, wide - 80, 26) size:20 bold:YES]];
+    date.font = [UIFont systemFontOfSize:20 weight:UIFontWeightSemibold];
+    NSString *hours = [stringOf(now, @"jmm") stringByTrimmingCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@"0123456789:."].invertedSet];
+    UILabel *clock = [page middle:[page text:hours at:CGRectMake(30, 46, wide - 60, 108) size:96 bold:YES]];
+    clock.font = [UIFont systemFontOfSize:96 weight:UIFontWeightMedium];
+    clock.textColor = [white colorWithAlphaComponent:0.92];
+
+    BOOL words = [page on:SGKeyLockScreenLyrics], star = full && [page on:SGKeyLockScreenStar];
+    BOOL video = [page on:SGKeyHideLockScreenVideoLabel], likes = !star && [page on:@"ios-feature-lockscreen.like_dislike_enabled"];
+    UIView *player = [page glassAt:CGRectMake(12, 236, wide - 24, 190) radius:32];
+    [page in:player draw:^{
+        CGFloat across = wide - 24;
+        [page cover:SGPreviewCoverRadicalOptimism at:CGRectMake(18, 18, 56, 56) radius:10];
+        BOOL joined = words && [page on:SGKeyLockScreenArtistInTitle];
+        CGFloat room = across - 88 - 60;
+        UILabel *title = [page text:joined ? @"Houdini · Dua Lipa" : @"Houdini" at:CGRectMake(88, video ? 14 : 24, room, 22) size:17 bold:YES];
+        title.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
+        [page mark:title as:SGKeyLockScreenArtistInTitle];
+        UILabel *line = [page note:!words ? @"Dua Lipa" : [page on:SGKeyLockScreenTranslation] ? @"Sobre el agua tranquila" : @"Across the quiet water"
+                                at:CGRectMake(88, video ? 36 : 47, room, 20) size:15];
+        line.font = [UIFont systemFontOfSize:15];
+        for (NSString *key in @[SGKeyLockScreenLyrics, SGKeyLockScreenTranslation]) [page mark:line as:key];
+        if (video) {
+            UILabel *label = [page note:SGL(@"Video available") at:CGRectMake(88, 57, room, 16) size:12];
+            [page mark:label as:SGKeyHideLockScreenVideoLabel];
+        }
+        if (star) [page mark:[page symbol:@"star.fill" at:CGRectMake(across - 58, 24, 44, 44) size:20 color:white] as:SGKeyLockScreenStar];
+        [page unmirrored:^{
+            [page box:[white colorWithAlphaComponent:0.25] at:CGRectMake(62, 97, across - 124, 6) radius:3];
+            [page box:white at:CGRectMake(62, 97, (across - 124) * 0.34, 6) radius:3];
+            [page note:@"1:12" at:CGRectMake(18, 91, 40, 18) size:12];
+            [page note:@"-2:18" at:CGRectMake(across - 54, 91, 44, 18) size:12];
+            CGFloat middle = across / 2;
+            [page symbol:@"backward.fill" at:CGRectMake(middle - 102, 126, 48, 48) size:26 color:white];
+            [page symbol:@"pause.fill" at:CGRectMake(middle - 24, 126, 48, 48) size:34 color:white];
+            [page symbol:@"forward.fill" at:CGRectMake(middle + 54, 126, 48, 48) size:26 color:white];
+        }];
+        if (likes) {
+            UIView *pair = [page box:nil at:CGRectMake(18, 126, across - 36, 48) radius:0];
+            [page in:pair draw:^{
+                [page symbol:@"hand.thumbsdown" at:CGRectMake(0, 0, 44, 48) size:21 color:white];
+                [page symbol:@"hand.thumbsup" at:CGRectMake(across - 80, 0, 44, 48) size:21 color:white];
+            }];
+            [page mark:pair as:@"ios-feature-lockscreen.like_dislike_enabled"];
+        } else {
+            [page symbol:@"airplayaudio" at:CGRectMake(across - 62, 126, 44, 48) size:21 color:white];
+        }
+    }];
+    for (NSString *key in @[SGKeyHideLockScreenVideoLabel, SGKeyLockScreenStar, @"ios-feature-lockscreen.like_dislike_enabled"]) [page gone:key at:236];
+    page.y = tall;
 }
 
-// Widget first: the line in place of the artist (on the Lyrics page too, the same switch) and Like and dislike,
+// Widget first: the line in place of the artist and Like and dislike,
 // the one lock screen control a song gets, which the Artwork section's star takes the place of
 // (Shared/AnimatedArtwork/LockScreenStar.x locks the flag off). Spotify's flags for podcasts, audiobooks and its
 // own lock screen artwork stay on the All flags page: the Artwork section is the mod's.
@@ -95,8 +115,10 @@ UIViewController *SGLockScreenWidgetPage(void) {
     // The star is there from iOS 26 on, so nothing locks the buttons below it.
     NSString *note = nil;
     if (@available(iOS 26.0, *)) note = @"Like and dislike buttons are off while Star button switches artwork and lyrics is on: the star takes their place.";
-    return SGScreenPreviewHeroPage(@"Lock screen", SGRestartNote, @[
+    SGPreviewPage *page = (SGPreviewPage *)SGPageWithPreview(@"Lock screen", SGRestartNote, @[
         SGNotedSection(@"Player", @[SGLockScreenLyricsRow(), SGLockScreenArtistInTitleRow(), SGLockScreenTranslationRow(), likes, video], note),
         SGSection(@"Artwork", SGLockScreenMotionRows()),
-    ], nil, @[@"Player", @"Artwork"], @[@0, @1], ^UIView *(NSInteger context, NSArray<SGModRow *> *rows) { return lockPreview(context, rows); });
+    ], nil, ^(SGPreviewCanvas *canvas) { drawLock(canvas); });
+    page.tallest = 400;
+    return page;
 }

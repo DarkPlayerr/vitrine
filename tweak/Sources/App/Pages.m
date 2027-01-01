@@ -1,12 +1,13 @@
 #import "SGAppearancePreview.h"
 #import "Core/SGCore.h"
 #import "Shared/AppIcon/AppIcon.h"
-#import "SGFontPreview.h"
 #import "Shared/Fonts/Fonts.h"
 #import "Shared/LyricsTranslation/LyricsTranslation.h"
 #import "Redesigned/Player/Player.h"
 #import "Settings/SGModPage.h"
 #import "Settings/SGMotion.h"
+#import "Native/SettingsPreview/SpotifyPages.h"
+#import "Shared/AnimatedArtwork/AnimatedArtwork.h"
 #import "Settings/SGPageStyle.h"
 #import "Pages.h"
 #import "RedesignHelp.h"
@@ -138,6 +139,16 @@ static SGModSection *motionSection(void) {
     return SGNotedSection(@"Motion", @[SGMotionRow(titles), SGMotionRow(rainbow), SGMotionRow(lowPower)], @"Reduce Motion stops all of these.");
 }
 
+// Where the moving artwork of the player, an album's page and the lock screen comes from. Nothing moves in the native look
+// below iOS 26, whose lock screen has none.
+static SGModSection *movingArtworkSection(void) {
+    if (!SGRedesignedUIStored() && SGBelowiOS26()) return nil;
+    return SGSection(@"Moving artwork", @[
+        SGAppliesAtOnce(SGMotionSourcesRow()),
+        SGAppliesAtOnce(SGOptionRow(@"Download in Low Data Mode", @"Moving artwork, up to about 7 MB a song", SGKeyMotionLowData)),
+    ]);
+}
+
 // The stored look's own rows, then the Font card, the app icon, the AI badges and Motion, which work under either look on any iOS.
 // Redesigned UI itself leads Mod Settings' main page.
 UIViewController *SGAppearancePage(void) {
@@ -147,12 +158,15 @@ UIViewController *SGAppearancePage(void) {
     ] mutableCopy];
     SGModSection *glass = redesigned ? SGRGlassSection() : nil;
     if (glass) [sections addObject:glass];
-    [sections addObject:SGAppFontSection([SGFontPreview new])];
+    SGAppearancePreviewFont *font = [SGAppearancePreviewFont new];
+    [sections addObject:SGAppFontSection(font)];
     SGModRow *icon = SGAppIconRow();
     if (icon) [sections addObject:SGSection(nil, @[icon])];
     [sections addObject:SGSection(nil, @[SGRWithLooks(SGAIBadgesRow(), SGRMiniatureArtists, SGRMiniatureAIBadge)])];
+    SGModSection *moving = movingArtworkSection();
+    if (moving) [sections addObject:moving];
     [sections addObject:motionSection()];
-    return SGAppearancePageWithPreview(redesigned, sections);
+    return SGAppearancePageWithPreview(redesigned, sections, font);
 }
 
 UIViewController *SGNavbarPage(void) {
@@ -162,16 +176,11 @@ UIViewController *SGNavbarPage(void) {
 // Pronunciation, romanized lines, furigana, translation, word sweeping and line meanings exist only in the redesign's lyrics view.
 static UIViewController *lyricsPage(void) {
     BOOL redesigned = SGRedesignedUIStored();
-    NSArray<SGModRow *> *lockScreen = @[SGLockScreenLyricsRow(), SGLockScreenArtistInTitleRow(), SGLockScreenTranslationRow()];
-    SGModRow *sing = SGIndexedPageRow(@"Karaoke", ^UIViewController *{ return SGSingSettingsPage(); });
-    sing.value = ^NSString *{ return SGSingSummary(); };
-    NSMutableArray<SGModRow *> *first = [NSMutableArray arrayWithObject:SGWithTile(sing, @"music.mic", UIColor.systemRedColor)];
+    NSMutableArray<SGModSection *> *sections = [NSMutableArray array];
     // In Spotify's own look with nothing on that gets the lyrics, the window has none and is offered nowhere.
-    if (SGKaraokeRuns()) [first addObject:SGWithTile(SGLyricsPiPSettingsRow(), @"pip", UIColor.systemTealColor)];
-    NSMutableArray<SGModSection *> *sections = [NSMutableArray arrayWithObjects:
-                                                SGSection(nil, first),
-                                                SGLyricsSourcesSection(redesigned), nil];
-    if (!redesigned) [sections insertObject:SGSection(nil, @[SGGlassLyricsRow()]) atIndex:1];
+    if (SGKaraokeRuns()) [sections addObject:SGSection(nil, @[SGWithTile(SGLyricsPiPSettingsRow(), @"pip", UIColor.systemTealColor)])];
+    if (!redesigned) [sections addObject:SGSection(nil, @[SGGlassLyricsRow()])];
+    [sections addObject:SGLyricsSourcesSection(redesigned)];
     SGModSection *timing = SGNotedSection(@"Timing", SGLyricsDelayRows(),
         @"Shows lyrics later, for Bluetooth headphones that play behind them. A custom delay replaces the general one whenever that output plays.");
     if (redesigned) {
@@ -191,10 +200,9 @@ static UIViewController *lyricsPage(void) {
     } else {
         [sections addObject:timing];
     }
-    [sections addObject:SGSection(@"Lock screen", lockScreen)];
     // The redesign's page leads with its lyrics playing in the look the page sets, and that look's presets.
     if (redesigned) return SGRLyricsSettingsPage(@"Lyrics", sections);
-    return [[SGModPage alloc] initWithTitle:@"Lyrics" intro:SGRestartNote sections:sections footer:nil];
+    return SGPageWithPreview(@"Lyrics", SGRestartNote, sections, nil, ^(SGPreviewCanvas *page) { SGDrawLyrics(page); });
 }
 
 UIViewController *SGLyricsSettingsPage(void) {
@@ -234,15 +242,9 @@ UIViewController *SGPlayerSettingsPage(void) {
     };
     BOOL native = !SGRedesignedUIStored();
 
-    // AirPods gestures, the lock screen widget and Vibrations have rows of their own on Mod Settings' main page.
-    SGModRow *tabTaps = SGPageRow(@"Double tap and hold", ^UIViewController *{
-        return native ? SGTapActionsSettingsPage(SGNavbarShownTabs(), ^{ SGRefreshTabBar(); })
-                      : SGTapActionsSettingsPage(SGRNavbarShownTabs(), ^{ SGRRefreshTabBar(); });
-    });
-    tabTaps.subtitle = @"On the tabs and the mini player";
+    // Double tap and hold is on Tab bar & mini player; AirPods gestures, the lock screen widget and Vibrations have rows of their own on Mod Settings' main page.
     SGModSection *taps = SGSection(nil, @[
         SGWithTile(SGFormerly(SGIndexedPageRow(@"Double tap the player", ^UIViewController *{ return SGGesturesSettingsPage(); }), @"Gestures"), @"hand.tap", UIColor.systemBlueColor),
-        SGWithTile(tabTaps, @"hand.tap.fill", UIColor.systemBlueColor),
         SGWithTile(blocked, @"person.crop.circle.badge.xmark", UIColor.systemRedColor),
     ]);
     SGModRow *remember = SGSwitchRow(@"Remember Speed & Pitch", @"Keeps them when Spotify restarts", SGKeyRememberSpeedPitch);
@@ -275,7 +277,7 @@ UIViewController *SGPlayerSettingsPage(void) {
     [sections addObjectsFromArray:SGNativePlayerScreenSections(@[SGWithPartSymbol(video, @"play.rectangle"),
                                                                     SGWithPartSymbol(tilt, @"arrow.up.left.and.arrow.down.right")])];
     [sections addObjectsFromArray:@[pip, lossless]];
-    return [[SGModPage alloc] initWithTitle:@"Player" intro:SGRestartNote sections:sections footer:nil];
+    return SGPageWithPreview(@"Player", SGRestartNote, sections, nil, ^(SGPreviewCanvas *canvas) { SGDrawPlayer(canvas); });
 }
 
 // Keep each existing preference key and default; this only moves its editor.

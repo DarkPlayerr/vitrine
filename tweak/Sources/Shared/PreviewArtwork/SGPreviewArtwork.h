@@ -6,6 +6,8 @@
 static NSString *const SGPreviewStarboyArtwork = @"https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/b5/92/bb/b592bb72-52e3-e756-9b26-9f56d08f47ab/16UMGIM67864.rgb.jpg/600x600bb.jpg";
 static NSString *const SGPreviewAfterHoursArtwork = @"https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/2b/b9/fe/2bb9fef5-d7f3-8345-25a9-db0e79fde4e4/20UMGIM11048.rgb.jpg/300x300bb.jpg";
 static NSString *const SGPreviewBeautyArtwork = @"https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/30/05/1e/30051e57-a63a-3acc-4b30-42568293f5f7/15UMGIM36514.rgb.jpg/300x300bb.jpg";
+static NSString *const SGPreviewRadicalOptimismArtwork = @"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/bd/d3/2c/bdd32c8c-bba7-def3-4e1f-2992550b2d16/5021732379115.jpg/300x300bb.jpg";
+static NSString *const SGPreviewDuaLipaPhoto = @"https://is1-ssl.mzstatic.com/image/thumb/AMCArtistImages122/v4/fc/05/ea/fc05eaef-da77-d1a1-cccd-058d2668beaf/1fbd4b36-578b-4bad-be97-d4910f004da8_ami-identity-6a4cdfcea5ca482d082ae1239048d924-2024-03-13T19-39-37.988Z_cropped.png/600x600bb.jpg";
 typedef void (^SGPreviewArtworkCompletion)(UIImage *image);
 
 static inline NSMutableDictionary<NSString *, id> *SGPreviewArtworkCache(void) {

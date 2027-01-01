@@ -2,6 +2,7 @@
 #import "Settings/SGModPage.h"
 #import "Home.h"
 #import "Shared/Flags/Flags.h"
+#import "Native/SettingsPreview/SpotifyPages.h"
 
 // Grayed out while the gradient is off, and set all the same: it can be made ready before it is turned on.
 static SGModRow *choiceRow(NSString *title, SGHomeChoice choice) {
@@ -11,7 +12,7 @@ static SGModRow *choiceRow(NSString *title, SGHomeChoice choice) {
 }
 
 UIViewController *SGLibrarySettingsPage(void) {
-    return [[SGModPage alloc] initWithTitle:@"Library" intro:nil sections:SGKnownFlags(@[
+    return SGPageWithPreview(@"Library", nil, SGKnownFlags(@[
         SGNotedSection(nil, @[
             SGFlagRow(@"Denser rows", @"ios-feature-yourlibaryx.denser_rows_enabled"),
             SGFlagRow(@"Sort playlists by recently updated", @"ios-feature-yourlibaryx.recently_updated_playlists_sort_enabled"),
@@ -21,13 +22,13 @@ UIViewController *SGLibrarySettingsPage(void) {
             SGFlagRow(@"Library settings", @"ios-feature-yourlibaryx.library_settings_enabled"),
             SGFlagRow(@"Library Pro", @"ios-feature-yourlibaryx.your_library_pro_enabled"),
         ], @"On forces this feature on. Off lets Spotify decide."),
-    ]) footer:@"To move a pinned item in Your Library, hold it until it lifts, then drag right away. The order stays on this device."];
+    ]), @"To move a pinned item in Your Library, hold it until it lifts, then drag right away. The order stays on this device.", ^(SGPreviewCanvas *page) { SGDrawLibrary(page); });
 }
 
 UIViewController *SGHomeSettingsPage(void) {
     SGModRow *color = SGHomeGradientColorRow();
     color.dimsWithout = SGKeyHomeGradient;
-    return [[SGModPage alloc] initWithTitle:@"Home" intro:nil sections:SGKnownFlags(@[
+    SGPreviewPage *page = (SGPreviewPage *)SGPageWithPreview(@"Home", nil, SGKnownFlags(@[
         SGSection(nil, @[
             SGFormerly(SGNeedsRestart(SGOptionRow(@"Gradient", nil, SGKeyHomeGradient)), @"Show"),
             color,
@@ -44,5 +45,7 @@ UIViewController *SGHomeSettingsPage(void) {
         SGNotedSection(@"Spotify's own", @[
             SGFlagRow(@"Pull to refresh", @"ios-home-evopage-impl.pull_to_refresh_enabled"),
         ], @"On forces this feature on. Off lets Spotify decide."),
-    ]) footer:nil];
+    ]), nil, ^(SGPreviewCanvas *page) { SGDrawHome(page); });
+    page.alsoReads = ^NSString *{ return @(SGHomeWashColor()).stringValue; };
+    return page;
 }

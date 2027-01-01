@@ -11,7 +11,6 @@
 1 tweak/Sources/App/ModSearchPage.m
 3 tweak/Sources/App/Onboarding/Environment.m
 1 tweak/Sources/App/Onboarding/WhatsNew.m
-3 tweak/Sources/App/SGFontPreview.m
 2 tweak/Sources/Core/SGFolderLimit.m
 1 tweak/Sources/Core/SGKeychain.m
 5 tweak/Sources/Core/SGLanguage.m

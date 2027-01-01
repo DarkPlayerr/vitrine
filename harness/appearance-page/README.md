@@ -1,7 +1,7 @@
 # Appearance page harness
 
 Mod Settings > Appearance as `App/Pages.m` builds it: either look's accent rows (`Native/Appearance/AppearanceSettings.m`,
-`Redesigned/Kit/SGRAppearanceSettings.m`), the Font card, its preview and its import (`Shared/Fonts/FontImport.m`, `App/SGFontPreview.m`) and the real
+`Redesigned/Kit/SGRAppearanceSettings.m`), the Font card and its import (`Shared/Fonts/FontImport.m`) and the real
 Settings/ framework (the pull-down menu row, the swatch, the color sheet), with `stubs.m` reading the accent and
 font keys the way the Logos files do.
 
@@ -12,7 +12,7 @@ font keys the way the Logos files do.
 
 Make a simulator of your own (`xcrun simctl create`) and address it by UDID. `main.m` lists the setup words
 (`redesign`, `accent=`, `raccent=`, `font=`, `keep`) and the actions: an accent circle tapped, a menu item picked, a row tapped, the
-color sheet moved, confirmed or closed, a font file handed to the import as Files would (after `card=` on Add font, the card reloads too), `delete=<section>.<row>:<n>` (the card's Delete), `gone` (a font preview freed before the listening log answers it), and `dump`, which logs the
+color sheet moved, confirmed or closed, a font file handed to the import as Files would (after `card=` on Add font, the card reloads too), `delete=<section>.<row>:<n>` (the card's Delete), and `dump`, which logs the
 stored keys, the color in effect, what the launch would register for the font and what every row reads.
 
 `albums` opens the redesign's Albums page (rows with thumbnails) and `pictures` a page of four and six picture
@@ -45,16 +45,15 @@ and Fonts.x's hooks, which `harness/fonts/check.sh` runs.
 
 ## Appearance preview
 
-The same `SGAppearancePageWithPreview` used by Mod Settings renders an original live demonstration of the stored accent,
-native background, and public UIKit glass. The Regular and Clear choices draw only illustrative thumbnails; the larger
-sample uses the actual system material on iOS 26. Its button is a demonstration with no playback action.
+The same `SGAppearancePageWithPreview` used by Mod Settings draws an album's page of the stored look with what the page sets:
+the accent, the background, the font, the save button, the covers and, on iOS 26, the system's own glass.
 
 On a simulator running iOS 26, this exercises the actual settings cells and their preference writes:
 
     xcrun simctl launch <udid> com.vojta.appearancepageharness redesign verify-preview
 
 For the native page, omit `redesign`. The app writes `Documents/appearance-verification.txt` in its own sandbox. The
-checks cover accent selection, visual glass choices, the live material's tint/interactivity, unchanged preview height,
+checks cover accent selection, visual glass choices, the glass's tint, the touch switch, unchanged preview height,
 and restart bookkeeping; the native run checks the background switch and absence of modern glass controls. Each verify
 launch resets only the relevant harness-local test keys. No Spotify installation or protected media is needed.
 

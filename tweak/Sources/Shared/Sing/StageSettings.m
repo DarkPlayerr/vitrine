@@ -68,7 +68,7 @@ static SGModRow *numberRow(NSString *title, NSString *key, double low, double hi
     return row;
 }
 
-UIViewController *SGStageSettingsPage(BOOL linksToKaraoke) {
+UIViewController *SGStageSettingsPage(void) {
     __block __weak SGStagePage *page;
     SGModRow *on = SGOptionRow(@"Stage", nil, SGKeyStage);
     on.changed = ^(BOOL value) {
@@ -126,12 +126,6 @@ UIViewController *SGStageSettingsPage(BOOL linksToKaraoke) {
                        @"Needs AirPods Pro, AirPods Max, or AirPods 3 or later. If you stay turned away this long, the stage moves in front of you again."),
         SGNotedSection(@"Voice model", @[model], @"Karaoke uses this model too."),
         nil];
-    if (linksToKaraoke) {
-        SGModRow *karaoke = SGPageRow(@"Karaoke", ^UIViewController *{ return SGSingSettingsPage(); });
-        karaoke.subtitle = @"The levels of the vocals and the instruments";
-        karaoke.value = ^NSString *{ return SGSingSummary(); };
-        [sections addObject:SGSection(nil, @[karaoke])];
-    }
     SGStagePage *made = [[SGStagePage alloc] initWithTitle:@"Stage" intro:nil sections:sections footer:nil];
     page = made;
     return made;

@@ -104,12 +104,6 @@ UIViewController *SGSingSettingsPage(void) {
     backing.changed = breaks.changed = ^(BOOL on) { SGSingPartChanged(); };
     // In the native look with nothing else reading the lyrics, they come in from the next launch.
     part.willChange = backing.willChange = breaks.willChange = ^{ SGKaraokeReaderWillChange(); };
-    // Settings search has it from Mod Settings' main page.
-    SGModRow *stage = SGPageRow(@"Stage", ^UIViewController *{ return SGStageSettingsPage(NO); });
-    stage.subtitle = @"Places the voice and the instruments around you";
-    stage.value = ^NSString *{ return SGStageOn() ? @"On" : @"Off"; };
-    // A fact about the iPhone, which does not change while the page shows.
-    stage.visible = ^BOOL { return SGSingOSSupported(); };
     SGModRow *units = SGPickRow(@"Runs on", nil, SGKeySingComputeUnits, SGSingComputeUnitNames(), 0);
     units.choiceNotes = @[@"The Neural Engine, the fastest, with the CPU while it loads", @"Slower and warmer, and a little less memory"];
     units.info = @"Karaoke loads the voice model on the CPU first and starts with it. On Automatic a second copy then loads on "
@@ -133,7 +127,6 @@ UIViewController *SGSingSettingsPage(void) {
         SGNotedSection(@"Instruments", @[instrument(@"Drums", SGKeySingDrums), instrument(@"Bass", SGKeySingBass), instrument(@"Other", SGKeySingOther)],
                        @"How loud each part plays while Karaoke is on: 0% takes it out, 100% leaves it as recorded. Other is "
                        @"everything but the vocals, the drums and the bass."),
-        SGSection(nil, @[stage]),
         SGNotedSection(@"Advanced", @[units, prepare],
                        @"Karaoke turns a song's vocals down to sing over, or the rest down to hear the vocals alone, with a voice model that "
                        @"runs only on this iPhone: no audio leaves it. It listens a few seconds ahead of what plays, so the vocals change a "

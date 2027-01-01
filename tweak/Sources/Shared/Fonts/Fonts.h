@@ -35,11 +35,11 @@ void SGRegisterCustomFont(NSSet<NSString *> *taken);
 // The family name the faces share, or nil when they differ, one has none, or there are none.
 NSString *SGFontSingleFamily(NSArray<NSString *> *names);
 
-// The drawing over the Font card's choices (App/SGFontPreview.h): a view as tall as its sizeThatFits: says, which sets
-// every line in the font `make` answers for its size and weight.
+// The page's preview (App/SGAppearancePreview.h), which sets every line in the font `make` answers for its size and weight.
 @protocol SGFontPreview <NSObject>
 - (void)showFont:(UIFont *(^)(CGFloat size, BOOL bold))make;
+- (void)fontsChanged;   // a file came or went: the card's choices are others now
 @end
 
 @class SGModSection;
-SGModSection *SGAppFontSection(UIView<SGFontPreview> *preview);   // the Font card: a preview over the choices, and the note on a font of your own
+SGModSection *SGAppFontSection(id<SGFontPreview> preview);   // the Font card: the choices, and the note on a font of your own

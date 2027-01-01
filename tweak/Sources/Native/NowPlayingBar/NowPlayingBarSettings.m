@@ -1,9 +1,10 @@
 #import "Core/SGCore.h"
 #import "Settings/SGModPage.h"
 #import "NowPlayingBar.h"
+#import "Native/SettingsPreview/SpotifyPages.h"
 
 UIViewController *SGNowPlayingBarSettingsPage(void) {
-    return [[SGModPage alloc] initWithTitle:@"Mini player" intro:SGRestartNote sections:@[
+    return SGPageWithPreview(@"Mini player", SGRestartNote, @[
         SGSection(nil, @[
             SGFormerly(SGShownRow(@"Device button", nil, SGHideBarConnect), @"Hide the device button"),
             SGFormerly(SGShownFlagRow(@"Like button", @"ios-feature-nowplayingbar.add_button"), @"Save button"),
@@ -16,5 +17,5 @@ UIViewController *SGNowPlayingBarSettingsPage(void) {
             SGFlagRow(@"Bar to cover art animation", @"ios-feature-nowplaying.bartocoverart_animation_enabled"),
             SGFlagRow(@"Mini player transition animations", @"ios-feature-nowplaying.miniplayer_transition_animations"),
         ], @"On forces this feature on. Off lets Spotify decide."),
-    ] footer:nil];
+    ], nil, ^(SGPreviewCanvas *page) { SGDrawMiniPlayer(page); });
 }

@@ -4,6 +4,8 @@
 #import "Settings/SGPageStyle.h"
 #import "Navbar.h"
 #import "Native/NowPlayingBar/NowPlayingBar.h"
+#import "Native/SettingsPreview/SpotifyPages.h"
+#import "Shared/Navigation/TabIcons.h"
 #import "Shared/Gestures/TapActions.h"
 #import "Shared/Navigation/AddTabSheet.h"
 #import "Shared/Navigation/BarTabs.h"
@@ -152,6 +154,27 @@ static void appendTab(NSDictionary *tab) {
 
 @end
 
+// The bar as the list has it: those set apart last, as on the bar.
+static void drawTabs(SGPreviewCanvas *page) {
+    NSMutableArray<NSDictionary *> *tabs = [NSMutableArray array], *apart = [NSMutableArray array];
+    NSArray<NSString *> *split = SGEnabled(SGKeyNavbar) ? SGNavbarSplit() : @[];
+    NSDictionary<NSString *, NSString *> *own = @{@"home": @"home", @"search": @"search", @"find": @"search", @"library": @"collection",
+                                                      @"collection": @"collection", @"create": @"plus"};
+    for (NSDictionary *entry in SGNavbarShownTabs()) {
+        NSString *ident = entry[SGNavbarID], *icon = entry[SGNavbarIcon];
+        if (!icon) for (NSString *part in own) if ([ident.lowercaseString containsString:part]) icon = own[part];
+        NSDictionary *tab = @{@"title": entry[SGNavbarTitle] ?: @"",
+                              @"icon": SGTabIconView(icon ?: @"star", [entry[SGNavbarIconSet] isEqual:SGTabIconSetSymbols], UIColor.whiteColor)};
+        [[split containsObject:ident] ? apart : tabs addObject:tab];
+    }
+    // Before Spotify's bar was ever seen: its first three.
+    if (!tabs.count && !apart.count) {
+        for (NSArray<NSString *> *tab in @[@[@"Home", @"home"], @[@"Search", @"search"], @[@"Library", @"collection"]])
+            [tabs addObject:@{@"title": SGL(tab[0]), @"icon": SGTabIconView(tab[1], NO, UIColor.whiteColor)}];
+    }
+    SGDrawTabBar(page, [tabs arrayByAddingObjectsFromArray:apart], (NSInteger)apart.count);
+}
+
 typedef NS_ENUM(NSInteger, SGNavbarSection) {
     SGNavbarSectionSwitch,
     SGNavbarSectionMiniPlayer,   // the link to the now playing bar's page, drawn by SGModPage
@@ -165,7 +188,7 @@ typedef NS_ENUM(NSInteger, SGNavbarSection) {
 // The tabs, in the order the bar shows them: drag to reorder, tap to show or hide, swipe a tab of
 // your own away. Spotify's own tabs can only be hidden, never removed. Mod Settings and the welcome
 // tour show the same editor.
-@interface SGNavbarPage : SGModPage
+@interface SGNavbarPage : SGPreviewPage
 @end
 
 @implementation SGNavbarPage {
@@ -180,7 +203,10 @@ typedef NS_ENUM(NSInteger, SGNavbarSection) {
     NSMutableArray<SGModSection *> *sections = [NSMutableArray array];
     for (NSInteger i = 0; i < SGNavbarSectionCount; i++)
         [sections addObject:i == SGNavbarSectionMiniPlayer ? miniPlayer : SGSection(nil, @[])];
-    return [super initWithTitle:@"Tab bar & mini player" intro:nil sections:sections footer:nil];
+    if (!(self = [super initWithTitle:@"Tab bar & mini player" intro:nil sections:sections footer:nil])) return nil;
+    self.drawing = ^(SGPreviewCanvas *page) { drawTabs(page); };
+    self.alsoReads = ^NSString *{ return [NSString stringWithFormat:@"%d %@ %@", SGEnabled(SGKeyNavbar), SGNavbarLayout(), SGNavbarSplit()]; };
+    return self;
 }
 
 - (void)viewDidLoad {

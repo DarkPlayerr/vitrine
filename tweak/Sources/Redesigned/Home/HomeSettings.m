@@ -5,6 +5,7 @@
 #import "Settings/SGModPage.h"
 #import "Settings/SGMotion.h"
 #import "Home.h"
+#import "Redesigned/SettingsPreview/RedesignedPages.h"
 
 static NSString *const kFirstShelf = @"First shelf";
 
@@ -48,11 +49,11 @@ UIViewController *SGRHomeSettingsPage(void) {
         SGOptionRow(@"Video and playlist previews", @"The cards that play as Home scrolls", SGRKeyHomePreviews),
     ]];
 
-    return [[SGModPage alloc] initWithTitle:@"Home" intro:SGRestartNote sections:@[
+    return SGPageWithPreview(@"Home", SGRestartNote, @[
         SGNotedSection(nil, @[look, glass, topPicks, from, colour, heading],
                        @"A shelf Home does not show today leaves Top picks off until it is back."),
         SGSection(@"On Home", onHome),
         SGNotedSection(@"Shelves", rows, @"The shelves Home has shown in the last 30 days. A shelf is known by its heading, so one "
                                          @"Spotify names differently in another language is listed again."),
-    ] footer:nil];
+    ], nil, ^(SGPreviewCanvas *page) { SGRDrawHome(page); });
 }

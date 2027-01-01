@@ -465,6 +465,6 @@ BOOL SGRUIKitTabBarOn(void) { return NO; }
 
 // Theme/AppLook.m, asked by the mini player's rows: the Standard app look.
 @class SGRLook;
-SGRLook *SGRLookNow(void) { return nil; }
+__attribute__((weak)) SGRLook *SGRLookNow(void) { return nil; }   // harness/fonts compiles the real one
 
 UIImage *SGRContextMenuStoredGlyph(NSString *title, NSDictionary *row) { return nil; }

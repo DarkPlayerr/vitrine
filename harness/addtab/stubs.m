@@ -25,7 +25,6 @@ void SGRShrinkTabTitles(UIView *bar) {
         ((UILabel *)sub).minimumScaleFactor = 0.8;
     }
 }
-UIColor *SGRAccent(void) { return [UIColor colorWithRed:0x1E / 255.0 green:0xD7 / 255.0 blue:0x60 / 255.0 alpha:1]; }
 
 // Spotify's own tabs by the English label under them; a tab of the mod's own by its icon, as on the bar.
 UIImage *SGRNavbarGlyph(NSDictionary *entry, BOOL active) {
@@ -39,11 +38,7 @@ UIImage *SGRNavbarGlyph(NSDictionary *entry, BOOL active) {
     return [icon isKindOfClass:UIImageView.class] ? ((UIImageView *)icon).image : nil;
 }
 
-// The editor's preview and its relayout: no motion, no dim (the Kit's on iOS 26 too), no now playing bar here.
-void SGRAnimate(SGRMotion motion, void (^animations)(void), void (^completion)(BOOL finished)) {
-    if (animations) animations();
-    if (completion) completion(YES);
-}
+// The editor's preview: no dim (the Kit's on iOS 26 too), no now playing bar here.
 UIView *SGRDarkenGlass(UIView *pane, const void *key, CGFloat radius, CGFloat alpha) { return nil; }
 BOOL SGRLegacyGroupsShortTabs(NSUInteger count) { return NO; }
 void SGRNowPlayingBarFollowTabBar(void) {}

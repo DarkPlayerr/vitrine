@@ -1,7 +1,7 @@
 #import "Core/SGCore.h"
 #import "Settings/SGModPage.h"
 #import "Album.h"
-#import "Shared/AlbumPreview/AlbumPreview.h"
+#import "Native/SettingsPreview/SpotifyPages.h"
 
 UIViewController *SGAlbumSettingsPage(void) {
     NSArray<SGModSection *> *sections = @[
@@ -20,11 +20,5 @@ UIViewController *SGAlbumSettingsPage(void) {
             SGShownRow(@"You might also like", nil, SGHideAlbumYouMightLike),
         ], @"Works only with Spotify in English."),
     ];
-    return SGAlbumPreviewSettings(NO, nil, sections, @{
-        SGKeyAlbumBackdrop: @(SGAlbumPreviewBackdrop), SGHideAlbumExplore: @(SGAlbumPreviewExplore),
-        SGHideAlbumAddTo: @(SGAlbumPreviewAdd), SGHideAlbumDownload: @(SGAlbumPreviewDownload),
-        SGHideAlbumMore: @(SGAlbumPreviewMore), SGHideAlbumMoreBy: @(SGAlbumPreviewRelated),
-        SGHideAlbumVideos: @(SGAlbumPreviewRelated), SGHideAlbumConcerts: @(SGAlbumPreviewRelated),
-        SGHideAlbumMerch: @(SGAlbumPreviewRelated), SGHideAlbumYouMightLike: @(SGAlbumPreviewRelated),
-    });
+    return SGPageWithPreview(@"Albums", nil, sections, nil, ^(SGPreviewCanvas *page) { SGDrawAlbum(page); });
 }
