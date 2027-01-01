@@ -2942,5 +2942,7 @@ const char *const SGLanguage_vi[] = {
     "Double tap to view album", "Chạm đúp để xem album",
     "Queue preview card", "Thẻ xem trước hàng đợi",
     "Shows song or episode details on long press", "Hiển thị chi tiết bài hát hoặc tập khi nhấn giữ",
+    "Similar music will keep playing", "Nhạc tương tự sẽ tiếp tục phát",
+    "Clear (queue)", "Xóa",
     0,
 };

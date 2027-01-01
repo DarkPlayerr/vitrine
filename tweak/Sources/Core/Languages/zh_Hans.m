@@ -2942,5 +2942,7 @@ const char *const SGLanguage_zh_Hans[] = {
     "Double tap to view album", "轻点两下查看专辑",
     "Queue preview card", "播放列表预览卡片",
     "Shows song or episode details on long press", "长按时显示歌曲或单集详情",
+    "Similar music will keep playing", "将继续播放相似音乐",
+    "Clear (queue)", "清空",
     0,
 };

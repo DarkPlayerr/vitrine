@@ -2943,5 +2943,7 @@ const char *const SGLanguage_ru[] = {
     "Double tap to view album", "Дважды коснитесь, чтобы открыть альбом",
     "Queue preview card", "Карточка предпросмотра очереди",
     "Shows song or episode details on long press", "Показывает сведения о треке или выпуске при долгом нажатии",
+    "Similar music will keep playing", "Похожая музыка продолжит играть",
+    "Clear (queue)", "Очистить",
     0,
 };

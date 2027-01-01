@@ -2942,5 +2942,7 @@ const char *const SGLanguage_ko[] = {
     "Double tap to view album", "앨범을 보려면 두 번 탭하세요",
     "Queue preview card", "대기열 미리보기 카드",
     "Shows song or episode details on long press", "길게 누를 때 곡 또는 에피소드 세부 정보 표시",
+    "Similar music will keep playing", "비슷한 음악이 계속 재생됩니다",
+    "Clear (queue)", "비우기",
     0,
 };

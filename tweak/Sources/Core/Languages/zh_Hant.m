@@ -2942,5 +2942,7 @@ const char *const SGLanguage_zh_Hant[] = {
     "Double tap to view album", "點兩下以檢視專輯",
     "Queue preview card", "佇列預覽卡片",
     "Shows song or episode details on long press", "長按時顯示歌曲或單集詳細資訊",
+    "Similar music will keep playing", "將繼續播放相似音樂",
+    "Clear (queue)", "清除",
     0,
 };

@@ -2942,5 +2942,7 @@ const char *const SGLanguage_ja[] = {
     "Double tap to view album", "ダブルタップしてアルバムを表示",
     "Queue preview card", "キューのプレビューカード",
     "Shows song or episode details on long press", "長押し時に曲やエピソードの詳細を表示",
+    "Similar music will keep playing", "似たような音楽が再生され続けます",
+    "Clear (queue)", "消去",
     0,
 };

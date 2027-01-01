@@ -2942,5 +2942,7 @@ const char *const SGLanguage_fr[] = {
     "Double tap to view album", "Touchez deux fois pour voir l’album",
     "Queue preview card", "Carte d’aperçu de la file",
     "Shows song or episode details on long press", "Affiche les détails du titre ou de l’épisode lors d’un appui long",
+    "Similar music will keep playing", "De la musique similaire continuera",
+    "Clear (queue)", "Vider",
     0,
 };
