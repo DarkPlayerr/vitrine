@@ -102,9 +102,9 @@ void SGRAlbumMove(UIView *view, CGFloat x, CGFloat y);
 CGFloat SGRAlbumPlaceLocalRow(UIView *row, UIView *title, UIView *artists);
 // Whether that placed the row `title` (its TitleView) is in.
 BOOL SGRAlbumIsLocalTitle(UIView *title);
-// The Import row's square in `cell` with a cover's corners, as a playlist's Add songs is: on the Kit's card film, or on glass
-// (SGRKeyGlassAddButtons, Playlist/Playlist.h). Nothing for a cell without one. Returns NO below iOS 26, where it is Spotify's.
-BOOL SGRAlbumDressImport(UICollectionViewCell *cell);
+// The Import row's square in `cell` on glass, as a playlist's Add songs is (SGRKeyGlassAddButtons, Playlist/Playlist.h). Nothing
+// for a cell without one. Returns whether the switch is on.
+BOOL SGRAlbumGlassImport(UICollectionViewCell *cell);
 // Whether the badges before `artists` take other room than when the row was placed; NO for a row that never was.
 BOOL SGRAlbumLocalLineChanged(UIView *artists);
 

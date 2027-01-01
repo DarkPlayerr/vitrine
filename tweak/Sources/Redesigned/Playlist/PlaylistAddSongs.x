@@ -7,15 +7,12 @@
 // redesign, so below iOS 26 it gets the same glass (SGRGlassFlatBox): cleared, round, glass inside it, the plus above.
 // From iOS 26 it is a square of glass with the corners of the track covers under it (SGRRadiusThumb, PlaylistRows.x),
 // so it reads as one more cover in the column, once Glass add buttons is on (SGRKeyGlassAddButtons, the Library page of
-// Mod Settings). Until then it has those corners too and the Kit's card film (SGRCardFilm) in place of Spotify's grey, which
-// stood out nearly black on a page with a color.
+// Mod Settings); until then it is Spotify's grey square.
 #import "Core/SGCore.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "Playlist.h"
 
 static char kBoxGlassKey, kBlendHolderSettleKey;
-// Glass add buttons, read at launch.
-static BOOL sg_glass;
 
 // Spotify uses a different element for Blend's identical Add songs row. Limit the extra
 // path to its explicit identifier so other Blend cells are never touched.
@@ -50,13 +47,12 @@ static void dressBoxInHolder(UIView *holder, UIView *cell) {
     }
     if (!box) return;
     if (!SGBelowiOS26()) {
-        UIColor *fill = sg_glass ? nil : SGRCardFilm();
-        if (box.backgroundColor != fill) box.backgroundColor = fill;
+        if (box.backgroundColor) box.backgroundColor = nil;
         if (box.layer.cornerRadius != SGRRadiusThumb) {
             box.layer.cornerRadius = SGRRadiusThumb;
             box.layer.cornerCurve = kCACornerCurveContinuous;
         }
-        if (sg_glass) SGRGlassRoundedInside(box, &kBoxGlassKey, box.bounds.size, SGRRadiusThumb);
+        SGRGlassRoundedInside(box, &kBoxGlassKey, box.bounds.size, SGRRadiusThumb);
         return;
     }
     SGRGlassFlatBox(box, &kBoxGlassKey, NO);
@@ -128,7 +124,7 @@ static void dressBlendHolder(UIView *holder) {
 
 %ctor {
     if (!SGRedesignedUI()) return;
-    sg_glass = SGHidden(SGRKeyGlassAddButtons);
+    if (!SGBelowiOS26() && !SGHidden(SGRKeyGlassAddButtons)) return;
     %init;
     Class holder = SGRPrivateSwiftClass(@"LegacyUI_ECMCoreKit", @"ImageViewHolder");
     if (holder) SGRPassView(holder, ^(UIView *v) { dressBlendHolder(v); });

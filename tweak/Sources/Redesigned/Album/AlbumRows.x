@@ -536,7 +536,7 @@ static void applyRow(UIView *cell, UIView *page) {
     clearSurface(cell);
     UIView *row = SGRFindByIdentifier(cell, @"Components.UI.RetrievalRow*", &kRowKey);
     if (!row) {
-        if (SGRAlbumIsLocalFiles(page) && SGRAlbumDressImport((UICollectionViewCell *)cell)) {
+        if (SGRAlbumIsLocalFiles(page) && SGRAlbumGlassImport((UICollectionViewCell *)cell)) {
             // Its cell has one pass, with the row still 0x0: the row's own brings the next.
             UIView *import = SGRFindByIdentifier(cell, @"Encore.ListRow", &kImportRowKey);
             if (import) noteSize(import);
