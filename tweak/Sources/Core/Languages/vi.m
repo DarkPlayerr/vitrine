@@ -1328,6 +1328,7 @@ const char *const SGLanguage_vi[] = {
     "true or false, a number, or a text value", "đúng hoặc sai, một số, hoặc giá trị văn bản",
     "Try again", "Thử lại",
     "Try Again", "Thử lại",
+    "Visual preview, no audio", "Chỉ xem trước, không có âm thanh",
     "Try it", "Thử",
     "Tube amplifier warmth", "Độ ấm của bộ khuếch đại đèn",
     "Tube warmth, a warm equalizer", "Độ ấm của đèn, bộ chỉnh âm ấm",

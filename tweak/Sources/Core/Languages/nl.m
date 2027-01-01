@@ -1328,6 +1328,7 @@ const char *const SGLanguage_nl[] = {
     "true or false, a number, or a text value", "waar of onwaar, een getal of een tekstwaarde",
     "Try again", "Probeer opnieuw",
     "Try Again", "Probeer opnieuw",
+    "Visual preview, no audio", "Alleen voorbeeld, zonder geluid",
     "Try it", "Probeer",
     "Tube amplifier warmth", "Warmte van een buizenversterker",
     "Tube warmth, a warm equalizer", "Buizenwarmte, een warme equalizer",
