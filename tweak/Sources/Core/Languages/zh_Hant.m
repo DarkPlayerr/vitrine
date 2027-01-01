@@ -2944,5 +2944,7 @@ const char *const SGLanguage_zh_Hant[] = {
     "Shows song or episode details on long press", "長按時顯示歌曲或單集詳細資訊",
     "Similar music will keep playing", "將繼續播放相似音樂",
     "Clear (queue)", "清除",
+    "Hide controls while dragging", "拖曳時隱藏控制按鈕",
+    "Tucks playback controls away while reordering", "重新排序時隱藏播放控制按鈕",
     0,
 };

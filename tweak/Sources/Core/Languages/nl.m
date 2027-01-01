@@ -2944,5 +2944,7 @@ const char *const SGLanguage_nl[] = {
     "Shows song or episode details on long press", "Toont nummer- of afleveringsdetails bij lang indrukken",
     "Similar music will keep playing", "Vergelijkbare muziek blijft doorspelen",
     "Clear (queue)", "Wissen",
+    "Hide controls while dragging", "Regelaars verbergen bij slepen",
+    "Tucks playback controls away while reordering", "Verbergt de afspeelregelaars tijdens het herschikken",
     0,
 };

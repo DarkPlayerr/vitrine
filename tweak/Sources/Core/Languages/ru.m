@@ -2945,5 +2945,7 @@ const char *const SGLanguage_ru[] = {
     "Shows song or episode details on long press", "Показывает сведения о треке или выпуске при долгом нажатии",
     "Similar music will keep playing", "Похожая музыка продолжит играть",
     "Clear (queue)", "Очистить",
+    "Hide controls while dragging", "Скрывать управление при перетаскивании",
+    "Tucks playback controls away while reordering", "Прячет кнопки управления при изменении порядка",
     0,
 };

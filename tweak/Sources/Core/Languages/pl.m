@@ -2944,5 +2944,7 @@ const char *const SGLanguage_pl[] = {
     "Shows song or episode details on long press", "Pokazuje szczegóły utworu lub odcinka po przytrzymaniu",
     "Similar music will keep playing", "Podobna muzyka będzie grać dalej",
     "Clear (queue)", "Wyczyść",
+    "Hide controls while dragging", "Ukryj sterowanie podczas przeciągania",
+    "Tucks playback controls away while reordering", "Chowa przyciski odtwarzania podczas zmiany kolejności",
     0,
 };

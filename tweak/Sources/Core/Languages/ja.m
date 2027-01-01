@@ -2944,5 +2944,7 @@ const char *const SGLanguage_ja[] = {
     "Shows song or episode details on long press", "長押し時に曲やエピソードの詳細を表示",
     "Similar music will keep playing", "似たような音楽が再生され続けます",
     "Clear (queue)", "消去",
+    "Hide controls while dragging", "ドラッグ中にコントロールを非表示",
+    "Tucks playback controls away while reordering", "並べ替え中に再生コントロールを隠します",
     0,
 };
