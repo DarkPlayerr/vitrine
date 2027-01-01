@@ -12,10 +12,14 @@
 // recorded). And a hairline runs between the rows from the text's leading edge, which is where a library list
 // draws one -- a layer rather than a view, since the rows are reused as fast as the list scrolls, with its
 // actions off so a reused row does not slide its line into place.
+//
+// At the accessibility text sizes a row also gets the height its own text needs (the end of this file).
 #import "Core/SGCore.h"
+#import "Core/SGSpotifyBuild.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "Library.h"
 
+static const CGFloat kRowArtwork = 64, kRowPadding = 8;   // the artwork's side, and the room over and under it
 // What a row leaves between its artwork and its text (03.txt:36 and :39: the artwork ends at 64, the text
 // starts at 76), and where the hairline starts with it.
 static const CGFloat kTextGap = 12;
@@ -110,7 +114,7 @@ static void hairline(UIView *cell, UIView *thumb) {
     CALayer *line = objc_getAssociatedObject(cell, &kLineKey);
     CGSize size = cell.bounds.size;
     CGRect artwork = thumb ? SGFrameIn(thumb, cell) : CGRectZero;
-    BOOL wanted = thumb && size.width > 300 && size.height <= 120 && artwork.size.width > 1;
+    BOOL wanted = thumb && size.width > 300 && size.height <= 240 && artwork.size.width > 1;
     if (!wanted) {
         if (line && !line.hidden) line.hidden = YES;
         return;
@@ -155,11 +159,95 @@ static void style(UIView *cell) {
 - (void)layoutSubviews {
     %orig;
     style((UIView *)self);
+    // A new row's artwork is not laid out in the cell's first pass, and the rows first shown get no other: they had no line.
+    static char kSecondKey;
+    if (objc_getAssociatedObject(self, &kSecondKey)) return;
+    objc_setAssociatedObject(self, &kSecondKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    __weak UIView *weakSelf = (UIView *)self;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        UIView *cell = weakSelf;
+        if (cell) style(cell);
+    });
 }
+%end
+
+#pragma mark - a row's height at the accessibility text sizes
+
+// Spotify gives every row of the list one fixed height for each text size, whatever the row holds (9.2.10: 80pt, 88 from
+// XXL, then the heights below), which left a 64pt cover and two lines of 72 in 162pt of black. The list's section is made
+// with Spotify's own cells fitted to their text instead (they fit themselves when a layout asks): the height asked for is
+// turned into an estimate, that of a title and a subtitle of a line each, as most rows are. So a row is never lower than
+// that nor higher than Spotify's. A folder and Library's search lay their rows out in layouts of their own and keep
+// Spotify's height.
+static CGFloat spotifyRowHeight(void) {
+    UIContentSizeCategory size = UIApplication.sharedApplication.preferredContentSizeCategory;
+    if (!UIContentSizeCategoryIsAccessibilityCategory(size)) return 0;
+    if ([size isEqualToString:UIContentSizeCategoryAccessibilityMedium]) return 150;
+    if ([size isEqualToString:UIContentSizeCategoryAccessibilityLarge]) return 162;
+    if ([size isEqualToString:UIContentSizeCategoryAccessibilityExtraLarge]) return 174;
+    if ([size isEqualToString:UIContentSizeCategoryAccessibilityExtraExtraLarge]) return 186;
+    return 210;
+}
+
+// Spotify's two lines are as large as these two styles (17 and 13pt at the default size).
+static CGFloat fittedRowHeight(void) {
+    CGFloat text = SGRFont(UIFontTextStyleBody, UIFontWeightRegular, nil).lineHeight
+        + SGRFont(UIFontTextStyleFootnote, UIFontWeightRegular, nil).lineHeight;
+    return MAX(kRowArtwork, ceil(text)) + 2 * kRowPadding;
+}
+
+// The height to look for while Spotify makes a section, 0 the rest of the time, and whether it was asked for.
+static CGFloat sg_fixedRow;
+static BOOL sg_rowFitted;
+
+%group FittedRows
+%hook _TtC28YourLibrary_YourLibraryXImpl30YourLibraryCompositionalLayout
+- (id)initWithSectionProvider:(UICollectionViewCompositionalLayoutSectionProvider)provider configuration:(id)configuration {
+    return %orig(^NSCollectionLayoutSection *(NSInteger section, id<NSCollectionLayoutEnvironment> environment) {
+        CGFloat fixed = spotifyRowHeight();
+        if (fixed <= 0) return provider(section, environment);
+        sg_fixedRow = fixed;
+        sg_rowFitted = NO;
+        NSCollectionLayoutSection *made = provider(section, environment);
+        sg_fixedRow = 0;
+        // Only the list's rows stand without a gap. The grid's cards and the pins can happen to be as high.
+        if (sg_rowFitted && made.interGroupSpacing > 0) made = provider(section, environment);
+        return made;
+    }, configuration);
+}
+%end
+
+%hook NSCollectionLayoutDimension
++ (instancetype)absoluteDimension:(CGFloat)dimension {
+    if (sg_fixedRow <= 0 || dimension != sg_fixedRow) return %orig;
+    sg_rowFitted = YES;
+    return [self estimatedDimension:fittedRowHeight()];
+}
+%end
+
+%hook _TtC21YourLibrary_CommonKit47YourLibrarySwipeableCollectionViewCellContainer
+- (UICollectionViewLayoutAttributes *)preferredLayoutAttributesFittingAttributes:(UICollectionViewLayoutAttributes *)attributes {
+    CGFloat highest = spotifyRowHeight();
+    if (highest <= 0) return %orig;
+    CGSize asked = attributes.size;
+    UICollectionViewLayoutAttributes *fitted = %orig;
+    BOOL row = asked.width > 300 && SGRFindByIdentifier((UIView *)self, @"Artwork.Row.Library", &kThumbKey);
+    // A cell with nothing in it yet fits itself to nothing, and the list would then make every one of its cells at once.
+    if (!row && fitted.size.height >= 1) return fitted;
+    CGFloat height = row ? MIN(highest, MAX(fittedRowHeight(), ceil(fitted.size.height))) : MAX(1, asked.height);
+    CGSize size = CGSizeMake(asked.width, height);
+    if (!CGSizeEqualToSize(fitted.size, size)) fitted.size = size;
+    return fitted;
+}
+%end
 %end
 
 %ctor {
     if (!SGRedesignedUI()) return;
     %init;
+    // The heights and the cells that fit themselves were read in 9.2.10.
+    if (SGSpotifyUses92Architecture()) {
+        %init(FittedRows);
+    }
     SGRequireClasses(@[@"_TtC21YourLibrary_CommonKit47YourLibrarySwipeableCollectionViewCellContainer"]);
 }

@@ -882,6 +882,12 @@ static void takeOff(UICollectionViewCell *cell) {
     card.column.alpha = 1;
     cell.contentView.alpha = 1;
     SGRReleaseContent(cell);
+    // A song's row puts its buttons back in their order (SearchResults.x).
+    [cell setNeedsLayout];
+}
+
+BOOL SGRSearchHasTopCard(UIView *cell) {
+    return objc_getAssociatedObject(cell, &kCardKey) != nil;
 }
 
 %hook SGRSearchTopRowCell

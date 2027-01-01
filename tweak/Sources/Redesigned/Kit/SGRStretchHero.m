@@ -10,6 +10,22 @@ static const CGFloat kClipCheckPull = 24;
 
 static void *kListContext = &kListContext;
 
+// The status bar's text ends above this share of the safe area, or this far down without a notch.
+static const CGFloat kStatusAlpha = 0.42, kStatusAlphaContrast = 0.54, kStatusShare = 0.7, kStatusLeast = 20, kUnderStatusAlpha = 0.12;
+
+void SGRShadeStatusBar(CAGradientLayer *scrim, UIWindow *window) {
+    static char kShadedKey;
+    CGFloat safe = window.safeAreaInsets.top, alpha = SGRIncreaseContrast() ? kStatusAlphaContrast : kStatusAlpha;
+    CGSize now = CGSizeMake(safe, alpha);
+    NSValue *shaded = objc_getAssociatedObject(scrim, &kShadedKey);
+    if (shaded && CGSizeEqualToSize(shaded.CGSizeValue, now)) return;
+    objc_setAssociatedObject(scrim, &kShadedKey, @(now), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    CGFloat status = MAX(kStatusLeast, safe * kStatusShare);
+    id dark = (id)[UIColor colorWithWhite:0 alpha:alpha].CGColor;
+    scrim.colors = @[dark, dark, (id)[UIColor colorWithWhite:0 alpha:kUnderStatusAlpha].CGColor, (id)UIColor.clearColor.CGColor];
+    scrim.locations = @[@0, @(status / SGRStretchHeroScrim), @(MIN(0.9, (MAX(safe, status) + 20) / SGRStretchHeroScrim)), @1];
+}
+
 static void setFrame(UIView *view, CGRect frame) {
     if (view && !CGRectIsEmpty(frame) && !CGRectEqualToRect(view.frame, frame)) view.frame = frame;
 }
@@ -106,7 +122,8 @@ static void setFrame(UIView *view, CGRect frame) {
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
     _content.frame = bounds;
-    _scrim.frame = CGRectMake(0, 0, bounds.size.width, MIN(SGRStretchHeroScrim, bounds.size.height));
+    if (_shadesStatusBar && self.window) SGRShadeStatusBar(_scrim, self.window);
+    _scrim.frame = CGRectMake(0, 0, bounds.size.width, _shadesStatusBar ? SGRStretchHeroScrim : MIN(SGRStretchHeroScrim, bounds.size.height));
     _mask.frame = bounds;
     _opaque.frame = CGRectMake(0, 0, bounds.size.width, bounds.size.height - fade);
     _fade.frame = CGRectMake(0, bounds.size.height - fade, bounds.size.width, fade);

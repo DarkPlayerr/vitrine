@@ -1337,10 +1337,11 @@ Redesigned:
                   A hidden one is in the ⋯ after Sleep Timer (PlayerMenu.m): Shuffle, and Repeat with its three states. It is
                   left out where Spotify refuses the change (the reasons in SPTPlayerRestrictions, asked as the menu
                   opens), for episodes and ads, and in Spotify's DJ and Vitrine DJ.
-                  The queue button shows the queue in the
-                  lyrics' place (PlayerQueue.m, on until switched off, spotifyglass.redesign.player.queue): what played, out of sight
+                  While the lyrics or the queue are up, the glyph that opened them is dark on a light disc, the same for
+                  both (PlayerFooter.x). The queue button shows the queue in the lyrics' place (PlayerQueue.m, on until switched off, spotifyglass.redesign.player.queue): what played, out of sight
                   above, then what the listener queued, the rest of the album or playlist and autoplay's. A tap plays a song, the handle
-                  moves it inside its part, a swipe removes it, and Clear queue empties the listener's part. A held
+                  moves it inside its part, a swipe removes it, and Clear queue empties the listener's part. The handles, the Autoplay switch and Clear queue end at the
+                  player's margin. A held
                   row opens the system's menu: Move to Top (of its part), Go to Album, Go to Artist, Share and Remove, and for a song that
                   played Add to Queue in place of the first and the last. An episode has its show's name under its own and Go to Show
                   for the album and the artist. A file on the phone has no page and no link. VoiceOver has the
@@ -1574,7 +1575,8 @@ Redesigned:
                   inset only what it needs above the safe area, which holds the mini player's or the keyboard's room, and works
                   it out again when that changes (adjustedContentInsetDidChange). The filter chips move up only by
                   what the header still keeps for the field's row: nothing on 9.1.90 and 9.2.10, whose stack closes it. The results'
-                  section headings have the 22 pt of the other pages, and "More releases" the page's margin (SearchResults.x).
+                  section headings have the 22 pt of the other pages, "More releases" the page's margin, and from Spotify 9.2 and iOS 26 a song's ⋯ stands
+                  at the edge with its check inside it, as on an album (SearchResults.x).
                   The covers of the recents, the page typed into and the results page have the Kit's continuous corners, a
                   row's at the thumbnail radius and a carousel card's at the release cover's, and an artist's stays a
                   circle (SearchCovers.x). An album's row is sized only after its cell's one layout pass, so it gets its
@@ -1613,8 +1615,10 @@ Redesigned:
                   while such a page is on top; the page that adds playlists to the profile has that bar without a capsule
                   (it has no title) and the queue's glass behind its Remove from profile button (Profile.h lists its files)
     Library/      Your Library the way Home and Search have their headers: a large title at the leading edge, the avatar
-                  at the trailing edge with the search and create buttons before it, the header's scrim gone, each row's
-                  artwork at the Kit's radius with a circular one left round, a hairline between the rows, and the search
+                  at the trailing edge with the search and create buttons before it, the header's scrim gone and, from iOS 26, a black fade in its place once the list is scrolled
+                  (SGRLibraryShadeHeader), each row's
+                  artwork at the Kit's radius with a circular one left round, a hairline between the rows (at the accessibility text sizes as high as their text needs; a folder and
+                  Library's search keep Spotify's heights), and the search
                   inside the library on glass capsules (Library.h lists its files). The filter chips under the row stay
                   Spotify's: they were taken out when this was first built and put back in 0.21 (issue #20), since
                   sorting a library is not something the page can do without, and Spotify already draws them on the
@@ -1627,8 +1631,10 @@ Redesigned:
                   9.2.10 starts with off, counts as on until the listener switches it off there
     Playlist/     the playlist page (Liked Songs and one's own too, all three being the same page) the way the Music
                   app lays one out: the cover full bleed across the top dissolving into the page's field with no seam,
-                  the title, the creator and the length centered under it, one centered row (shuffle, a
-                  Play capsule taking its glyph and its word from Spotify's own button, Add and Download), the find bar
+                  the title, the creator, and the number of songs and the length centered under it (the length
+                  is left out where the line is too long), one centered row (shuffle, a
+                  Play capsule taking its glyph and its word from Spotify's own button, but for "Play" with shuffle on, which reads
+                  Spotify's own "Shuffle Play" as on Liked Songs, Add and Download), the find bar
                   and the curation pills collapsed on iOS 26 and later (Glass playlist chips keeps them), and the track
                   rows on the field with a hairline between them (Playlist.h lists its files). Below iOS 26 the curation row retains Spotify's layout
                   and uses Legacy Glass. Sort and Mix, the two of those pills the ⋯ menu does not already offer,
@@ -1637,7 +1643,8 @@ Redesigned:
                   Glass playlist chips (the Library page of Mod Settings from iOS 26, `spotifyglass.redesign.playlist.glassChips`,
                   off until switched on, read at launch) puts Liked Songs' genres on Liquid Glass, padded as the
                   library's filter chips are, and keeps a playlist's row of Add, Mix, Video and Edit, on glass too
-                  (PlaylistChipsGlass.x). A picked genre stays Spotify's solid green; the ✕
+                  (PlaylistChipsGlass.x). The chips over an artist's Popular Releases follow the same switch (Artist/ArtistChips.x):
+                  glass with it on, Liked Songs' flat white 10% with it off, at Spotify's own widths. A picked genre stays Spotify's solid green; the ✕
                   that clears it and "Make this a playlist" are glass. Picking or clearing, the picked genre slides to
                   its place on one spring with the button riding after it, and a cleared one fades from green to glass.
                   Right to left, the genres' widths, places and motion stay Spotify's.
@@ -1774,7 +1781,9 @@ Redesigned:
                   its content carries in any language (Components.UI.PinnedItemUI, Components.UI.UpcomingReleaseRow,
                   Components.UI.CreatorBiographyCard; strings of the 9.1.78 and 9.1.90 binaries) and dropped with its
                   heading and spacer (ArtistSections.x). Laid out on the simulator against harness/artist/, whose
-                  recorded artist has no countdown. With the Artist logos switch on, the header draws the artist's logo in place of the name, as Apple Music
+                  recorded artist has no countdown. From iOS 26 About is a white film a step lighter than the field, its Follow and the
+                  page's Show more and See discography are flat capsules with no ring (ArtistAbout.x), and Popular's songs have a
+                  hairline between them (ArtistSections.x). With the Artist logos switch on, the header draws the artist's logo in place of the name, as Apple Music
                   shows it (fetched by SGMotionArtistLogo; ArtistHeader.x). With that switch on, a long press of the name
                   or the logo offers Choose logo (from Photos or from Files) and, once the user has chosen one, Edit logo and
                   Remove logo. A pick is read in the background into the temporary folder (SGRLogoImport, Kit/SGRLogoPicture.m)

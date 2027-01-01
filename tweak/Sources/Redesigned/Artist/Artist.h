@@ -12,6 +12,8 @@
 //                       SGRHeaderInfo over it -- the name, the listeners, About, a round white Play and Follow
 //     ArtistSections.x  the sections the Music list carries that are not the artist's music: its videos, and
 //                       the Artist pick, the Release Countdown and About when asked
+//     ArtistAbout.x     the About card's surface and the page's outlined buttons
+//     ArtistChips.x     the chips over Popular Releases, flat or on glass as a playlist's are
 //     ArtistFollow.x    whether the artist is followed, from Spotify's collection, for Follow's glyph
 //     ArtistSettings.m  the Artists page of Mod Settings: the switches below
 //
@@ -57,6 +59,6 @@ BOOL SGRArtistPlaying(UIView *page, NSString *moreIdentifier);
 // that is not letters and digits.
 NSString *SGRArtistID(UIView *page, NSString *moreIdentifier);
 
-// ArtistAbout.x: the About card in `cell` on glass, its gray and its Follow button's ring gone. Cheap on a cell that
+// ArtistAbout.x: the About card in `cell` on the field's color (on glass below iOS 26), its gray and its Follow button's ring gone. Cheap on a cell that
 // is not About's.
 void SGRArtistDressAbout(UIView *cell);

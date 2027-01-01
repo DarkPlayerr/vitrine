@@ -7,7 +7,7 @@
 // 58x32 r=4 around Cancel. Both already draw Reprise_LiquidGlassKit's LiquidGlass.SearchBarView inside
 // themselves, so there is nothing to put behind them: what Spotify's own glass is missing here is the shape.
 // They become capsules, which is the shape the Search tab's field has (Redesigned/Navbar/SearchField.x), and
-// the scrim goes the way it goes on every other redesigned page.
+// the scrim goes the way it goes on every other redesigned page, the header's fade in its place.
 //
 // When the field moves into SGRSearchDock, the native header no longer draws.
 // Extend the result viewport into its old slot; only the status-bar safe area
@@ -309,6 +309,8 @@ static BOOL dockLibraryField(UIView *page, UIView *header, UIView *field, UIView
     UIView *field = SGRFindByIdentifier(header, @"Components.Header.UI.Toolbar.SearchField", &kFieldKey);
     UIView *cancel = SGRFindByIdentifier(header, @"Components.Header.UI.Toolbar.ButtonContainer", &kCancelKey);
     if (dockLibraryField((UIView *)self, header, field, cancel)) return;
+    // With the field in the dock nothing of the header is left to read over the results.
+    if (!SGHidden(SGRKeyBottomSearch)) SGRLibraryShadeHeader((UIView *)self, header);
     if (SGBelowiOS26()) {
         glassSearch((UIView *)self, field, cancel);
     } else {

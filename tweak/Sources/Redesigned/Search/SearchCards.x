@@ -14,7 +14,12 @@
 // the path and the fill color of its animationLayer, a CAShapeLayer among its layer's sublayers, from the card's color
 // set on every pass (Encore_LayoutKit.Box's fields, and -[Box layoutSubviews] calling setPath: and setFillColor:,
 // 2026-09-17). So the color is read off that layer, and the layer is hidden rather than cleared, since Spotify fills it again.
+// On 9.2.10 the color is the fill of Encore's BackgroundLayer, the first of the Box's shape layers, and the animationLayer
+// over it is only the press. A card used again gets its next color there with no layout: the setter of the Box's color
+// calls UIView.apply(mask:border:shadow:fillColor:), which sends setFillColor: to the layer, and nothing else (read in the
+// binary, 2027-01-01). Cards kept the color of the category they showed before, so a card's layer tells of each fill too.
 #import "Core/SGCore.h"
+#import "Core/SGSpotifyBuild.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "Search.h"
 
@@ -214,6 +219,8 @@ static void style(UIView *box) {
     // A pressed card's fill is Spotify's pressed shade; the color is taken while it is not pressed.
     CGColorRef fillColor = fill.fillColor;
     SGRSearchCardParts *parts = partsIn(box, content);
+    // On the layer as well, for the fills that come without a layout.
+    if (objc_getAssociatedObject(fill, &kPartsKey) != parts) objc_setAssociatedObject(fill, &kPartsKey, parts, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (fillColor && CGColorGetAlpha(fillColor) > 0 && ![box isHighlighted]) paint(parts, [UIColor colorWithCGColor:fillColor]);
     if (!parts.color) return;
     hideFills(box);
@@ -239,9 +246,14 @@ static void style(UIView *box) {
     logOnce(parts.glass ? @"category cards on tinted glass" : @"category cards on their color, no glass");
 }
 
+static BOOL sBoxLaysOut;   // for the log line of the layer's hook
+
 %hook _TtCE16Encore_LayoutKitO16EncoreFoundation6Encore3Box
 - (void)layoutSubviews {
+    BOOL outer = sBoxLaysOut;
+    sBoxLaysOut = YES;
     %orig;
+    sBoxLaysOut = outer;
     style((UIView *)self);
 }
 
@@ -256,8 +268,24 @@ static void style(UIView *box) {
 }
 %end
 
+// Most of Encore's surfaces have one of these layers: only a card's carries its parts, and the others cost that lookup.
+%hook _TtCE14Encore_CoreKitO16EncoreFoundation6Encore15BackgroundLayer
+- (void)setFillColor:(CGColorRef)color {
+    %orig;
+    SGRSearchCardParts *parts = objc_getAssociatedObject(self, &kPartsKey);
+    if (!parts || !color || CGColorGetAlpha(color) <= 0) return;
+    // Before 9.2 a pressed card's fill may be the pressed shade, as in style().
+    if (!SGSpotifyUses92Architecture()) {
+        id box = ((CALayer *)self).superlayer.delegate;
+        if ([box respondsToSelector:@selector(isHighlighted)] && [box isHighlighted]) return;
+    }
+    if (!sBoxLaysOut && parts.color && !CGColorEqualToColor(parts.color.CGColor, color)) logOnce(@"a category card took another color with no layout");
+    paint(parts, [UIColor colorWithCGColor:color]);
+}
+%end
+
 %ctor {
     if (!SGRedesignedUI()) return;
     %init;
-    SGRequireClasses(@[@"_TtCE16Encore_LayoutKitO16EncoreFoundation6Encore3Box"]);
+    SGRequireClasses(@[@"_TtCE16Encore_LayoutKitO16EncoreFoundation6Encore3Box", @"_TtCE14Encore_CoreKitO16EncoreFoundation6Encore15BackgroundLayer"]);
 }

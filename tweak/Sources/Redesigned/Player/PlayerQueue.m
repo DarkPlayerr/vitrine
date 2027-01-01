@@ -18,6 +18,8 @@
 #import "PlayerQueue.h"
 
 static const CGFloat kCover = SGSongCoverSide, kRowPadding = 4, kFade = 16;
+// The lines of UIKit's reorder handle end this far inside the room the row gives it (iOS 27 simulator, 2027-01-01).
+static const CGFloat kHandleInset = 4.0 / 3;
 static const NSUInteger kAskedAtOnce = 50;
 
 @interface SPTPlayerQueueImplementation : NSObject <NSCopying>
@@ -312,6 +314,15 @@ static const NSInteger kPlayed = -1;
 
 #pragma mark rows
 
+// A row's accessory ends at the row's own margin, which UIKit has at 8pt: its visible edge goes to the player's margin.
+- (void)endAccessoriesOf:(UICollectionViewListCell *)cell inset:(CGFloat)inset {
+    NSDirectionalEdgeInsets margins = cell.directionalLayoutMargins;
+    CGFloat trailing = MAX(0, _margin - inset);
+    if (margins.trailing == trailing) return;
+    margins.trailing = trailing;
+    cell.directionalLayoutMargins = margins;
+}
+
 - (NSURL *)coverOf:(SPTPlayerTrack *)track {
     return SGTrackPicture(track.metadata, YES) ?: _songs[SGURIString(track.URI) ?: @""].cover;
 }
@@ -336,7 +347,7 @@ static const NSInteger kPlayed = -1;
     content.imageToTextPadding = 12;
     content.imageProperties.maximumSize = content.imageProperties.reservedLayoutSize = CGSizeMake(kCover, kCover);
     content.imageProperties.cornerRadius = SGRRadiusThumb;
-    content.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(kRowPadding, _margin, kRowPadding, 8);
+    content.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(kRowPadding, _margin, kRowPadding, played ? _margin : 8);
     // Text that large has the row to itself.
     content.image = large ? nil : SGNoSongCover();
     NSURL *address = large ? nil : [self coverOf:track];
@@ -364,6 +375,7 @@ static const NSInteger kPlayed = -1;
     handle.showsVerticalSeparator = NO;
     handle.tintColor = SGRTertiary();
     cell.accessories = @[handle];
+    [self endAccessoriesOf:cell inset:kHandleInset];
 }
 
 // The menu's actions, and the handle's two.
@@ -412,12 +424,15 @@ static const NSInteger kPlayed = -1;
     content.secondaryTextProperties.color = SGRSecondary();
     content.secondaryTextProperties.numberOfLines = large ? 2 : 1;
     content.textToSecondaryTextVerticalPadding = 1;
-    content.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(12, _margin, 6, _margin);
+    BOOL switched = part == SGQueuePartAutoplay && _autoplay != SGAutoplayUnavailable;
+    // The switch and Clear queue end at the margin; before them the title needs only a gap.
+    content.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(12, _margin, 6, switched || part == SGQueuePartQueued ? 8 : _margin);
+    [self endAccessoriesOf:header inset:0];
     header.contentConfiguration = content;
     header.backgroundConfiguration = UIBackgroundConfiguration.clearConfiguration;
     header.accessibilityTraits = UIAccessibilityTraitHeader;
     __weak SGRQueueView *weakSelf = self;
-    if (part == SGQueuePartAutoplay && _autoplay != SGAutoplayUnavailable) {
+    if (switched) {
         SGRQueueSwitch *end = [SGRQueueSwitch new];
         end.control.on = _autoplay == SGAutoplayOn;
         [end.control addAction:[UIAction actionWithHandler:^(UIAction *action) { [weakSelf setAutoplay:((UISwitch *)action.sender).on]; }]
@@ -899,10 +914,8 @@ static UIAction *item(NSString *title, NSString *symbol, dispatch_block_t then) 
     NSIndexPath *path = [_source indexPathForItemIdentifier:(NSString *)configuration.identifier];
     UICollectionViewCell *cell = path ? [_list cellForItemAtIndexPath:path] : nil;
     if (!cell.window) return nil;
-    BOOL rightToLeft = cell.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
-    CGFloat lead = _margin - 8, trail = 12;
     UIPreviewParameters *look = [UIPreviewParameters new];
-    look.visiblePath = [UIBezierPath bezierPathWithRoundedRect:UIEdgeInsetsInsetRect(cell.bounds, UIEdgeInsetsMake(0, rightToLeft ? trail : lead, 0, rightToLeft ? lead : trail)) cornerRadius:12];
+    look.visiblePath = [UIBezierPath bezierPathWithRoundedRect:UIEdgeInsetsInsetRect(cell.bounds, UIEdgeInsetsMake(0, _margin - 8, 0, _margin - 8)) cornerRadius:12];
     look.backgroundColor = UIColor.clearColor;
     return [[UITargetedPreview alloc] initWithView:cell parameters:look];
 }

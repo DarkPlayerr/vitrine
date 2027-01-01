@@ -1,3 +1,4 @@
+// Spotify's outlined buttons as flat capsules, from iOS 26 (SGRFlatCapsule), and
 // Encore's filter chips (a ChipView over a PillView) on glass, below iOS 26: for the pages whose chips are not the
 // library's FilterChipView -- the genres over Liked Songs (Playlist/PlaylistChips.x) and the Podcasts / Music chips
 // of Recents (Pages/Recents.x). The chips of the Add to playlist sheet are a different class, Home_PillUIKit's
@@ -27,6 +28,16 @@ void SGRTintSelectedFill(UIView *fill);
 // `chip` on glass, for the three kinds of chip: a capsule of its size inside it under `key`, behind its `fill`. A
 // `selected` fill keeps its colour as a tint over the glass; any other loses its paint, so the glass is what shows.
 void SGRGlassChip(UIView *chip, UIView *fill, BOOL selected, const void *key);
+
+// iOS 26 and later: one of Spotify's outlined capsule buttons on a page's content, filled instead: the flat white of the
+// circles beside Play (SGRKeepFlatCircle) and no ring, as glass is for the controls that float over a page. `onCard` is
+// for a button on a surface that is a step lighter itself (the artist's About card), where a thinner white is as
+// light as the others and keeps its word past 4.5:1. Cheap to call on every pass.
+void SGRFlatCapsule(UIView *button, BOOL onCard);
+// Whether the button's paint is SGRFlatCapsule's, not one of Spotify's.
+BOOL SGRIsFlatCapsule(UIView *button);
+// The same for an outlined Encore button (Button.Secondary), whose ring is a layer of its first subview.
+void SGRFlatEncoreCapsule(UIView *button, BOOL onCard);
 
 // Whether `view` is the pill of a chip dressed by SGRGlassChipsIn, and the chip's glass is brought in line with a
 // paint that has just landed on it. For SGRRepaint.x.

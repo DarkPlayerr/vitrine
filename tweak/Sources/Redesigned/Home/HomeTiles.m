@@ -213,8 +213,11 @@ static void retitle(UIView *tile) {
         mine.accessibilityElementsHidden = YES;
         objc_setAssociatedObject(tile, &kMineKey, mine, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
-    // 13pt: the reference's "DRIP" is 27px of cap height at 3px/pt.
-    UIFont *font = SGRFont(UIFontTextStyleFootnote, UIFontWeightSemibold, UIContentSizeCategoryExtraExtraLarge);
+    // 13pt: the reference's "DRIP" is 27px of cap height at 3px/pt. It grows to 19pt where two such lines fit the tile,
+    // whose 48pt are Spotify's at every text size, and it is as wide as the page (one column, at the accessibility sizes).
+    UIFont *font = SGRFont(UIFontTextStyleFootnote, UIFontWeightSemibold, UIContentSizeCategoryExtraExtraExtraLarge);
+    if (tile.bounds.size.width < 300 || 2 * font.lineHeight > tile.bounds.size.height)
+        font = SGRFont(UIFontTextStyleFootnote, UIFontWeightSemibold, UIContentSizeCategoryExtraExtraLarge);
     if (![mine.font isEqual:font]) mine.font = font;
     NSString *text = ((UILabel *)theirs).text;
     if (text ? ![mine.text isEqualToString:text] : mine.text != nil) mine.text = text;

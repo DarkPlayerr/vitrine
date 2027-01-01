@@ -1418,7 +1418,7 @@ const char *const SGLanguage_ru[] = {
     "You won't be able to play content when you're offline on this device. All your downloads will be removed.", "Вы не сможете слушать музыку офлайн на этом устройстве. Все загрузки будут удалены.",
     "Your Library takes the color of the song in the player", "«Моя медиатека» окрашивается в цвет текущего трека",
     "Glass playlist chips", "Стеклянные кнопки плейлиста",
-    "Liked Songs' genres and a playlist's Add, Mix and Edit on Liquid Glass", "Жанры в «Любимых треках» и кнопки «Добавить», «Микс» и «Изменить» в плейлисте на Liquid Glass",
+    "Liked Songs' genres, an artist's releases and a playlist's Add, Mix and Edit on Liquid Glass", "Жанры в «Любимых треках», релизы исполнителя и кнопки «Добавить», «Микс» и «Изменить» в плейлисте на Liquid Glass",
     "Glass add buttons", "Стеклянные кнопки добавления",
     "Add songs in a playlist and Import in Local Files on Liquid Glass", "«Добавить треки» в плейлисте и «Импорт» в локальных файлах на Liquid Glass",
     "Liked Songs colors", "Цвета «Любимых треков»",

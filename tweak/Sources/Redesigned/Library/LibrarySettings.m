@@ -5,7 +5,7 @@
 #import "Library.h"
 
 UIViewController *SGRLibrarySettingsPage(void) {
-    SGModRow *chips = SGOptionRow(@"Glass playlist chips", @"Liked Songs' genres and a playlist's Add, Mix and Edit on Liquid Glass", SGRKeyPlaylistGlassChips);
+    SGModRow *chips = SGOptionRow(@"Glass playlist chips", @"Liked Songs' genres, an artist's releases and a playlist's Add, Mix and Edit on Liquid Glass", SGRKeyPlaylistGlassChips);
     chips.visible = ^BOOL { return SGRedesignAvailable(); };
     SGModRow *add = SGOptionRow(@"Glass add buttons", @"Add songs in a playlist and Import in Local Files on Liquid Glass", SGRKeyGlassAddButtons);
     add.visible = ^BOOL { return SGRedesignAvailable(); };

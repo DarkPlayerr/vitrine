@@ -1417,7 +1417,7 @@ const char *const SGLanguage_zh_Hans[] = {
     "You won't be able to play content when you're offline on this device. All your downloads will be removed.", "你将无法在此设备上离线播放内容。所有下载内容都将被移除。",
     "Your Library takes the color of the song in the player", "音乐库采用播放器中歌曲的颜色",
     "Glass playlist chips", "玻璃播放列表标签",
-    "Liked Songs' genres and a playlist's Add, Mix and Edit on Liquid Glass", "“已点赞的歌曲”中的流派以及播放列表的添加、混音和编辑按钮采用 Liquid Glass",
+    "Liked Songs' genres, an artist's releases and a playlist's Add, Mix and Edit on Liquid Glass", "“已点赞的歌曲”中的流派、艺人的发行作品以及播放列表的添加、混音和编辑按钮采用 Liquid Glass",
     "Glass add buttons", "玻璃添加按钮",
     "Add songs in a playlist and Import in Local Files on Liquid Glass", "播放列表的“添加歌曲”和本地文件的“导入”按钮采用 Liquid Glass",
     "Liked Songs colors", "“已点赞的歌曲”的颜色",

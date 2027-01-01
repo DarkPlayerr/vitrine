@@ -1417,7 +1417,7 @@ const char *const SGLanguage_ja[] = {
     "You won't be able to play content when you're offline on this device. All your downloads will be removed.", "このデバイスでオフラインのときは、コンテンツを再生できなくなります。ダウンロードはすべて削除されます。",
     "Your Library takes the color of the song in the player", "ライブラリがプレーヤーの曲の色になる",
     "Glass playlist chips", "プレイリストのチップをガラスに",
-    "Liked Songs' genres and a playlist's Add, Mix and Edit on Liquid Glass", "「お気に入りの曲」のジャンルと、プレイリストの追加・ミックス・編集をLiquid Glassで表示",
+    "Liked Songs' genres, an artist's releases and a playlist's Add, Mix and Edit on Liquid Glass", "「お気に入りの曲」のジャンル、アーティストのリリース、プレイリストの追加・ミックス・編集をLiquid Glassで表示",
     "Glass add buttons", "追加ボタンをガラスに",
     "Add songs in a playlist and Import in Local Files on Liquid Glass", "プレイリストの「曲を追加」とローカルファイルの「インポート」をLiquid Glassで表示",
     "Liked Songs colors", "お気に入りの曲の色",

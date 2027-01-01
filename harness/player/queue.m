@@ -382,7 +382,7 @@ static void checkMenu(UIWindow *window, void (^then)(double, dispatch_block_t)) 
         [list layoutIfNeeded];
         UICollectionViewCell *row = rowNamed(window, @"Night Ferry");
         sg_player.skipped = nil;
-        CGPoint handle = [row convertPoint:CGPointMake(CGRectGetMaxX(row.bounds) - 24, CGRectGetMidY(row.bounds)) toView:nil];
+        CGPoint handle = [row convertPoint:CGPointMake(CGRectGetMaxX(row.bounds) - 36, CGRectGetMidY(row.bounds)) toView:nil];
         SGHarnessDrag(window, handle, CGPointMake(handle.x, handle.y + row.bounds.size.height), 3);   // a quicker one is over before UIKit lifts the row
     });
     then(2, ^{ check(!label(@"Go to Artist") && !label(@"Remove"), @"the handle opens no menu"); });

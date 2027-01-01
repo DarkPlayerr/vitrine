@@ -1417,7 +1417,7 @@ const char *const SGLanguage_pt_BR[] = {
     "You won't be able to play content when you're offline on this device. All your downloads will be removed.", "Você não poderá tocar conteúdo offline neste dispositivo. Todos os seus downloads serão removidos.",
     "Your Library takes the color of the song in the player", "Sua Biblioteca assume a cor da música no player",
     "Glass playlist chips", "Chips de playlist em vidro",
-    "Liked Songs' genres and a playlist's Add, Mix and Edit on Liquid Glass", "Os gêneros de Músicas Curtidas e Adicionar, Mixar e Editar de uma playlist em Liquid Glass",
+    "Liked Songs' genres, an artist's releases and a playlist's Add, Mix and Edit on Liquid Glass", "Os gêneros de Músicas Curtidas, os lançamentos de um artista e Adicionar, Mixar e Editar de uma playlist em Liquid Glass",
     "Glass add buttons", "Botões de adicionar em vidro",
     "Add songs in a playlist and Import in Local Files on Liquid Glass", "Adicionar músicas em uma playlist e Importar em Arquivos locais em Liquid Glass",
     "Liked Songs colors", "Cores de Músicas Curtidas",

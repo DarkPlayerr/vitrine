@@ -26,12 +26,19 @@
 // playlist's numbers (Playlist/PlaylistHeader.x keeps its own copy): one page.
 extern const CGFloat SGRStretchHeroDissolve, SGRStretchHeroScrim, SGRStretchHeroScrimAlpha;
 
+// A scrim as tall as SGRStretchHeroScrim for a cover that may be white (an album's, a playlist's): whole behind the status
+// bar, with white text on a white cover at 3:1 (4.5:1 with Increase Contrast), and light from there down. Made again only
+// when the safe area or the contrast has changed, so it is cheap on each step of a pull.
+void SGRShadeStatusBar(CAGradientLayer *scrim, UIWindow *window);
+
 @interface SGRStretchHero : UIView
 // Where the picture goes: the hero's bounds, masked at the bottom while `dissolves`. Laid out by the hero
 // before a subclass's -layoutSubviews goes on from [super layoutSubviews].
 @property (nonatomic, readonly) UIView *content;
 // Over `content`, unmasked. A subclass may hide it.
 @property (nonatomic, readonly) CAGradientLayer *scrim;
+// Whether the scrim is SGRShadeStatusBar's. NO unless a subclass turns it on; the artist's goes by its photo's brightness.
+@property (nonatomic) BOOL shadesStatusBar;
 // Whether `content` is masked: YES unless a subclass turns it off (a square cover, whose square reaches into
 // the dissolve). The one place the mask is assigned, and only when this changes.
 @property (nonatomic) BOOL dissolves;

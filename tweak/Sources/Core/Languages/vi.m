@@ -1417,7 +1417,7 @@ const char *const SGLanguage_vi[] = {
     "You won't be able to play content when you're offline on this device. All your downloads will be removed.", "Bạn sẽ không thể phát nội dung khi ngoại tuyến trên thiết bị này. Tất cả bản tải xuống sẽ bị xóa.",
     "Your Library takes the color of the song in the player", "Thư viện lấy màu của bài hát trong trình phát",
     "Glass playlist chips", "Chip playlist bằng kính",
-    "Liked Songs' genres and a playlist's Add, Mix and Edit on Liquid Glass", "Các thể loại trong Bài hát đã thích và nút Thêm, Mix, Chỉnh sửa của playlist trên Liquid Glass",
+    "Liked Songs' genres, an artist's releases and a playlist's Add, Mix and Edit on Liquid Glass", "Các thể loại trong Bài hát đã thích, bản phát hành của nghệ sĩ và nút Thêm, Mix, Chỉnh sửa của playlist trên Liquid Glass",
     "Glass add buttons", "Nút thêm bằng kính",
     "Add songs in a playlist and Import in Local Files on Liquid Glass", "Thêm bài hát trong playlist và Nhập trong Tệp trên thiết bị trên Liquid Glass",
     "Liked Songs colors", "Màu Bài hát đã thích",

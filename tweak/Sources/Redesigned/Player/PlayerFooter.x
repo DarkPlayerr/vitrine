@@ -21,10 +21,10 @@
 // the audio session's port where that does not answer, and while Spotify plays on another device, the type it reports for
 // it (connectEntitySymbol). It is worked out when the route, Spotify's glyph or the device's name changes, not per pass.
 // Spotify has no lyrics control down here, so that one is the Kit's glyph button, and it turns the
-// lyrics in the player on and off (PlayerLyrics.x): filled while they are up, dimmed and dead for a
-// track that has none.
+// lyrics in the player on and off (PlayerLyrics.x): dimmed and dead for a track that has none. While the lyrics or
+// the queue are up, the glyph that opened them is dark on a light disc, the same for both (stateDisc).
 // Spotify's icons (SGRKeyPlayerSpotifyIcons) leaves Connect's and the queue's glyphs Spotify's, and draws the Lyrics
-// glyph as Spotify's Encore "quote" / "quoteActive", lit in the primary color while lyrics are up.
+// glyph as Spotify's Encore "quote". Lyrics' and the queue's are dark on the disc as well.
 //
 // The row sits lower than Spotify puts it, just over the home indicator the way the Music app's does
 // (issue #54): the footer unit's view is translated down, the controls follow it part of the way, and a
@@ -51,8 +51,9 @@
 
 static const CGFloat kLyricsGlyphSize = 20;
 static const CGFloat kSpotifyQuoteVisualScale = 0.875;
-// Filled and at full strength while the lyrics are up, the way the Music app marks the control that is on.
-static NSString *const kLyricsSymbol = @"quote.bubble", *const kLyricsSymbolOpen = @"quote.bubble.fill";
+static NSString *const kLyricsSymbol = @"quote.bubble";
+// The disc behind the glyph of what is open, as the Music app marks it; as high as Spotify's queue button, which clips.
+static const CGFloat kStateDisc = 32;
 // Where the three glyphs sit, as parts of the footer's width.
 static const CGFloat kLeading = 0.2, kMiddle = 0.5, kTrailing = 0.8;
 static const CGFloat kGlyphMaxWidth = 30;
@@ -74,7 +75,7 @@ static NSString *const kConnectSymbol = @"airplayaudio", *const kQueueSymbol = @
 // What the system shows for Shared Audio, a route split between two sets of headphones (MRUNowPlayingController).
 static NSString *const kSharedAudioSymbol = @"person.2.fill";
 
-static char kEncoreKey, kEncoreNameKey;
+static char kEncoreKey, kEncoreNameKey, kLyricsDiscKey;
 static char kConnectKey, kShareKey, kTrimmerKey, kSharedByKey, kQueueKey, kQueueIconKey, kLyricsGlyphKey, kReachKey, kRowKey;
 static __weak SGRGlyphButton *sg_lyricsGlyph;
 
@@ -100,6 +101,23 @@ CGFloat SGRPlayerTranslateArranged(UIView *arranged, UIView *view, CGPoint point
     if (!CGAffineTransformEqualToTransform(arranged.transform, transform)) arranged.transform = transform;
     return from;
 }
+
+#pragma mark - what is open
+
+// Behind the glyph, clear until what the glyph opens is up.
+static UIView *stateDisc(void) {
+    UIView *disc = [[UIView alloc] initWithFrame:CGRectMake(0, 0, kStateDisc, kStateDisc)];
+    disc.backgroundColor = [UIColor colorWithWhite:1 alpha:SGRIncreaseContrast() ? 1 : 0.62];
+    disc.layer.cornerRadius = kStateDisc / 2;
+    disc.userInteractionEnabled = NO;
+    disc.alpha = 0;
+    return disc;
+}
+
+// The glyph on the disc.
+static UIColor *discInk(void) { return [UIColor colorWithWhite:0 alpha:0.8]; }
+
+static BOOL marked(SGRGlyphButton *button) { return ((UIView *)objc_getAssociatedObject(button, &kLyricsDiscKey)).alpha > 0; }
 
 #pragma mark - Spotify's icons
 
@@ -143,8 +161,8 @@ UIView *SGRPlayerEncoreGlyphIn(SGRGlyphButton *button, NSString *name) {
     button.glyph.hidden = YES;
     if (encore.superview != button) [button addSubview:encore];
     encore.center = CGPointMake(CGRectGetMidX(button.bounds), CGRectGetMidY(button.bounds));
-    BOOL lyricsQuote = [name isEqualToString:@"quote"] || [name isEqualToString:@"quoteActive"];
-    encore.foregroundColor = lyricsQuote ? SGRPrimary() : (button.glyph.tintColor ?: SGRPrimary());
+    BOOL lyricsQuote = [name isEqualToString:@"quote"];
+    encore.foregroundColor = lyricsQuote ? (marked(button) ? discInk() : SGRPrimary()) : (button.glyph.tintColor ?: SGRPrimary());
     // Encore's quote icon is 24pt; match the neighbouring footer glyphs
     // without resizing the button's hit target or the Apple fallback.
     CGAffineTransform scale = lyricsQuote ? CGAffineTransformMakeScale(kSpotifyQuoteVisualScale, kSpotifyQuoteVisualScale)
@@ -189,27 +207,33 @@ void SGRPlayerLyricsButtonFollow(SGRGlyphButton *glyph) {
     BOOL episode = playingEpisode() != nil;
     glyph.accessibilityLabel = glyph.largeContentTitle = SGL(episode ? @"Transcript" : @"Lyrics");
     BOOL enabled = SGRPlayerLyricsAvailable() || SGRPlayerLyricsComing() || SGRPlayerLyricsOpen() || episode, open = SGRPlayerLyricsOpen();
-    BOOL wasOpen = [glyph.glyph.symbol isEqualToString:kLyricsSymbolOpen];
+    BOOL wasOpen = marked(glyph);
     if (glyph.enabled == enabled && wasOpen == open) return;
     // Lyrics turn up once the player has fetched them, well after the footer laid out: a fade, not a pop.
     // While the player opens or closes the glyph and the lyrics come and go together, so nothing animates.
     BOOL animated = glyph.window && !SGRPlayerIsTransitioning();
-    [glyph.glyph setSymbol:open ? kLyricsSymbolOpen : kLyricsSymbol animated:animated];
+    UIView *disc = objc_getAssociatedObject(glyph, &kLyricsDiscKey);
     void (^mark)(void) = ^{
         glyph.enabled = enabled;
-        // After -setEnabled:, which writes the traits afresh: VoiceOver hears the open lyrics as the filled glyph shows them.
+        // After -setEnabled:, which writes the traits afresh: VoiceOver hears the open lyrics as the disc shows them.
         glyph.accessibilityTraits = (glyph.accessibilityTraits & ~UIAccessibilityTraitSelected) | (open ? UIAccessibilityTraitSelected : 0);
-        glyph.glyph.tintColor = open ? SGRPrimary() : SGRSecondary();
-        if (SGRPlayerSpotifyIcons())
-            SGRPlayerEncoreGlyphIn(glyph, open ? @"quoteActive" : @"quote");
+        disc.alpha = open ? 1 : 0;
+        glyph.glyph.tintColor = open ? discInk() : SGRSecondary();
+        if (SGRPlayerSpotifyIcons()) SGRPlayerEncoreGlyphIn(glyph, @"quote");
     };
-    if (animated) SGRAnimate(SGRMotionFade, mark, nil);
+    if (animated) SGRAnimate(wasOpen == open ? SGRMotionFade : SGRMotionRespond, mark, nil);
     else mark();
 }
 
 SGRGlyphButton *SGRPlayerMakeLyricsButton(void) {
     SGRGlyphButton *glyph = [SGRGlyphButton buttonWithSymbol:kLyricsSymbol pointSize:kLyricsGlyphSize title:SGL(@"Lyrics")];
     glyph.glyph.tintColor = SGRSecondary();
+    UIView *disc = stateDisc();
+    disc.center = CGPointMake(CGRectGetMidX(glyph.bounds), CGRectGetMidY(glyph.bounds));
+    disc.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin
+                          | UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin;
+    [glyph insertSubview:disc atIndex:0];
+    objc_setAssociatedObject(glyph, &kLyricsDiscKey, disc, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     glyph.onTap = ^{ lyricsTapped(); };
     SGRPlayerLyricsMenuWatch(glyph);
     return glyph;
@@ -223,7 +247,7 @@ SGRGlyphButton *SGRPlayerLyricsGlyphIn(UIView *host) {
     }
     if (glyph.superview != host) [host addSubview:glyph];
     if (SGRPlayerSpotifyIcons()) {
-        SGRPlayerEncoreGlyphIn(glyph, SGRPlayerLyricsOpen() ? @"quoteActive" : @"quote");
+        SGRPlayerEncoreGlyphIn(glyph, @"quote");
     } else {
         UIView *encore = objc_getAssociatedObject(glyph, &kEncoreKey);
         if (encore) {
@@ -710,10 +734,7 @@ static void tapFirst(UIView *button) {
 @implementation SGRQueueFront
 - (instancetype)initWithFrame:(CGRect)frame {
     if (!(self = [super initWithFrame:frame])) return nil;
-    _disc = [UIView new];
-    _disc.backgroundColor = [UIColor colorWithWhite:1 alpha:SGRIncreaseContrast() ? 1 : 0.62];
-    _disc.userInteractionEnabled = NO;
-    _disc.alpha = 0;
+    _disc = stateDisc();
     [self addGestureRecognizer:[[SGRTapFirst alloc] initWithTarget:self action:@selector(sgr_tapped)]];
     return self;
 }
@@ -731,10 +752,17 @@ static void followQueue(BOOL animated) {
     BOOL open = SGRPlayerQueueOpen();
     if ((front.disc.alpha > 0) == open) return;
     queue.accessibilityTraits = (queue.accessibilityTraits & ~UIAccessibilityTraitSelected) | (open ? UIAccessibilityTraitSelected : 0);
-    SGRGlyphView *glyph = objc_getAssociatedObject(SGRFindByIdentifier(queue, @"Encore.IconView", &kQueueIconKey), &kStandInKey);
+    UIView *icon = SGRFindByIdentifier(queue, @"Encore.IconView", &kQueueIconKey);
+    SGRGlyphView *glyph = objc_getAssociatedObject(icon, &kStandInKey);
+    // Spotify's own glyph, with its icons on: its color is kept for when the queue closes.
+    static char kQueueInkKey;
+    SPTEncoreIconView *own = !glyph && [icon isKindOfClass:%c(SPTEncoreIconView)] ? (SPTEncoreIconView *)icon : nil;
+    if (own && open) objc_setAssociatedObject(own, &kQueueInkKey, own.foregroundColor, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    UIColor *ownInk = open ? discInk() : objc_getAssociatedObject(own, &kQueueInkKey);
     void (^mark)(void) = ^{
         front.disc.alpha = open ? 1 : 0;
-        glyph.tintColor = open ? [UIColor colorWithWhite:0 alpha:0.8] : SGRSecondary();
+        glyph.tintColor = open ? discInk() : SGRSecondary();
+        if (ownInk) own.foregroundColor = ownInk;
     };
     if (animated && queue.window && !SGRPlayerIsTransitioning()) SGRAnimate(SGRMotionRespond, mark, nil);
     else mark();
@@ -758,7 +786,7 @@ static void placeQueueFront(UIView *queue, UIView *glyph) {
     if (front.superview != queue || queue.subviews.lastObject != front) [queue addSubview:front];
     front.frame = touchSquare(glyph, queue);
     // As high as the button, which clips.
-    CGFloat side = MIN(36, queue.bounds.size.height);
+    CGFloat side = MIN(kStateDisc, queue.bounds.size.height);
     front.disc.bounds = CGRectMake(0, 0, side, side);
     front.disc.layer.cornerRadius = side / 2;
     front.disc.center = CGPointMake(front.center.x, CGRectGetMidY(queue.bounds));

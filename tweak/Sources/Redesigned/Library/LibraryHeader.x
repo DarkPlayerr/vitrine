@@ -1,7 +1,8 @@
 // Library redesign: the header of Your Library and of a folder inside it, the way Home and Search have theirs
 // (Redesigned/Home/HomeHeader.x, Redesigned/Search/SearchPage.x). A large title at the leading edge, the avatar
-// that opens the side drawer at the trailing edge, and the scrim Spotify lays behind the header gone, the soft
-// scroll edge (Kit/SGREdgeEffect.x) being what keeps the header clear of the list scrolling under it.
+// that opens the side drawer at the trailing edge, and the scrim Spotify lays behind the header gone. From iOS 26 a black
+// fade of the mod's stands there once the list is scrolled (SGRLibraryShadeHeader), since rows showed through the soft
+// scroll edge (Kit/SGREdgeEffect.x) behind the title and the chips.
 //
 // The filter chips under the row stay Spotify's own views and controls. They were taken out when the redesign was
 // first built and the header closed up by the 49pt they left, and sorting a library turned out to be something the
@@ -130,6 +131,52 @@ void SGRLibraryClearScrim(UIView *header) {
     gradient.frame = fade.bounds;
     if (fade.superview != header) [header insertSubview:fade atIndex:0];
     else if (header.subviews.firstObject != fade) [header sendSubviewToBack:fade];
+}
+
+// A black fade behind what stands in the header, the chips too. The list's hard edge effect was tried (simulator, iOS 27,
+// 2027-01-01): gray on the black page, with a line under the chips and the covers' colors through it. This one is clear
+// with the list at its top, so the page looks the same at rest, and is whole once a row reaches the header.
+static const CGFloat kShadeTail = 16, kShadeAlpha = 0.96, kShadeOver = 24;
+static char kShadeKey;
+
+@interface SGRLibraryShade : UIView
+@end
+@implementation SGRLibraryShade
++ (Class)layerClass { return CAGradientLayer.class; }
+@end
+
+static void followShade(UIView *shade, UIScrollView *list) {
+    CGFloat down = list.contentOffset.y + list.adjustedContentInset.top;
+    CGFloat alpha = MAX(0, MIN(1, down / kShadeOver));
+    if (shade.alpha != alpha) shade.alpha = alpha;
+}
+
+void SGRLibraryShadeHeader(UIView *page, UIView *header) {
+    if (SGBelowiOS26()) return;
+    static char kShadeListKey, kShadeFollowKey;
+    UIScrollView *list = (UIScrollView *)SGRFindByIdentifier(page, SGRLibraryListIdentifier, &kShadeListKey);
+    if (![list isKindOfClass:UIScrollView.class]) return;
+    SGRLibraryShade *shade = objc_getAssociatedObject(header, &kShadeKey);
+    if (!shade) {
+        shade = [SGRLibraryShade new];
+        shade.userInteractionEnabled = NO;
+        shade.accessibilityElementsHidden = YES;
+        id dark = (id)[UIColor colorWithWhite:0 alpha:kShadeAlpha].CGColor;
+        ((CAGradientLayer *)shade.layer).colors = @[dark, dark, (id)UIColor.clearColor.CGColor];
+        objc_setAssociatedObject(header, &kShadeKey, shade, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    if (header.subviews.firstObject != shade) [header insertSubview:shade atIndex:0];
+    CGRect frame = CGRectMake(0, 0, header.bounds.size.width, header.bounds.size.height + kShadeTail);
+    if (!CGRectEqualToRect(shade.frame, frame)) {
+        shade.frame = frame;
+        ((CAGradientLayer *)shade.layer).locations = @[@0, @(header.bounds.size.height / frame.size.height), @1];
+    }
+    __weak UIView *weakShade = shade;
+    SGRFollowOffset(list, &kShadeFollowKey, ^(UIScrollView *scroll) {
+        UIView *followed = weakShade;
+        if (followed) followShade(followed, scroll);
+    });
+    followShade(shade, list);
 }
 
 #pragma mark - the controls
@@ -653,6 +700,7 @@ static void layoutRoot(UIView *page) {
     [header layoutIfNeeded];
     SGRLibraryWash(page, header);
     SGRLibraryClearScrim(header);
+    SGRLibraryShadeHeader(page, header);
     if (SGRAppTurns() && !SGSpotifyUses92Architecture()) {
         // 9.1.x starts its chips at the screen's edge, on its side under the notch (seen on 9.1.90, 2026-12-22).
         UIScrollView *row = (UIScrollView *)SGRFindByIdentifier(header, @"Layout.CollectionView", &kChipRowKey);
@@ -689,6 +737,7 @@ static void layoutFolder(UIView *page) {
     if (!header) return;
     [header layoutIfNeeded];
     SGRLibraryClearScrim(header);
+    SGRLibraryShadeHeader(page, header);
     if (SGBelowiOS26()) {
         glassChips(header);
         UIView *filters = childNamed(header, @"YourLibraryHeaderContentFiltersView");

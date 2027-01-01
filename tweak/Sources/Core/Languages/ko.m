@@ -1417,7 +1417,7 @@ const char *const SGLanguage_ko[] = {
     "You won't be able to play content when you're offline on this device. All your downloads will be removed.", "이 기기에서 오프라인일 때 콘텐츠를 재생할 수 없게 됩니다. 다운로드한 항목은 모두 삭제됩니다.",
     "Your Library takes the color of the song in the player", "내 라이브러리가 플레이어에 있는 곡의 색상을 따라가요",
     "Glass playlist chips", "유리 플레이리스트 칩",
-    "Liked Songs' genres and a playlist's Add, Mix and Edit on Liquid Glass", "좋아요 표시한 곡의 장르와 플레이리스트의 추가, 믹스, 수정 버튼을 Liquid Glass로 표시해요",
+    "Liked Songs' genres, an artist's releases and a playlist's Add, Mix and Edit on Liquid Glass", "좋아요 표시한 곡의 장르, 아티스트의 발매 음악 필터, 플레이리스트의 추가, 믹스, 수정 버튼을 Liquid Glass로 표시해요",
     "Glass add buttons", "유리 추가 버튼",
     "Add songs in a playlist and Import in Local Files on Liquid Glass", "플레이리스트의 곡 추가와 로컬 파일의 가져오기 버튼을 Liquid Glass로 표시해요",
     "Liked Songs colors", "좋아요 표시한 곡 색상",

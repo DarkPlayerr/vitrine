@@ -96,3 +96,47 @@ BOOL SGRIsDressedChipPill(UIView *view) {
 void SGRDressedChipPainted(UIView *chip) {
     if (chip.window && isChip(chip)) glassChip(chip);
 }
+
+#pragma mark - outlined buttons, iOS 26 and later
+
+// Dynamic, so Increase Contrast draws them again.
+static UIColor *capsuleWhite(CGFloat normal, CGFloat high) {
+    return [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *traits) {
+        return [UIColor colorWithWhite:1 alpha:traits.accessibilityContrast == UIAccessibilityContrastHigh ? high : normal];
+    }];
+}
+
+static UIColor *capsuleFill(BOOL onCard) {
+    static UIColor *page, *card;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        page = capsuleWhite(0.16, 0.24);   // SGRKeepFlatCircle's
+        card = capsuleWhite(0.10, 0.14);
+    });
+    return onCard ? card : page;
+}
+
+BOOL SGRIsFlatCapsule(UIView *button) {
+    UIColor *paint = button.backgroundColor;
+    return paint && (paint == capsuleFill(NO) || paint == capsuleFill(YES));
+}
+
+void SGRFlatCapsule(UIView *button, BOOL onCard) {
+    CGFloat radius = button.bounds.size.height / 2;
+    if (radius < 1) return;
+    if (button.layer.borderWidth > 0) button.layer.borderWidth = 0;
+    UIColor *fill = capsuleFill(onCard);
+    if (button.backgroundColor != fill) button.backgroundColor = fill;
+    if (button.layer.cornerRadius != radius) button.layer.cornerRadius = radius;
+}
+
+void SGRFlatEncoreCapsule(UIView *button, BOOL onCard) {
+    for (CALayer *layer in button.subviews.firstObject.layer.sublayers) {
+        if (layer.hidden || !SGClassEndsWith(layer.class, @"BackgroundLayer")) continue;
+        [CATransaction begin];
+        [CATransaction setDisableActions:YES];
+        layer.hidden = YES;
+        [CATransaction commit];
+    }
+    SGRFlatCapsule(button, onCard);
+}

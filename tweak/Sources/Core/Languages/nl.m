@@ -1417,7 +1417,7 @@ const char *const SGLanguage_nl[] = {
     "You won't be able to play content when you're offline on this device. All your downloads will be removed.", "Je kunt op dit apparaat offline geen content meer afspelen. Al je downloads worden verwijderd.",
     "Your Library takes the color of the song in the player", "Je bibliotheek neemt de kleur aan van het nummer in de speler",
     "Glass playlist chips", "Afspeellijstchips van glas",
-    "Liked Songs' genres and a playlist's Add, Mix and Edit on Liquid Glass", "De genres in Nummers die je leuk vindt en Toevoegen, Mixen en Bewerken van een afspeellijst op Liquid Glass",
+    "Liked Songs' genres, an artist's releases and a playlist's Add, Mix and Edit on Liquid Glass", "De genres in Nummers die je leuk vindt, de releases van een artiest en Toevoegen, Mixen en Bewerken van een afspeellijst op Liquid Glass",
     "Glass add buttons", "Toevoegknoppen van glas",
     "Add songs in a playlist and Import in Local Files on Liquid Glass", "Nummers toevoegen in een afspeellijst en Importeren in Lokale bestanden op Liquid Glass",
     "Liked Songs colors", "Kleuren van Nummers die je leuk vindt",

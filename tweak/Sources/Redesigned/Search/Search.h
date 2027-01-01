@@ -9,6 +9,8 @@
 //                       scrim; and the page's layout pass, which measures that spacing
 //     SearchCards.x     each category card as Liquid Glass tinted by its own color, at the card radius, giving under a press
 //     SearchCovers.x    the covers of the rows and of the carousels' cards at the Kit's radii, an artist's circle left round
+//     SearchResults.x   the results' section headings at every page's size, and a song's ⋯ at the edge with its check inside
+//                       it, as on an album
 //     SearchRecents.x   the cross that removes a recent search, on a glass circle
 //     SearchHeader.x    the results page's header (typed and sent with return), iOS < 26: Spotify's grey backing off, a
 //                       glass capsule for the field, and the filter chips on glass the way the Library's are
@@ -55,6 +57,8 @@ SGModRow *SGRSearchTopCardRow(void);
 // Whether a list cell shows a suggestion, and whether a list is the one of the page typed into.
 BOOL SGRSearchIsSuggestionRow(UICollectionViewCell *cell);
 BOOL SGRSearchIsTypedList(UIView *list);
+// Whether a list cell is drawn as the large card now, which places the row's buttons itself.
+BOOL SGRSearchHasTopCard(UIView *cell);
 
 // SearchCompletion.x: the text typed, completed.
 #define SGRKeySearchCompletion @"spotifyglass.redesign.search.completion"

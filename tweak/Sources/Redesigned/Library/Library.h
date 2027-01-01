@@ -6,7 +6,7 @@
 //                       A folder opened from the library is the same header, its back button and its own
 //                       controls kept
 //     LibraryRows.x     every row and grid card: the artwork at the Kit's radius with continuous corners, a
-//                       circular one left round, and a hairline between the rows
+//                       circular one left round, and a hairline between the rows. At the accessibility text sizes, the height a row's text needs
 //     LibrarySearch.x   the search inside the library: its field a glass capsule, the way the Search tab's is
 //                       (Redesigned/Navbar/SearchField.x)
 //     LibraryPlayingColour.x  the playing song's color at the top of the page, when its switch is on
@@ -20,10 +20,11 @@
 // The list of every library page (trees/clean/library/03.txt:25).
 extern NSString *const SGRLibraryListIdentifier;
 
-// LibraryHeader.x. The scrim Spotify lays behind a library header taken out, so the soft scroll edge
-// (Kit/SGREdgeEffect.x) is what keeps the header clear of the list under it. A header without one is left
-// alone; the folder's has none.
+// LibraryHeader.x. The scrim Spotify lays behind a library header taken out. A header without one is left alone; the
+// folder's has none.
 void SGRLibraryClearScrim(UIView *header);
+// From iOS 26, a black fade behind the header in its place, clear while the page's list is at its top. Nothing before.
+void SGRLibraryShadeHeader(UIView *page, UIView *header);
 
 // LibraryPlayingColour.x. The page's top washed in the playing song's color (SGRKeyLibraryPlayingColour); called on
 // every layout pass of the root page, and does nothing with the switch off. Read at launch.

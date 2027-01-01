@@ -23,6 +23,10 @@
 @property (nonatomic, copy) UIColor *contentColor;
 // Takes the glyph, the word and the language from `source`, and follows the glyph as Spotify swaps it
 // (play becoming pause) without the header laying out again. Cheap to call again on every pass.
+//
+// Spotify's word is "Shuffle Play" on Liked Songs alone, whose header asks Encore for that button while shuffle is on. A
+// playlist's or an album's says "Play" with shuffle on too, and starts shuffled all the same. Where the
+// shuffle button beside the capsule is on, "Play" is therefore shown as Spotify's own "Shuffle Play".
 - (void)feedFrom:(UIView *)source;
 - (CGFloat)sgr_width;
 @end

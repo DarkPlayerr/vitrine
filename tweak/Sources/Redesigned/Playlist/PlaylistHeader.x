@@ -39,8 +39,8 @@
 #import <objc/message.h>
 
 // How much of the cover's height the dissolve into the field covers, and the scrim over the top of it that
-// keeps the status bar and the back button legible on a bright picture.
-static const CGFloat kDissolve = 0.46, kTopScrim = 140, kTopScrimAlpha = 0.28;
+// keeps the status bar and the back button legible on a bright picture (the Kit's, SGRShadeStatusBar).
+static const CGFloat kDissolve = 0.46;
 // A header whose cover square is smaller than this is one mid collapse or mid load, not one to measure
 // the hero from; and an artwork view narrower than this is a placeholder glyph rather than the cover.
 static const CGFloat kMinHero = 120, kMinCover = 80;
@@ -173,7 +173,6 @@ static UIView *firstOfClass(UIView *root, Class wanted) {
     // Above the picture's own layer whatever else is added to the view later.
     _scrim = [CAGradientLayer layer];
     _scrim.zPosition = 1;
-    _scrim.colors = @[(id)[UIColor colorWithWhite:0 alpha:kTopScrimAlpha].CGColor, (id)UIColor.clearColor.CGColor];
     [self.layer addSublayer:_scrim];
 
     _dissolve = [CAGradientLayer layer];
@@ -183,12 +182,18 @@ static UIView *firstOfClass(UIView *root, Class wanted) {
     return self;
 }
 
+- (void)didMoveToWindow {
+    [super didMoveToWindow];
+    [self setNeedsLayout];   // the safe area is the window's
+}
+
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGRect bounds = self.bounds;
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
-    _scrim.frame = CGRectMake(0, 0, bounds.size.width, MIN(kTopScrim, bounds.size.height));
+    if (self.window) SGRShadeStatusBar(_scrim, self.window);
+    _scrim.frame = CGRectMake(0, 0, bounds.size.width, SGRStretchHeroScrim);
     CGFloat height = MAX(1, bounds.size.height), fade = round(height * kDissolve);
     _dissolve.frame = bounds;
     _dissolve.locations = @[@0, @((height - fade) / height), @((height - fade * 0.38) / height), @1];
@@ -654,6 +659,44 @@ static NSString *lengthIn(UIView *block) {
     return firstText(SGRFindByIdentifier(block, @"Components.Header.UI.Metadata", &kMetaKey), nil);
 }
 
+// The number of songs before that length, as at an album's foot: "86 songs • 4h 45m". Spotify's line has none on a playlist;
+// on Liked Songs and Local Files it is one already, so those keep theirs. On one line at every text size: a line
+// too long for it loses the length first.
+static NSString *withCount(NSString *length, id model, SGRHeaderInfo *info) {
+    SEL sel = NSSelectorFromString(@"totalTrackCount");
+    if (!length.length || SGRPlaylistModelHasDrawnCover(model) || ![model respondsToSelector:sel]) return length;
+    NSUInteger songs = ((NSUInteger (*)(id, SEL))objc_msgSend)(model, sel);
+    CGFloat room = info.bounds.size.width;
+    if (!songs || room < 1) return length;
+    if (!info.leading) room = MIN(room, SGRHeaderColumn) - 40;   // the margins of SGRHeaderInfo.m
+    // The header's passes ask on every step of the collapse.
+    static NSString *lastLength, *lastLine;
+    static NSUInteger lastSongs;
+    static CGFloat lastRoom;
+    static UIContentSizeCategory lastSize;
+    static BOOL lastBold;
+    UIContentSizeCategory size = UIApplication.sharedApplication.preferredContentSizeCategory;
+    BOOL bold = UIAccessibilityIsBoldTextEnabled();
+    if (songs == lastSongs && room == lastRoom && bold == lastBold && [length isEqualToString:lastLength] && [size isEqualToString:lastSize]) return lastLine;
+    NSString *count = [NSString stringWithFormat:songs == 1 ? SGL(@"%lu song") : SGL(@"%lu songs"), (unsigned long)songs];
+    // "8 saves • 41h 14m" is the saves of somebody else's playlist, and its length last.
+    NSMutableArray<NSString *> *parts = [[length componentsSeparatedByString:@" • "] mutableCopy];
+    [parts insertObject:count atIndex:parts.count - 1];
+    UIFont *font = SGRFont(UIFontTextStyleFootnote, UIFontWeightSemibold, UIContentSizeCategoryAccessibilityMedium);
+    NSString *line = [parts componentsJoinedByString:@" • "];
+    if (ceil([line sizeWithAttributes:@{NSFontAttributeName: font}].width) > room) {
+        [parts removeLastObject];
+        line = [parts componentsJoinedByString:@" • "];
+        if (ceil([line sizeWithAttributes:@{NSFontAttributeName: font}].width) > room) line = count;
+    }
+    lastLength = [length copy];
+    lastSongs = songs;
+    lastRoom = room;
+    lastSize = [size copy];
+    lastBold = bold;
+    return lastLine = line;
+}
+
 // The header of the songs the user liked by one artist: the playlist page's kit with no playlist behind it.
 static BOOL isCollectionArtist(UIView *root) {
     return SGClassEndsWith(SGRPlaylistHeaderOf(root).class, @"CollectionArtistHeaderViewController");
@@ -677,7 +720,8 @@ static UIScrollView *artistListOf(UIView *root) {
 static void showPlaylist(SGRHeaderInfo *info, UIView *block, UIView *root, id model) {
     BOOL artistPage = isCollectionArtist(root);
     NSString *title = modelString(model, @"playlistName") ?: (artistPage ? artistTitle(block) : firstText(block, nil));
-    NSString *length = artistPage ? SGRPlaylistArtistCount((UITableView *)artistListOf(root)) : lengthIn(block);
+    NSString *length = artistPage ? SGRPlaylistArtistCount((UITableView *)artistListOf(root))
+                     : SGRPlaylistIsYourEpisodes(headerControllerOf(SGRPlaylistHeaderOf(root))) ? lengthIn(block) : withCount(lengthIn(block), model, info);
     [info showTitle:title creator:creatorIn(block) length:length
               about:plainText(modelString(model, @"playlistDescription"))];
 

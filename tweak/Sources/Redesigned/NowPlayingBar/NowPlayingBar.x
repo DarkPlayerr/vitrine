@@ -1337,6 +1337,35 @@ static UIColor *artistsInk(void) {
     return SGRLookNow().barDim ?: SGRIncreaseContrast() || clear ? bright : normal;
 }
 
+// The two lines' type on a card of Spotify's own height: as large as the text size asks for, up to XXXL (21 and 19pt),
+// while both lines fit `height`. Spotify's card grows at the accessibility sizes and not before.
+static const CGFloat kSharedLeading = 2;   // set as close as the Music app sets its card's
+static void barFonts(CGFloat height, UIFont **title, UIFont **artists) {
+    UIContentSizeCategory caps[] = {UIContentSizeCategoryExtraExtraExtraLarge, UIContentSizeCategoryExtraExtraLarge,
+                                    UIContentSizeCategoryExtraLarge, UIContentSizeCategoryLarge};
+    for (int i = 0; i < 4; i++) {
+        *title = SGRLookFont(SGRFont(UIFontTextStyleSubheadline, UIFontWeightSemibold, caps[i]));
+        *artists = SGRLookFont(SGRFont(UIFontTextStyleFootnote, UIFontWeightRegular, caps[i]));
+        if (ceil((*title).lineHeight) + ceil((*artists).lineHeight) - kSharedLeading <= height) return;
+    }
+}
+
+// The same two lines on the 48 pt card, which does not grow: up to a fifth larger, 36 pt for the two.
+static const CGFloat kCompactMostGrowth = 1.2;
+static void compactBarFonts(UIFont **title, UIFont **artists) {
+    static UIFont *shownTitle, *shownArtists;
+    static CGFloat shown;
+    CGFloat size = SGRFont(UIFontTextStyleSubheadline, UIFontWeightSemibold, UIContentSizeCategoryExtraExtraExtraLarge).pointSize;
+    CGFloat growth = MIN(kCompactMostGrowth, MAX(1, size / 15));   // 15 pt at the default text size
+    if (growth != shown) {
+        shown = growth;
+        shownTitle = SGRLookFont([UIFont systemFontOfSize:13.5 * growth weight:UIFontWeightSemibold]);
+        shownArtists = SGRLookFont([UIFont systemFontOfSize:12.0 * growth weight:UIFontWeightRegular]);
+    }
+    *title = shownTitle;
+    *artists = shownArtists;
+}
+
 // The Music app's two lines, the title over the artists, in place of Spotify's "title • artists" and the
 // device line under it; the title over the artists in the minimized row too. Each swipe page holds its own track's labels,
 // so the text is read from them and drawn over them page by page. The page reads its own VoiceOver label.
@@ -1384,14 +1413,16 @@ static UIColor *artistsInk(void) {
         UIColor *primary = SGRLookNow().barInk ?: SGRPrimary(), *secondary = artistsInk();
         if (![_title.textColor isEqual:primary]) _title.textColor = primary;
         if (![_artists.textColor isEqual:secondary]) _artists.textColor = secondary;
-        UIFont *titleFont = SGRLookFont(SGRFont(UIFontTextStyleSubheadline, UIFontWeightSemibold, UIContentSizeCategoryLarge));
-        UIFont *artistsFont = SGRLookFont(SGRFont(UIFontTextStyleFootnote, UIFontWeightRegular, UIContentSizeCategoryLarge));
+        // In the tab bar's row the title keeps the size it has on the full card, so it does not change on the way.
+        static CGFloat fullHeight;
+        if (!_inRow) fullHeight = size.height;
+        UIFont *titleFont, *artistsFont;
+        barFonts(_inRow && fullHeight > 0 ? fullHeight : size.height, &titleFont, &artistsFont);
         if (_title.font != titleFont && ![_title.font isEqual:titleFont]) _title.font = titleFont;
         if (_artists.font != artistsFont && ![_artists.font isEqual:artistsFont]) _artists.font = artistsFont;
         CGFloat titleHeight = ceil(_title.font.lineHeight), artistsHeight = ceil(_artists.font.lineHeight);
         BOOL two = !_inRow && _artists.text.length;
-        // The lines share 2pt of their leading, set as close as the Music app sets its card's.
-        CGFloat shared = 2;
+        CGFloat shared = kSharedLeading;
         CGFloat top = round((size.height - titleHeight - (two ? artistsHeight - shared : 0)) / 2);
         CGRect titleFrame = CGRectMake(0, top, size.width, titleHeight);
         CGRect artistsFrame = CGRectMake(0, top + titleHeight - shared, size.width, artistsHeight);
@@ -1405,12 +1436,8 @@ static UIColor *artistsInk(void) {
         }
         return;
     }
-    static UIFont *compactTitleFont, *compactArtistsFont;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        compactTitleFont = SGRLookFont([UIFont systemFontOfSize:13.5 weight:UIFontWeightSemibold]);
-        compactArtistsFont = SGRLookFont([UIFont systemFontOfSize:12.0 weight:UIFontWeightRegular]);
-    });
+    UIFont *compactTitleFont, *compactArtistsFont;
+    compactBarFonts(&compactTitleFont, &compactArtistsFont);
     [UIView performWithoutAnimation:^{
         CGSize size = self.bounds.size;
         UIColor *primary = SGRLookNow().barInk ?: SGRPrimary();

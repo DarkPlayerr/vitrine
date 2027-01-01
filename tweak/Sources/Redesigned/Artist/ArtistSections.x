@@ -23,13 +23,25 @@
 #import "Redesigned/Kit/SGRKit.h"
 #import "Artist.h"
 
-static char kSettledKey, kKindsKey, kDroppedKey, kMoreMovedKey;
+static char kSettledKey, kKindsKey, kDroppedKey, kMoreMovedKey, kNumberKey, kTitleKey, kRuleKey, kLineKey;
+
+// Spotify stands the "You liked" row's picture 12pt in, and everything else on the page 16. By the row's own constraints,
+// as SGRSetRowPadding has the other two.
+static void alignLiked(UIView *row) {
+    for (NSLayoutConstraint *edge in row.constraints) {
+        NSLayoutAttribute side = edge.firstAttribute;
+        if (side != edge.secondAttribute || fabs(edge.constant) != 12) continue;
+        if (side != NSLayoutAttributeLeading && side != NSLayoutAttributeTrailing && side != NSLayoutAttributeLeft && side != NSLayoutAttributeRight) continue;
+        edge.constant = copysign(SGRSideMargin, edge.constant);
+    }
+}
 
 // The "You liked" row's heart sits on a 24pt black disc at the avatar's corner, a ring on any field but black
 // (device 2026-10-08). The disc goes; a soft shadow keeps the heart readable on the photo.
-static void clearLikedBadge(UIView *cell) {
+static void dressLiked(UIView *cell) {
     SGForEachView(cell, ^(UIView *row) {
         if (![row.accessibilityIdentifier isEqualToString:@"Components.UI.LikedSongs.Row"]) return;
+        if (!SGBelowiOS26()) alignLiked(row);
         SGForEachView(row, ^(UIView *disc) {
             CGSize size = disc.bounds.size;
             if (size.width > 30 || size.width != size.height || !SGIsBaseSurface(disc.layer.backgroundColor)) return;
@@ -41,6 +53,38 @@ static void clearLikedBadge(UIView *cell) {
             disc.layer.shadowOffset = CGSizeZero;
         });
     });
+}
+
+// The line between two of Popular's songs, as an album's and a playlist's. Those are the rows with a number. The line is
+// drawn at the top of every one but the first, so the last has none under it however many the list shows.
+static void ruleSong(UICollectionViewCell *cell) {
+    UIView *row = SGRListRowIn(cell);
+    if (!row) return;
+    UIView *number = SGFindRemembered(row, &kNumberKey, ^BOOL(UIView *v) { return SGClassEndsWith(v.class, @"RetrievalRowElementUI11LeadingView"); });
+    UIView *rule = objc_getAssociatedObject(row, &kRuleKey);
+    UILabel *label = number ? (UILabel *)SGFirstView(number, ^BOOL(UIView *v) { return [v isKindOfClass:UILabel.class]; }) : nil;
+    static NSString *one;
+    if (!one) one = [NSNumberFormatter localizedStringFromNumber:@1 numberStyle:NSNumberFormatterNoStyle];
+    BOOL ruled = label.text.length && ![label.text isEqualToString:@"1"] && ![label.text isEqualToString:one];
+    UIView *title = ruled ? SGFindRemembered(row, &kTitleKey, ^BOOL(UIView *v) { return SGClassEndsWith(v.class, @"RetrievalRowElementUI9TitleView"); }) : nil;
+    if (title) [cell.contentView layoutIfNeeded];   // a new row has no size in its views before it
+    if (title.bounds.size.width < 1) {
+        if (rule && !rule.hidden) rule.hidden = YES;
+        return;
+    }
+    if (!rule) {
+        rule = [UIView new];
+        rule.userInteractionEnabled = NO;
+        objc_setAssociatedObject(row, &kRuleKey, rule, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [row addSubview:rule];
+    }
+    if (rule.hidden) rule.hidden = NO;
+    CGRect frame = CGRectMake(0, 0, row.bounds.size.width, 1.0 / MAX(1, cell.traitCollection.displayScale));
+    if (!CGRectEqualToRect(rule.frame, frame)) rule.frame = frame;
+    CGRect text = [row convertRect:title.bounds fromView:title];
+    BOOL rtl = SGRRightToLeft(row);
+    CGFloat leading = rtl ? frame.size.width - CGRectGetMaxX(text) : CGRectGetMinX(text);
+    SGRLayoutHairline(rule, &kLineKey, rtl ? SGRSideMargin : leading, MAX(0, frame.size.width - leading - SGRSideMargin));
 }
 
 // A song's ⋯ at the end of its row, as an album's. The song is looked for at the accessibility text sizes alone, and once
@@ -243,15 +287,19 @@ static void logOnce(NSString *what) {
         // fade Popular's "See more" draws over its last track (device, trees/continuous/3.txt 2026-09-18).
         SGRClearCellPaint(cell);
         SGRLiftGrays(cell);
-        clearLikedBadge(cell);
+        dressLiked(cell);
         placeMore(cell);
+        if (!SGBelowiOS26()) ruleSong(cell);
         SGRArtistDressAbout(cell);
     }
 }
 
 - (void)prepareForReuse {
     %orig;
-    if (objc_getAssociatedObject(self, &kSettledKey)) unsettle((UICollectionViewCell *)self);
+    UICollectionViewCell *cell = (UICollectionViewCell *)self;
+    if (objc_getAssociatedObject(self, &kSettledKey)) unsettle(cell);
+    // A row shown again at the same size has no pass of its own, and its line is for the song it had.
+    if (!SGBelowiOS26() && onPageList(cell)) [cell setNeedsLayout];
 }
 %end
 

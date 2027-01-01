@@ -2,7 +2,8 @@
 // text size) over Spotify's 17pt. The title is a label of the Kit's own on the same baseline, drawn over
 // Spotify's, which goes transparent: Spotify's label measures the heading, so the shelf keeps its layout,
 // and the heading button keeps its touch and its accessibility label. The larger title reaches a few
-// points up into the gap above the shelf. A small line over the title ("For fans of") and the artist's
+// points up into the gap above the shelf. It grows with the text size up to 34pt, and one too long for its line
+// then shrinks back towards 28 before it is cut off. A small line over the title ("For fans of") and the artist's
 // picture beside it stay Spotify's.
 //
 // The label is held on Spotify's by constraints, not by a frame worked out here: a heading with a picture lays
@@ -93,6 +94,7 @@ static void restyle(UIView *button) {
         mine.userInteractionEnabled = NO;
         mine.accessibilityElementsHidden = YES;
         mine.lineBreakMode = NSLineBreakByTruncatingTail;
+        mine.adjustsFontSizeToFitWidth = YES;
         mine.translatesAutoresizingMaskIntoConstraints = NO;
         objc_setAssociatedObject(button, &kTitleKey, mine, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
@@ -100,8 +102,12 @@ static void restyle(UIView *button) {
     if (added) [button addSubview:mine];
     mine.hidden = NO;
 
-    UIFont *font = SGRFont(UIFontTextStyleTitle2, UIFontWeightBold, UIContentSizeCategoryExtraExtraExtraLarge);
-    if (![mine.font isEqual:font]) mine.font = font;
+    UIFont *font = SGRFont(UIFontTextStyleTitle2, UIFontWeightBold, UIContentSizeCategoryAccessibilityMedium);
+    if (![mine.font isEqual:font]) {
+        mine.font = font;
+        // Down to what it grew to before the accessibility sizes; 1 below them, where nothing shrinks.
+        mine.minimumScaleFactor = SGRFont(UIFontTextStyleTitle2, UIFontWeightBold, UIContentSizeCategoryExtraExtraExtraLarge).pointSize / font.pointSize;
+    }
     if (![mine.text isEqualToString:theirs.text]) mine.text = theirs.text;
     if (![mine.textColor isEqual:theirs.textColor]) mine.textColor = theirs.textColor;
     if (theirs.alpha != 0) theirs.alpha = 0;

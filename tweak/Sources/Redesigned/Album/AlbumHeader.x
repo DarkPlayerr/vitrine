@@ -195,6 +195,7 @@ static void *kReadyContext = &kReadyContext;
 - (instancetype)initWithFrame:(CGRect)frame {
     if (!(self = [super initWithFrame:frame])) return nil;
     self.logName = @"album";
+    self.shadesStatusBar = YES;
 
     _picture = [[UIImageView alloc] initWithFrame:self.bounds];
     _picture.contentMode = UIViewContentModeScaleAspectFill;

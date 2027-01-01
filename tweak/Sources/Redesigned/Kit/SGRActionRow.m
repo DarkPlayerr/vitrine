@@ -13,6 +13,7 @@
 #import "SGRAccent.h"
 #import "SGRDownload.h"
 #import "Shared/AlbumQueue/AlbumQueue.h"
+#import "Shared/Navigation/StockTabs.h"
 
 // The capsule: the glyph is Spotify's own 48pt canvas with the triangle small in the middle of it, so the
 // lead is short and the gap to the word comes out of the canvas itself.
@@ -60,6 +61,44 @@ static UIFont *capsuleFont(void) {
 }
 
 #pragma mark - the Play capsule
+
+// Encore's words for its play button, in the language Spotify runs in: nil until the tables are read, which is once a launch
+// and off the main thread, as they are large (StockTabs.h). Every capsule waiting for them is fed again then.
+static NSString *sg_playWord, *sg_shufflePlayWord;
+
+static void readPlayWords(SGRPlayCapsule *waiting) {
+    static NSHashTable<SGRPlayCapsule *> *capsules;
+    if (sg_shufflePlayWord) return;
+    BOOL asked = capsules != nil;
+    if (!asked) capsules = [NSHashTable weakObjectsHashTable];
+    [capsules addObject:waiting];
+    if (asked) return;
+    SGSpotifyStrings(@"INDEX");   // small; opens the bundle here, on the main thread
+    NSString *language = NSBundle.mainBundle.preferredLocalizations.firstObject ?: @"en";
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSArray *keys = SGSpotifyStrings(@"KEYS"), *words = SGSpotifyStrings(language);
+        NSString *(^word)(NSString *) = ^NSString *(NSString *key) {
+            if (![keys isKindOfClass:NSArray.class] || ![words isKindOfClass:NSArray.class]) return nil;
+            NSUInteger i = [keys indexOfObject:key];
+            return i < words.count && [words[i] isKindOfClass:NSString.class] ? words[i] : nil;
+        };
+        NSString *play = word(@"encore:sEncoreAccessibilityPlay"), *shuffle = word(@"encore:sEncoreAccessibilityShufflePlay");
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (!play || !shuffle) {
+                SGLog(@"redesign kit: no words for Shuffle Play in %@, Spotify's own stay", language);
+                return;
+            }
+            sg_playWord = play;
+            sg_shufflePlayWord = shuffle;
+            for (SGRPlayCapsule *capsule in capsules.allObjects) if (capsule.source) [capsule feedFrom:capsule.source];
+        });
+    });
+}
+
+@interface SGRPlayCapsule ()
+// The shuffle button beside it is on.
+@property (nonatomic) BOOL shuffled;
+@end
 
 @implementation SGRPlayCapsule {
     UIImageView *_glyph;
@@ -135,11 +174,21 @@ static UIFont *capsuleFont(void) {
     }
 }
 
+- (void)setShuffled:(BOOL)shuffled {
+    if (_shuffled == shuffled) return;
+    _shuffled = shuffled;
+    if (self.source) [self feedFrom:self.source];
+}
+
 - (void)feedFrom:(UIView *)source {
     if (!source) return;
     _source = source;
 
     NSString *word = wordIn(source);
+    if (self.shuffled) {
+        readPlayWords(self);
+        if (sg_playWord && [word isEqualToString:sg_playWord]) word = sg_shufflePlayWord;
+    }
     // The disc is as tall as the button, not always as wide: Liked Songs' is 80x48 with the 48pt disc at
     // x=16 (trees/continuous/1.txt, 2026-09-18), and matched by width the capsule drew no glyph at all.
     CGSize size = source.bounds.size;
@@ -490,6 +539,10 @@ static BOOL indicatorOn(UIView *button, BOOL *found) {
     BOOL hasDot = NO;
     BOOL on = self.onGlyphColor && indicatorOn(source, &hasDot);
     [self sgr_setOn:on];
+    // The one button with a dot is shuffle, which the Play beside it says too.
+    if (self.onGlyphColor) for (UIView *beside in self.superview.subviews) {
+        if ([beside isKindOfClass:SGRPlayCapsule.class]) ((SGRPlayCapsule *)beside).shuffled = on;
+    }
     UIColor *ownColor = !self.onGlyphColor ? self.glyphColor
                       : hasDot ? (on ? self.onGlyphColor : self.glyphColor ?: SGRPrimary()) : nil;
     if (glyph.image && (_takenGlyph != glyph.image || (ownColor != nil) != (_glyph.image.renderingMode == UIImageRenderingModeAlwaysTemplate))) {
