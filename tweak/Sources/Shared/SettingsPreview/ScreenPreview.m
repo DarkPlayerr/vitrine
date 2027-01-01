@@ -1,4 +1,5 @@
 #import "ScreenPreview.h"
+#import "Shared/PreviewArtwork/SGPreviewArtwork.h"
 #import "Core/SGCore.h"
 #import "Settings/SGPageStyle.h"
 
@@ -61,6 +62,113 @@ UIView *SGPreviewArt(CGFloat side, NSInteger variant, NSString *symbol) {
     UIView *view = [[SGPreviewArtwork alloc] initWithColor:colors[(NSUInteger)variant % 5] symbol:symbol];
     SGPreviewWidth(view, side); SGPreviewHeight(view, side); return view;
 }
+// Image-only official artwork, in the same inert sample as the local options.
+static UIImageView *realArtwork(NSString *url) {
+    UIImageView *v=[UIImageView new]; v.contentMode=UIViewContentModeScaleAspectFill; v.clipsToBounds=YES;
+    v.backgroundColor=SGColorRGB(0x15182D); v.image=SGPreviewCachedArtwork(url);
+    __weak UIImageView *weak=v; SGPreviewLoadArtwork(url,^(UIImage *image){ weak.image=image; });
+    return v;
+}
+UIView *SGPreviewRealArt(CGFloat side, NSString *url) {
+    UIImageView *v=realArtwork(url); v.layer.cornerRadius=4; SGPreviewHeight(v,side); SGPreviewWidth(v,side); return v;
+}
+UIView *SGPlaylistPreviewTrack(NSString *title) {
+    UIView *art=SGPreviewRealArt(31,SGPreviewStarboyArtwork);
+    UIStackView *words=SGPreviewStack(@[SGPreviewLabel(title,13,UIFontWeightSemibold,UIColor.whiteColor),
+        SGPreviewLabel(@"The Weeknd",10,UIFontWeightRegular,SGPreviewSecondary())],UILayoutConstraintAxisVertical,1);
+    UIImageView *more=SGPreviewIcon(@"ellipsis",SGPreviewSecondary(),16);
+    more.preferredSymbolConfiguration=[UIImageSymbolConfiguration configurationWithPointSize:12 weight:UIImageSymbolWeightMedium];
+    return SGPreviewStack(@[art,words,more],UILayoutConstraintAxisHorizontal,8);
+}
+@interface SGPlaylistHero : UIView
+- (instancetype)initWithArtwork:(BOOL)artwork style:(NSInteger)style backdrop:(BOOL)backdrop creator:(BOOL)creator length:(BOOL)length description:(BOOL)description plus:(BOOL)plus keys:(NSDictionary *)keys;
+@end
+@implementation SGPlaylistHero {
+    NSInteger _style;
+    UIView *_coverClip,*_controls,*_play,*_shuffle,*_plus;
+    UIImageView *_cover,*_record,*_playIcon,*_creatorIcon;
+    UILabel *_title,*_creator,*_stats,*_description,*_playTitle;
+}
+static UIView *roundPlaylistControl(NSString *symbol) {
+    UIView *circle=[UIView new]; circle.backgroundColor=[UIColor colorWithWhite:1 alpha:.08];
+    UIImageView *icon=[[UIImageView alloc] initWithImage:[UIImage systemImageNamed:symbol]];
+    icon.tintColor=UIColor.whiteColor; icon.contentMode=UIViewContentModeCenter;
+    icon.preferredSymbolConfiguration=[UIImageSymbolConfiguration configurationWithPointSize:18 weight:UIImageSymbolWeightMedium];
+    icon.frame=circle.bounds; icon.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight;
+    [circle addSubview:icon]; return circle;
+}
+- (instancetype)initWithArtwork:(BOOL)artwork style:(NSInteger)style backdrop:(BOOL)backdrop creator:(BOOL)creator length:(BOOL)length description:(BOOL)description plus:(BOOL)plus keys:(NSDictionary *)keys {
+    if (!(self=[super initWithFrame:CGRectZero])) return nil;
+    _style=style; self.accessibilityIdentifier=keys[@"backdrop"];
+    self.backgroundColor=backdrop?SGColorRGB(0x171C35):SGColorRGB(0x333333);
+    if (artwork) {
+        _coverClip=[UIView new]; _coverClip.layer.cornerRadius=5; _coverClip.clipsToBounds=YES;
+        _coverClip.accessibilityIdentifier=keys[@"artwork"] ?: @"Album and playlist covers";
+        // The reference playlist uses a custom cover. An actual Starboy release image
+        // is the identifiable example artwork, without presenting it as that custom image.
+        _cover=realArtwork(SGPreviewStarboyArtwork); [_coverClip addSubview:_cover];
+        if (style>=2) {
+            _record=[[UIImageView alloc] initWithImage:[UIImage systemImageNamed:style==3?@"record.circle":@"opticaldisc"]];
+            _record.tintColor=[UIColor colorWithWhite:1 alpha:.7]; _record.contentMode=UIViewContentModeScaleAspectFit; [self addSubview:_record];
+        }
+        [self addSubview:_coverClip];
+    }
+    _title=SGPreviewLabel(@"Late night drive",20,UIFontWeightBold,UIColor.whiteColor); _title.textAlignment=NSTextAlignmentCenter; [self addSubview:_title];
+    if (creator) {
+        _creator=SGPreviewLabel(@"The Weeknd",15,UIFontWeightRegular,SGPreviewSecondary()); _creator.accessibilityIdentifier=keys[@"creator"]; [self addSubview:_creator];
+        _creatorIcon=[[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"person.crop.circle.fill"]];
+        _creatorIcon.tintColor=[UIColor colorWithWhite:1 alpha:.42]; _creatorIcon.contentMode=UIViewContentModeScaleAspectFit; [self addSubview:_creatorIcon];
+    }
+    if (length) { _stats=SGPreviewLabel(@"5 songs · 19 min · 1,204 saves",12,UIFontWeightRegular,[UIColor colorWithWhite:1 alpha:.48]); _stats.textAlignment=NSTextAlignmentCenter; _stats.accessibilityIdentifier=keys[@"length"]; [self addSubview:_stats]; }
+    if (description) { _description=SGPreviewLabel(@"For the drive home after midnight.",13,UIFontWeightRegular,SGPreviewSecondary()); _description.accessibilityIdentifier=keys[@"description"]; [self addSubview:_description]; }
+    _controls=[UIView new]; [self addSubview:_controls];
+    _shuffle=roundPlaylistControl(@"shuffle"); [_controls addSubview:_shuffle];
+    _play=[UIView new]; _play.backgroundColor=UIColor.whiteColor; [_controls addSubview:_play];
+    _playIcon=[[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"play.fill"]];
+    _playIcon.tintColor=SGColorRGB(0x181818); _playIcon.contentMode=UIViewContentModeScaleAspectFit; [_play addSubview:_playIcon];
+    _playTitle=SGPreviewLabel(SGL(@"Play"),16,UIFontWeightSemibold,SGColorRGB(0x181818)); [_play addSubview:_playTitle];
+    if (plus) { _plus=roundPlaylistControl(@"plus"); [_controls addSubview:_plus]; }
+    return self;
+}
+- (void)layoutSubviews {
+    [super layoutSubviews]; CGFloat w=self.bounds.size.width,h=self.bounds.size.height;
+    if (w<=0||h<=0) return;
+    BOOL rtl=self.effectiveUserInterfaceLayoutDirection==UIUserInterfaceLayoutDirectionRightToLeft;
+    CGRect (^place)(CGFloat,CGFloat,CGFloat,CGFloat)=^CGRect(CGFloat x,CGFloat y,CGFloat width,CGFloat height){return CGRectMake(rtl?w-x-width:x,y,width,height);};
+    CGFloat artW=_style==1?w*.66:MIN(w*.42,h*.36), artH=_style==1?h*.33:artW;
+    CGFloat artX=(w-artW)/2-(_style>=2?w*.085:0);
+    _coverClip.frame=place(artX,0,artW,artH);
+    _cover.frame=CGRectMake(0,artH-artW,artW,artW);
+    _record.frame=place(artX+artW*.62,0,artW,artH);
+    CGFloat y=_coverClip?h*.40:h*.19;
+    _title.frame=CGRectMake(w*.05,y,w*.9,h*.09);
+    y+=h*.09;
+    if (_creator) {
+        CGFloat icon=w*.048, gap=w*.018, line=h*.07;
+        CGFloat tw=MIN(w*.65,ceil([_creator.text sizeWithAttributes:@{NSFontAttributeName:_creator.font}].width));
+        CGFloat left=(w-icon-gap-tw)/2;
+        _creatorIcon.frame=place(left,y+(line-icon)/2,icon,icon);
+        _creator.frame=place(left+icon+gap,y,tw,line); y+=line;
+    }
+    if (_stats) { _stats.frame=CGRectMake(w*.05,y,w*.9,h*.06); y+=h*.06; }
+    CGFloat side=MIN(w*.112,h*.15),playW=w*.37,gap=w*.04;
+    CGFloat cluster=side+gap+playW+(_plus?gap+side:0);
+    CGFloat cy=MAX(y+h*.045,h*.65);
+    _controls.frame=CGRectMake((w-cluster)/2,cy,cluster,side);
+    _shuffle.frame=CGRectMake(rtl?cluster-side:0,0,side,side); _shuffle.layer.cornerRadius=side/2;
+    _play.frame=CGRectMake(rtl?cluster-side-gap-playW:side+gap,0,playW,side); _play.layer.cornerRadius=side/2;
+    CGFloat icon=13, gapText=8, titleW=[_playTitle.text sizeWithAttributes:@{NSFontAttributeName:_playTitle.font}].width;
+    CGFloat group=icon+gapText+titleW;
+    _playIcon.frame=CGRectMake(rtl?(playW-group)/2+titleW+gapText:(playW-group)/2,(side-icon)/2,icon,icon);
+    _playTitle.frame=CGRectMake(rtl?(playW-group)/2:(playW-group)/2+icon+gapText,0,ceil(titleW)+1,side);
+    _plus.frame=CGRectMake(rtl?0:side+gap+playW+gap,0,side,side); _plus.layer.cornerRadius=side/2;
+    _description.textAlignment=rtl?NSTextAlignmentRight:NSTextAlignmentLeft;
+    _description.frame=place(w*.05,MIN(h*.88,cy+side+h*.025),w*.9,h*.065);
+}
+@end
+UIView *SGPlaylistPreviewHero(BOOL artwork,NSInteger style,BOOL backdrop,BOOL creator,BOOL length,BOOL description,BOOL plus,NSDictionary<NSString *,NSString *> *keys) {
+    return [[SGPlaylistHero alloc] initWithArtwork:artwork style:style backdrop:backdrop creator:creator length:length description:description plus:plus keys:keys];
+}
 UIView *SGPreviewTile(NSString *title, NSString *symbol, NSString *identifier) {
     UIStackView *line = SGPreviewStack(@[SGPreviewIcon(symbol ?: @"square.stack", SGPreviewSecondary(), 16),
         SGPreviewLabel(title, 13, UIFontWeightSemibold, UIColor.whiteColor)], UILayoutConstraintAxisHorizontal, 8);
@@ -70,7 +178,7 @@ UIView *SGPreviewTile(NSString *title, NSString *symbol, NSString *identifier) {
 }
 
 @interface SGScreenPreview : UIView
-- (instancetype)initWithTitle:(NSString *)title contexts:(NSArray<NSString *> *)contexts drawing:(SGScreenPreviewDrawing)drawing hero:(BOOL)hero;
+- (instancetype)initWithTitle:(NSString *)title contexts:(NSArray<NSString *> *)contexts drawing:(SGScreenPreviewDrawing)drawing hero:(BOOL)hero full:(BOOL)full;
 - (void)showContext:(NSInteger)context row:(SGModRow *)row rows:(NSArray<SGModRow *> *)rows;
 @property (nonatomic, copy) void (^selected)(NSInteger context);
 @property (nonatomic, readonly) NSInteger context;
@@ -83,11 +191,11 @@ UIView *SGPreviewTile(NSString *title, NSString *symbol, NSString *identifier) {
     UILabel *_status;
     SGScreenPreviewDrawing _drawing;
     NSString *_focusIdentifier;
-    BOOL _hero;
+    BOOL _hero, _fullHero;
 }
-- (instancetype)initWithTitle:(NSString *)title contexts:(NSArray<NSString *> *)contexts drawing:(SGScreenPreviewDrawing)drawing hero:(BOOL)hero {
+- (instancetype)initWithTitle:(NSString *)title contexts:(NSArray<NSString *> *)contexts drawing:(SGScreenPreviewDrawing)drawing hero:(BOOL)hero full:(BOOL)full {
     if (!(self = [super initWithFrame:CGRectZero])) return nil;
-    _hero=hero; _title = title; _drawing = [drawing copy]; self.accessibilityIdentifier = @"contextual-screen-preview";
+    _hero=hero; _fullHero=full; _title = title; _drawing = [drawing copy]; self.accessibilityIdentifier = @"contextual-screen-preview";
     NSMutableArray *names = [NSMutableArray array];
     for (NSString *context in contexts) [names addObject:SGL(context)];
     _selector = [[UISegmentedControl alloc] initWithItems:names];
@@ -107,7 +215,7 @@ UIView *SGPreviewTile(NSString *title, NSString *symbol, NSString *identifier) {
     }
     return self;
 }
-- (CGSize)sizeThatFits:(CGSize)size { return CGSizeMake(size.width, _hero?276:272); }
+- (CGSize)sizeThatFits:(CGSize)size { return CGSizeMake(size.width, _fullHero?304:_hero?276:272); }
 - (void)layoutSubviews {
     [super layoutSubviews];
     UIEdgeInsets m = self.layoutMargins; CGFloat w = MAX(1, self.bounds.size.width - m.left - m.right);
@@ -136,10 +244,13 @@ UIView *SGPreviewTile(NSString *title, NSString *symbol, NSString *identifier) {
         [_status.trailingAnchor constraintEqualToAnchor:_card.trailingAnchor constant:-12],
         [_status.bottomAnchor constraintEqualToAnchor:_card.bottomAnchor constant:-7],
         [_status.heightAnchor constraintEqualToConstant:22],
-        [_content.leadingAnchor constraintEqualToAnchor:_card.leadingAnchor constant:12],
-        [_content.trailingAnchor constraintEqualToAnchor:_card.trailingAnchor constant:-12],
-        [_content.topAnchor constraintEqualToAnchor:_card.topAnchor constant:12],
-        [_content.bottomAnchor constraintLessThanOrEqualToAnchor:(_hero?_card.bottomAnchor:_status.topAnchor) constant:-5]
+    ]];
+    BOOL fills=_fullHero&&context==0;
+    [NSLayoutConstraint activateConstraints:@[
+        [_content.leadingAnchor constraintEqualToAnchor:_card.leadingAnchor constant:fills?0:12],
+        [_content.trailingAnchor constraintEqualToAnchor:_card.trailingAnchor constant:fills?0:-12],
+        [_content.topAnchor constraintEqualToAnchor:_card.topAnchor constant:fills?0:12],
+        fills?[_content.bottomAnchor constraintEqualToAnchor:_card.bottomAnchor]:[_content.bottomAnchor constraintLessThanOrEqualToAnchor:(_hero?_card.bottomAnchor:_status.topAnchor) constant:-5]
     ]];
     [_content setContentHuggingPriority:UILayoutPriorityDefaultHigh forAxis:UILayoutConstraintAxisVertical];
     _card.accessibilityValue = status; if (_hero) self.accessibilityValue=status;
@@ -155,7 +266,7 @@ UIView *SGPreviewTile(NSString *title, NSString *symbol, NSString *identifier) {
 @property (nonatomic, copy) NSArray<NSNumber *> *sectionContexts;
 @property (nonatomic, copy) SGScreenPreviewDrawing drawing;
 @property (nonatomic, strong) SGScreenPreview *screenPreview;
-@property (nonatomic) BOOL hero;
+@property (nonatomic) BOOL hero, fullHero;
 @end
 @implementation SGContextSettingsPage
 - (NSArray<SGModRow *> *)previewRows {
@@ -173,7 +284,7 @@ UIView *SGPreviewTile(NSString *title, NSString *symbol, NSString *identifier) {
 }
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.screenPreview = [[SGScreenPreview alloc] initWithTitle:self.title contexts:self.contextNames drawing:self.drawing hero:self.hero];
+    self.screenPreview = [[SGScreenPreview alloc] initWithTitle:self.title contexts:self.contextNames drawing:self.drawing hero:self.hero full:self.fullHero];
     [self leadWithPreview:self.screenPreview below:@[]];
     __weak typeof(self) weak = self;
     self.screenPreview.selected = ^(NSInteger context) { [weak showContext:context focus:nil]; };
@@ -216,4 +327,9 @@ UIViewController *SGScreenPreviewPage(NSString *title, NSString *intro, NSArray<
 UIViewController *SGScreenPreviewHeroPage(NSString *title, NSString *intro, NSArray<SGModSection *> *sections, NSString *footer, NSArray<NSString *> *contexts, NSArray<NSNumber *> *sectionContexts, SGScreenPreviewDrawing drawing) {
     SGContextSettingsPage *page=(SGContextSettingsPage *)SGScreenPreviewPage(title,intro,sections,footer,contexts,sectionContexts,drawing);
     page.hero=YES; return page;
+}
+
+UIViewController *SGScreenPreviewFullHeroPage(NSString *title, NSString *intro, NSArray<SGModSection *> *sections, NSString *footer, NSArray<NSString *> *contexts, NSArray<NSNumber *> *sectionContexts, SGScreenPreviewDrawing drawing) {
+    SGContextSettingsPage *page=(SGContextSettingsPage *)SGScreenPreviewHeroPage(title,intro,sections,footer,contexts,sectionContexts,drawing);
+    page.fullHero=YES; return page;
 }

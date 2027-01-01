@@ -6,8 +6,14 @@
 typedef UIView *(^SGScreenPreviewDrawing)(NSInteger context, NSArray<SGModRow *> *rows);
 UIViewController *SGScreenPreviewPage(NSString *title, NSString *intro, NSArray<SGModSection *> *sections,
     NSString *footer, NSArray<NSString *> *contexts, NSArray<NSNumber *> *sectionContexts, SGScreenPreviewDrawing drawing);
+// A preview without the picker, which a tap steps through. The full page's first picture fills the card to its edges.
 UIViewController *SGScreenPreviewHeroPage(NSString *title, NSString *intro, NSArray<SGModSection *> *sections,
     NSString *footer, NSArray<NSString *> *contexts, NSArray<NSNumber *> *sectionContexts, SGScreenPreviewDrawing drawing);
+UIViewController *SGScreenPreviewFullHeroPage(NSString *title, NSString *intro, NSArray<SGModSection *> *sections,
+    NSString *footer, NSArray<NSString *> *contexts, NSArray<NSNumber *> *sectionContexts, SGScreenPreviewDrawing drawing);
+UIView *SGPlaylistPreviewHero(BOOL artwork, NSInteger style, BOOL backdrop, BOOL creator, BOOL length, BOOL description, BOOL plus, NSDictionary<NSString *,NSString *> *keys);
+UIView *SGPreviewRealArt(CGFloat side, NSString *url);
+UIView *SGPlaylistPreviewTrack(NSString *title);
 
 // Convenience for independent original preview scenes. These do not read
 // account state, start playback, fetch content or change a preference.
