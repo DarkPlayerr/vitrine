@@ -2274,7 +2274,7 @@ const char *const SGLanguage_vi[] = {
     "A language brings Musixmatch's community translations to lyrics that have none, which sends Musixmatch each song's ID. Any shows the translation the lyrics come with when it is in one of the iPhone's languages. It is also the language the lyrics' translate menu translates into, offered only for songs in another one; with Any, the iPhone's own language.", "Chọn một ngôn ngữ sẽ thêm bản dịch của cộng đồng Musixmatch cho lời chưa có bản dịch, khi đó ID của từng bài được gửi đến Musixmatch. Bất kỳ hiện bản dịch đi kèm lời nếu bản dịch đó thuộc một trong các ngôn ngữ của iPhone. Đây cũng là ngôn ngữ mà menu dịch lời dịch sang, chỉ có với bài hát bằng ngôn ngữ khác; với Bất kỳ, đó là ngôn ngữ của iPhone.",
     "Delete Saved Lyrics?", "Xóa lời đã lưu?",
     "Songs played before ask the sources for their lyrics again, and the sources you picked for songs are forgotten.", "Các bài đã phát trước đây sẽ hỏi lại nguồn để lấy lời, và các nguồn bạn đã chọn cho từng bài sẽ bị quên.",
-    "Apple Music timing, by word or line", "Đồng bộ của Apple Music, từng từ hoặc từng câu",
+    "Word, line or no timing", "Đồng bộ từng từ, từng câu hoặc không đồng bộ",
     "Spotify's licensed catalog", "Danh mục được cấp phép của Spotify",
     "Hand-timed, few tracks", "Đồng bộ thủ công, ít bài hát",
     "Word timing, censored", "Đồng bộ từng từ, bị kiểm duyệt",

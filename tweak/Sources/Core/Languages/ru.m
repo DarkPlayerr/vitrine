@@ -2275,7 +2275,7 @@ const char *const SGLanguage_ru[] = {
     "A language brings Musixmatch's community translations to lyrics that have none, which sends Musixmatch each song's ID. Any shows the translation the lyrics come with when it is in one of the iPhone's languages. It is also the language the lyrics' translate menu translates into, offered only for songs in another one; with Any, the iPhone's own language.", "Выбранный язык добавляет переводы сообщества Musixmatch к текстам без перевода; при этом Musixmatch получает ID каждого трека. «Любой» показывает перевод, который идёт с текстом, если он на одном из языков iPhone. На этот же язык переводит меню перевода текста, доступное только для песен на другом языке; при «Любой» это язык iPhone.",
     "Delete Saved Lyrics?", "Удалить сохранённые тексты?",
     "Songs played before ask the sources for their lyrics again, and the sources you picked for songs are forgotten.", "Ранее прослушанные песни снова запросят текст у источников, а источники, выбранные для песен, будут забыты.",
-    "Apple Music timing, by word or line", "Из Apple Music, пословно или построчно",
+    "Word, line or no timing", "Пословно, построчно или без синхронизации",
     "Spotify's licensed catalog", "Лицензированный каталог Spotify",
     "Hand-timed, few tracks", "Синхронизация вручную, мало треков",
     "Word timing, censored", "Пословно, с цензурой",

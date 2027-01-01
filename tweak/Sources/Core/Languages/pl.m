@@ -2253,7 +2253,7 @@ const char *const SGLanguage_pl[] = {
     "A language brings Musixmatch's community translations to lyrics that have none, which sends Musixmatch each song's ID. Any shows the translation the lyrics come with when it is in one of the iPhone's languages. It is also the language the lyrics' translate menu translates into, offered only for songs in another one; with Any, the iPhone's own language.", "Wybór języka dodaje tłumaczenia społeczności Musixmatch do tekstów, które ich nie mają, co wysyła do Musixmatch identyfikator każdego utworu. „Dowolny” pokazuje tłumaczenie dołączone do tekstu, jeśli jest w jednym z języków iPhone'a. Na ten język tłumaczy też menu tłumaczenia tekstu, dostępne tylko dla utworów w innym języku; przy „Dowolny” jest to język iPhone'a.",
     "Delete Saved Lyrics?", "Usunąć zapisane teksty?",
     "Songs played before ask the sources for their lyrics again, and the sources you picked for songs are forgotten.", "Odtwarzane wcześniej utwory ponownie zapytają źródła o tekst, a źródła wybrane dla utworów zostaną zapomniane.",
-    "Apple Music timing, by word or line", "Synchronizacja z Apple Music, słowa lub wersy",
+    "Word, line or no timing", "Synchronizacja słów, wersów lub bez niej",
     "Spotify's licensed catalog", "Licencjonowany katalog Spotify",
     "Hand-timed, few tracks", "Synchronizacja ręczna, mało utworów",
     "Word timing, censored", "Synchronizacja słów, ocenzurowana",

@@ -285,7 +285,7 @@ NSArray<SGLyricsProvider *> *SGLyricsAllProviders(void) {
             return provider;
         };
         all = @[
-            make(@"binilyrics", @"LRC.RED", @"Apple Music timing, by word or line", @[@"lrc.red"], SGLrcRedAsk),
+            make(@"binilyrics", @"LRC.RED", @"Word, line or no timing", @[@"lrc.red"], SGLrcRedAsk),
             make(@"amll", @"AMLL", @"Community word timing, few songs", @[@"amll.dev"], SGAMLLAsk),
             make(@"musixmatch", @"Musixmatch", @"Spotify's licensed catalog", @[@"musixmatch.com"], SGMusixmatchAsk),
             make(@"unison", @"Unison", @"Hand-timed, few tracks", @[@"unison.boidu.dev"], SGUnisonAsk),
