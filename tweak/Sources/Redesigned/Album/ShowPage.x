@@ -132,7 +132,8 @@ static void dressTrailer(UIView *tabs, UIScrollView *scroll) {
         if (part != tabs && (section = SGRFindByIdentifier(part, @"creative-work-trailer-section", &kTrailerKey))) break;
     }
     if (!section) return;
-    SGForEachView(section, ^(UIView *v) {
+    // From iOS 26 its look is every card's (Pages/ContentCards.x).
+    if (SGBelowiOS26()) SGForEachView(section, ^(UIView *v) {
         if (v.bounds.size.width > section.bounds.size.width / 2 && SGRIsSheetSurface(v.layer.backgroundColor)) v.backgroundColor = SGRSolidGlassFill();
     });
     // The scroll view is followed once, and the card can be another by then.

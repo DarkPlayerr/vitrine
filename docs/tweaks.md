@@ -1783,7 +1783,9 @@ Redesigned:
                   heading and spacer (ArtistSections.x). Laid out on the simulator against harness/artist/, whose
                   recorded artist has no countdown. From iOS 26 About is a white film a step lighter than the field, its Follow and the
                   page's Show more and See discography are flat capsules with no ring (ArtistAbout.x), and Popular's songs have a
-                  hairline between them (ArtistSections.x). With the Artist logos switch on, the header draws the artist's logo in place of the name, as Apple Music
+                  hairline between them (ArtistSections.x). Other cards have that same film and the 16 pt corners (Kit/SGRContentCard.h,
+                  Pages/ContentCards.x): a podcast's subscriber banner and trailer, Live Events' first concert and Home's
+                  promotion; the concerts' purple promotion has the corners alone. With the Artist logos switch on, the header draws the artist's logo in place of the name, as Apple Music
                   shows it (fetched by SGMotionArtistLogo; ArtistHeader.x). With that switch on, a long press of the name
                   or the logo offers Choose logo (from Photos or from Files) and, once the user has chosen one, Edit logo and
                   Remove logo. A pick is read in the background into the temporary folder (SGRLogoImport, Kit/SGRLogoPicture.m)

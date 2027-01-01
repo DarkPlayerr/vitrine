@@ -16,6 +16,7 @@
 //     SGRLogo.h      the user's own logo for an artist or an album, in place of the name
 //     SGRChips.h     Encore's filter chips on glass (Liked Songs, Recents)
 //     SGRStretchHero.h a page header's picture, dissolving into the field and stretching on a pull (album, artist)
+//     SGRContentCard.h a card in a page's content: a film a step lighter than the field, the card corners
 //     SGRSideways.h  the app on its side on a phone, and where a page's header goes then
 //     SGRRestyle.h   keeping Spotify's views restyled: suppress, digits, lookups, shadows, firing
 //                    controls, taking a list cell's paint off the field, a hard top edge (SGREdgeEffect.x)
@@ -46,6 +47,7 @@
 #import "SGRHeaderInfo.h"
 #import "SGRBarTitle.h"
 #import "SGRStretchHero.h"
+#import "SGRContentCard.h"
 #import "SGRSideways.h"
 #import "SGRWide.h"
 #import "SGRRestyle.h"
